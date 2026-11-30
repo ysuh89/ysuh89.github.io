@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>벽바둑</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiNkOGFlNjgiLz48cGF0aCBkPSJNMzIgNnY1Mk02IDMyaDUyIiBzdHJva2U9IiM3ZDVhMmMiIHN0cm9rZS13aWR0aD0iMiIgb3BhY2l0eT0iLjYiLz48Y2lyY2xlIGN4PSIxOSIgY3k9IjE5IiByPSIxMCIgZmlsbD0iIzE1MTUxNSIvPjxyZWN0IHg9IjM2IiB5PSIzNiIgd2lkdGg9IjIwIiBoZWlnaHQ9IjIwIiByeD0iNCIgZmlsbD0iI2Y0ZjFlYSIgc3Ryb2tlPSIjOWI5NThhIi8+PHBhdGggZD0iTTMyIDh2MjRoMjQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2M4MTAyZSIgc3Ryb2tlLXdpZHRoPSI2IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4K">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -25,7 +27,7 @@ h1{font:400 34px/1.05 "Black Han Sans",sans-serif;margin:0;letter-spacing:.5px}
 .score small{font-weight:600;color:var(--mute);font-size:13px}
 .dot{width:14px;height:14px;border-radius:50%;display:inline-block;border:1px solid #0006;flex:none}
 .dot.b{background:radial-gradient(circle at 35% 30%,#666,#111 60%)}.dot.w{background:radial-gradient(circle at 35% 30%,#fff,#d8d4cc 70%)}
-.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:12px;background:var(--card);border:1px solid var(--bd);margin-top:12px}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;border-radius:12px;background:var(--card);border:1px solid var(--bd);margin-top:12px}
 .seg button{border:0;background:transparent}
 .seg button.on{background:var(--ink);color:var(--bg)}
 .panel{margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--bd);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -74,8 +76,7 @@ details ul{margin:4px 0 12px;padding-left:18px;font-size:15px}
     <div class="score" aria-live="polite"><span><i class="dot b"></i><b id="s0">0</b><small id="n0"></small></span><span><i class="dot w"></i><b id="s1">0</b><small id="n1"></small></span></div>
   </header>
   <div class="seg" role="tablist">
-    <button data-mode="local" class="on">같은 폰 2인</button>
-    <button data-mode="ai">컴퓨터</button>
+    <button data-mode="ai" class="on">컴퓨터</button>
     <button data-mode="online">온라인</button>
   </div>
   <div class="panel" id="panel"></div>
@@ -174,7 +175,7 @@ function aiChoose(s,lv){const me=s.turn;
 
 // ================= 상태 =================
 let S=newGame(),hist=[],ui={sel:null,dest:null,kind:null},deadline=0,timerOn=true,hideOver=false;
-let mode='local',ai={color:1,lv:'normal',busy:false},on={kind:null,role:null,color:null,code:'',st:'idle',err:'',wait:0};
+let mode='ai',ai={color:1,lv:'normal',busy:false},on={kind:null,role:null,color:null,code:'',st:'idle',err:'',wait:0};
 const $=id=>document.getElementById(id),svg=$('svg');
 const X=c=>PAD+c*CS,Y=r=>PAD+r*CS;
 const me=()=>mode==='ai'?1-ai.color:mode==='online'?on.color:null; // 이 기기 사용자의 색
