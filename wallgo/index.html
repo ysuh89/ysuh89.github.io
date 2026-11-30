@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>벽바둑</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 긴장감 있는 대국 테이블, 군더더기 없이
+   IDEA: 바둑판 위에 펜스를 치는 게임 — 나무 바둑판과 흑백 돌
+   PICTURE: 보드 자체가 화면의 주인공, 마지막 벽만 붉게
+   COLOUR and TYPE: 비자나무 판 + 흑/백 + 진홍 강조, Black Han Sans 제목 + Noto Sans KR
+   LAYOUT: 상단 상태줄 → 큰 보드 → 조작 버튼, 한 열 */
+:root{color-scheme:light dark;--bg:light-dark(#f1ebe1,#15110e);--ink:light-dark(#1d1814,#efe7da);--mute:light-dark(#6b6157,#a39889);
+--wood:#d8ae68;--wood2:#c99a52;--line:#7d5a2c;--wall:#3a2414;--acc:#c8102e;--card:light-dark(#fffaf2,#211b16);--bd:light-dark(#d9cfc0,#3a3029)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:560px;margin:0 auto;padding:14px max(3vw,10px) 32px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font:400 34px/1.05 "Black Han Sans",sans-serif;margin:0;letter-spacing:.5px}
+.score{display:flex;gap:14px;font-weight:800;font-variant-numeric:tabular-nums}
+.score span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:14px;height:14px;border-radius:50%;display:inline-block;border:1px solid #0006}
+.dot.b{background:radial-gradient(circle at 35% 30%,#666,#111 60%)}.dot.w{background:radial-gradient(circle at 35% 30%,#fff,#d8d4cc 70%)}
+.status{margin:10px 0 8px;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--bd);display:flex;align-items:center;gap:10px}
+.status .msg{flex:1;font-size:15px}
+.status b{font-weight:800}
+.timer{font:800 22px/1 "Noto Sans KR";font-variant-numeric:tabular-nums;min-width:2.6em;text-align:right}
+.timer.low{color:var(--acc)}
+.bar{height:4px;border-radius:2px;background:var(--bd);overflow:hidden;margin:-2px 0 10px}
+.bar i{display:block;height:100%;background:var(--ink);transition:width .25s linear}
+.bar.low i{background:var(--acc)}
+.board{position:relative;aspect-ratio:1;width:100%;border-radius:10px;box-shadow:0 10px 28px #0004,0 2px 0 #fff3 inset;background:linear-gradient(135deg,var(--wood),var(--wood2));touch-action:manipulation}
+.board svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button{font:600 15px "Noto Sans KR",sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.acc{background:var(--acc);color:#fff;border-color:var(--acc)}
+.grow{flex:1}
+details{margin-top:18px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:4px 14px}
+summary{cursor:pointer;font-weight:800;min-height:40px;display:flex;align-items:center}
+details ul{margin:4px 0 12px;padding-left:18px;font-size:15px}
+.note{font-size:13px;color:var(--mute)}
+.over{position:fixed;inset:0;background:#0009;display:none;align-items:center;justify-content:center;padding:20px;z-index:5}
+.over.show{display:flex}
+.over .card{background:var(--card);border-radius:16px;padding:24px;max-width:340px;width:100%;text-align:center}
+.over h2{font:400 32px/1.1 "Black Han Sans";margin:0 0 10px}
+.big{font:800 40px/1 "Noto Sans KR";font-variant-numeric:tabular-nums;margin:8px 0 6px}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>벽바둑</h1>
+    <div class="score" aria-live="polite"><span><i class="dot b"></i><b id="s0">0</b></span><span><i class="dot w"></i><b id="s1">0</b></span></div>
+  </header>
+  <div class="status"><span id="turnDot" class="dot b"></span><span class="msg" id="msg"></span><span class="timer" id="timer"></span></div>
+  <div class="bar" id="bar"><i id="barI" style="width:100%"></i></div>
+  <div class="board"><svg id="svg" viewBox="0 0 440 440" aria-label="벽바둑 판"></svg></div>
+  <div class="row" id="kindRow"></div>
+  <div class="row" id="wallRow"></div>
+  <div class="row">
+    <button id="undo">무르기</button>
+    <button id="cancel">선택 취소</button>
+    <span class="grow"></span>
+    <button id="tmr" class="on" aria-pressed="true">90초 타이머</button>
+    <button id="reset">새 게임</button>
+  </div>
+  <details>
+    <summary>규칙</summary>
+    <ul>
+      <li>각자 사각말 2개, 원형말 2개. 1개씩은 고정 위치, 나머지 2개는 흑 → 백 → 백 → 흑 순서로 원하는 칸에 배치해요.</li>
+      <li>내 차례: 말 하나를 움직이고(제자리 가능), 그 말 칸의 네 변 중 한 곳에 벽을 반드시 세워요.</li>
+      <li>사각말은 한 방향으로 1~2칸 직진, 원형말은 1칸 이동 후 옆으로 꺾어 1칸 더 갈 수 있어요. 벽과 다른 말은 넘을 수 없어요.</li>
+      <li>네 면이 모두 막힌 말은 고를 수 없어요.</li>
+      <li>모든 구역에 한 사람의 말만 남으면 끝. 내 말이 있는 구역의 칸 수가 많은 쪽이 이겨요. 동점이면 가장 큰 구역 비교.</li>
+      <li>한 차례 90초. 넘기면 고른 말(없으면 아무 말) 자리에 벽이 자동으로 세워져요.</li>
+    </ul>
+    <p class="note">고정 말 위치는 임시값이에요. 점수는 이미 확보된(내 말만 있는) 구역 기준이에요. 말 안의 작은 점 = 고정 말.</p>
+  </details>
+</div>
+<div class="over" id="over"><div class="card"><h2 id="ovT"></h2><div class="big" id="ovS"></div><p class="note" id="ovN"></p><div class="row" style="justify-content:center"><button class="acc" id="again">다시 하기</button><button id="look">판 보기</button></div></div></div>
+
+<script>
+{
+const N=7,CS=60,PAD=10,TURN_MS=90000;
+const D={N:[-1,0],E:[0,1],S:[1,0],W:[0,-1]},DIRS=['N','E','S','W'],PERP={N:['E','W'],S:['E','W'],E:['N','S'],W:['N','S']};
+const SETUP_ORDER=[0,1,1,0];
+const DNAME={N:'위',E:'오른쪽',S:'아래',W:'왼쪽'},KNAME={sq:'사각말',ci:'원형말'},PNAME=['흑','백'];
+// 임시 고정 위치
+const FIXED=[{o:0,k:'sq',r:1,c:1},{o:0,k:'ci',r:5,c:5},{o:1,k:'sq',r:1,c:5},{o:1,k:'ci',r:5,c:1}];
+
+// ---------- 엔진 ----------
+const newGame=()=>({h:Array.from({length:N-1},()=>Array(N).fill(0)),v:Array.from({length:N},()=>Array(N-1).fill(0)),
+  tk:FIXED.map((f,i)=>({id:'f'+i,...f,fixed:1})),turn:0,phase:'setup',
+  left:[{o:0,k:'sq'},{o:1,k:'sq'},{o:0,k:'ci'},{o:1,k:'ci'}],last:null});
+const inB=(r,c)=>r>=0&&c>=0&&r<N&&c<N;
+const at=(s,r,c)=>s.tk.find(t=>t.r===r&&t.c===c);
+function blocked(s,r,c,d){const[dr,dc]=D[d];if(!inB(r+dr,c+dc))return true;
+  if(d==='N')return!!s.h[r-1][c];if(d==='S')return!!s.h[r][c];if(d==='W')return!!s.v[r][c-1];return!!s.v[r][c];}
+function step(s,r,c,d,id){if(blocked(s,r,c,d))return null;const nr=r+D[d][0],nc=c+D[d][1],o=at(s,nr,nc);return o&&o.id!==id?null:[nr,nc];}
+function reach(s,id){const t=s.tk.find(x=>x.id===id),m=new Map([[t.r+','+t.c,[t.r,t.c]]]);
+  for(const d1 of DIRS){const p=step(s,t.r,t.c,d1,id);if(!p)continue;m.set(p+'',p);
+    for(const d2 of(t.k==='sq'?[d1]:PERP[d1])){const q=step(s,p[0],p[1],d2,id);if(q)m.set(q+'',q);}}
+  return[...m.values()];}
+const wallOpts=(s,r,c)=>DIRS.filter(d=>!blocked(s,r,c,d));
+const selectable=s=>s.phase!=='play'?[]:s.tk.filter(t=>t.o===s.turn&&wallOpts(s,t.r,t.c).length);
+function regions(s){const seen=new Set(),out=[];
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){if(seen.has(r+','+c))continue;const cells=[],own=new Set(),st=[[r,c]];seen.add(r+','+c);
+    while(st.length){const[a,b]=st.pop();cells.push([a,b]);const t=at(s,a,b);if(t)own.add(t.o);
+      for(const d of DIRS){if(blocked(s,a,b,d))continue;const k=(a+D[d][0])+','+(b+D[d][1]);if(!seen.has(k)){seen.add(k);st.push([a+D[d][0],b+D[d][1]]);}}}
+    out.push({cells,own:[...own]});}
+  return out;}
+function score(s){const tot=[0,0],big=[0,0];for(const g of regions(s))if(g.own.length===1){const p=g.own[0];tot[p]+=g.cells.length;big[p]=Math.max(big[p],g.cells.length);}
+  let w=tot[0]>tot[1]?0:tot[1]>tot[0]?1:big[0]>big[1]?0:big[1]>big[0]?1:null;return{tot,big,w};}
+function place(s,k,r,c){const n=structuredClone(s),i=n.left.findIndex(x=>x.o===s.turn&&x.k===k);n.left.splice(i,1);
+  n.tk.push({id:'p'+n.tk.length,o:s.turn,k,r,c});
+  // 배치 순서: 흑 → 백 → 백 → 흑
+  n.turn=SETUP_ORDER[4-n.left.length]??0;if(!n.left.length){n.phase='play';n.turn=0;}return n;}
+function apply(s,id,r,c,d){const n=structuredClone(s),t=n.tk.find(x=>x.id===id);t.r=r;t.c=c;
+  if(d==='N')n.h[r-1][c]=1;else if(d==='S')n.h[r][c]=1;else if(d==='W')n.v[r][c-1]=1;else n.v[r][c]=1;
+  n.last={r,c,d};if(regions(n).every(g=>g.own.length<=1))n.phase='over';else n.turn=1-s.turn;return n;}
+
+// ---------- UI 상태 ----------
+let S=newGame(),hist=[],ui={sel:null,dest:null,kind:null},deadline=0,timerOn=true,hideOver=false;
+const $=id=>document.getElementById(id),svg=$('svg');
+const X=c=>PAD+c*CS,Y=r=>PAD+r*CS;
+function startTurn(){deadline=Date.now()+TURN_MS;}
+function push(n){hist.push(S);S=n;ui={sel:null,dest:null,kind:null};hideOver=false;if(S.phase==='play')startTurn();render();}
+
+function tokenSvg(t,r,c,opts={}){const cx=X(c)+CS/2,cy=Y(r)+CS/2,fill=t.o===0?'url(#gb)':'url(#gw)',str=t.o===0?'#000':'#9b958a';
+  const ring=opts.sel?`<${t.k==='sq'?`rect x="${cx-26}" y="${cy-26}" width="52" height="52" rx="10"`:`circle cx="${cx}" cy="${cy}" r="27"`} fill="none" stroke="#c8102e" stroke-width="4"/>`
+    :opts.can?`<${t.k==='sq'?`rect x="${cx-25}" y="${cy-25}" width="50" height="50" rx="10"`:`circle cx="${cx}" cy="${cy}" r="26"`} fill="none" stroke="${t.o===0?'#000':'#fff'}" stroke-opacity=".45" stroke-width="2" stroke-dasharray="4 4"/>`:'';
+  const body=t.k==='sq'?`<rect x="${cx-20}" y="${cy-20}" width="40" height="40" rx="7" fill="${fill}" stroke="${str}"/>`:`<circle cx="${cx}" cy="${cy}" r="21" fill="${fill}" stroke="${str}"/>`;
+  const fx=t.fixed?`<circle cx="${cx}" cy="${cy}" r="3.5" fill="${t.o===0?'#fff':'#222'}" opacity=".7"/>`:'';
+  return`<g opacity="${opts.ghost?.3:1}" filter="${opts.ghost?'':'url(#sh)'}" pointer-events="none">${ring}${body}${fx}</g>`;}
+
+function render(){
+  const sc=score(S),sels=selectable(S),selT=ui.sel&&S.tk.find(t=>t.id===ui.sel);
+  let g=`<defs><radialGradient id="gb" cx=".35" cy=".3"><stop offset="0" stop-color="#6b6b6b"/><stop offset=".6" stop-color="#151515"/></radialGradient>
+  <radialGradient id="gw" cx=".35" cy=".3"><stop offset="0" stop-color="#fff"/><stop offset=".75" stop-color="#dcd7cd"/></radialGradient>
+  <filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="1.5" dy="2.5" stdDeviation="1.6" flood-opacity=".35"/></filter></defs>`;
+  // 확보 구역 음영
+  for(const r of regions(S))if(r.own.length===1)for(const[a,b]of r.cells)g+=`<rect x="${X(b)}" y="${Y(a)}" width="${CS}" height="${CS}" fill="${r.own[0]===0?'#000':'#fff'}" opacity="${r.own[0]===0?.16:.32}"/>`;
+  // 격자
+  for(let i=0;i<=N;i++)g+=`<line x1="${X(0)}" y1="${Y(i)}" x2="${X(N)}" y2="${Y(i)}" stroke="#7d5a2c" stroke-width="${i%N?1:2}" opacity=".7"/><line x1="${X(i)}" y1="${Y(0)}" x2="${X(i)}" y2="${Y(N)}" stroke="#7d5a2c" stroke-width="${i%N?1:2}" opacity=".7"/>`;
+  // 셀 클릭 영역 + 이동 가능 표시
+  const reachList=selT&&!ui.dest?reach(S,selT.id):[];
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++)g+=`<rect x="${X(c)}" y="${Y(r)}" width="${CS}" height="${CS}" fill="transparent" data-r="${r}" data-c="${c}"/>`;
+  for(const[r,c]of reachList)if(!(r===selT.r&&c===selT.c))g+=`<circle cx="${X(c)+CS/2}" cy="${Y(r)+CS/2}" r="9" fill="#c8102e" opacity=".75" pointer-events="none"/>`;
+  // 벽
+  const wl=(x1,y1,x2,y2,last)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${last?'#c8102e':'#3a2414'}" stroke-width="8" stroke-linecap="round" pointer-events="none"/>`;
+  const L=S.last,isLast=(t,r,c)=>L&&((t==='h'&&((L.d==='S'&&L.r===r&&L.c===c)||(L.d==='N'&&L.r-1===r&&L.c===c)))||(t==='v'&&((L.d==='E'&&L.r===r&&L.c===c)||(L.d==='W'&&L.r===r&&L.c-1===c))));
+  for(let r=0;r<N-1;r++)for(let c=0;c<N;c++)if(S.h[r][c])g+=wl(X(c)+3,Y(r+1),X(c+1)-3,Y(r+1),isLast('h',r,c));
+  for(let r=0;r<N;r++)for(let c=0;c<N-1;c++)if(S.v[r][c])g+=wl(X(c+1),Y(r)+3,X(c+1),Y(r+1)-3,isLast('v',r,c));
+  // 말
+  for(const t of S.tk){
+    if(selT&&t.id===selT.id&&ui.dest){g+=tokenSvg(t,t.r,t.c,{ghost:1});g+=tokenSvg(t,ui.dest[0],ui.dest[1],{sel:1});}
+    else g+=tokenSvg(t,t.r,t.c,{sel:selT&&t.id===selT.id,can:!selT&&sels.includes(t)});}
+  // 벽 선택 타깃
+  let opts=[];
+  if(ui.dest){const tmp=structuredClone(S),[r,c]=ui.dest;opts=wallOpts(tmp,r,c);
+    for(const d of opts){const x=X(c),y=Y(r);const R=d==='N'?[x+6,y-10,48,20]:d==='S'?[x+6,y+CS-10,48,20]:d==='W'?[x-10,y+6,20,48]:[x+CS-10,y+6,20,48];
+      g+=`<rect x="${R[0]}" y="${R[1]}" width="${R[2]}" height="${R[3]}" rx="6" fill="#c8102e" opacity=".55" stroke="#fff" stroke-width="2" data-wall="${d}" style="cursor:pointer"/>`;}}
+  svg.innerHTML=g;
+
+  // 상태 텍스트
+  $('s0').textContent=sc.tot[0];$('s1').textContent=sc.tot[1];
+  $('turnDot').className='dot '+(S.turn===0?'b':'w');
+  const P=`<b>${PNAME[S.turn]}</b>`;
+  let msg='';
+  if(S.phase==='setup'){const mine=S.left.filter(x=>x.o===S.turn);if(!ui.kind||!mine.some(x=>x.k===ui.kind))ui.kind=mine[0].k;
+    msg=`${P} 배치 · ${KNAME[ui.kind]}을 놓을 빈 칸을 누르세요`;}
+  else if(S.phase==='play')msg=!selT?`${P} 차례 · 움직일 말을 고르세요`:!ui.dest?`${P} · 도착 칸을 고르세요 (말을 다시 누르면 제자리)`:`${P} · 벽을 세울 변을 고르세요`;
+  else msg='게임 종료';
+  $('msg').innerHTML=msg;
+  // 배치 말 종류 버튼
+  const mine=S.phase==='setup'?[...new Set(S.left.filter(x=>x.o===S.turn).map(x=>x.k))]:[];
+  $('kindRow').innerHTML=mine.length>1?mine.map(k=>`<button data-kind="${k}" class="${ui.kind===k?'on':''}">${KNAME[k]}</button>`).join(''):'';
+  $('wallRow').innerHTML=opts.map(d=>`<button class="acc" data-wall="${d}">${DNAME[d]} 벽</button>`).join('');
+  $('undo').disabled=!hist.length;$('cancel').disabled=!selT;
+  // 종료
+  const ov=$('over');
+  if(S.phase==='over'&&!hideOver){ov.classList.add('show');
+    $('ovT').textContent=sc.w===null?'무승부':`${PNAME[sc.w]} 승리`;
+    $('ovS').textContent=`${sc.tot[0]} : ${sc.tot[1]}`;
+    $('ovN').textContent=sc.tot[0]===sc.tot[1]?`동점 · 최대 구역 ${sc.big[0]} : ${sc.big[1]}`:`흑 ${sc.tot[0]}칸 · 백 ${sc.tot[1]}칸`;}
+  else ov.classList.remove('show');
+  tick();
+}
+
+function tick(){const t=$('timer'),bar=$('bar');
+  if(S.phase!=='play'||!timerOn){t.textContent='';bar.style.visibility='hidden';return;}
+  bar.style.visibility='visible';const left=Math.max(0,deadline-Date.now()),sec=Math.ceil(left/1000);
+  t.textContent=sec+'초';t.classList.toggle('low',sec<=10);bar.classList.toggle('low',sec<=10);$('barI').style.width=(left/TURN_MS*100)+'%';
+  if(left<=0)autoResolve();}
+function autoResolve(){const pick=a=>a[Math.floor(Math.random()*a.length)],sels=selectable(S);
+  let t=ui.sel&&sels.find(x=>x.id===ui.sel)||pick(sels);let[r,c]=ui.dest&&ui.sel===t.id?ui.dest:[t.r,t.c];
+  const tmp=structuredClone(S),tt=tmp.tk.find(x=>x.id===t.id);tt.r=r;tt.c=c;push(apply(S,t.id,r,c,pick(wallOpts(tmp,r,c))));}
+
+function onWall(d){if(!ui.dest)return;push(apply(S,ui.sel,ui.dest[0],ui.dest[1],d));}
+svg.addEventListener('click',e=>{const el=e.target;
+  if(el.dataset.wall){onWall(el.dataset.wall);return;}
+  if(el.dataset.r===undefined)return;const r=+el.dataset.r,c=+el.dataset.c;
+  if(S.phase==='setup'){if(!at(S,r,c))push(place(S,ui.kind,r,c));return;}
+  if(S.phase!=='play')return;
+  const t=at(S,r,c),sels=selectable(S);
+  if(ui.dest){ // 벽 선택 단계에서 다른 칸 누르면 다시 고르기
+    if(t&&sels.includes(t)&&t.id!==ui.sel){ui.sel=t.id;ui.dest=null;}
+    else{const rl=reach(S,ui.sel);ui.dest=rl.some(p=>p[0]===r&&p[1]===c)?[r,c]:null;}
+    render();return;}
+  if(ui.sel){const rl=reach(S,ui.sel);
+    if(rl.some(p=>p[0]===r&&p[1]===c)){ui.dest=[r,c];render();return;}
+    if(t&&sels.includes(t)){ui.sel=t.id;render();return;}
+    ui.sel=null;render();return;}
+  if(t&&sels.includes(t)){ui.sel=t.id;render();}
+});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.kind){ui.kind=b.dataset.kind;render();}
+  else if(b.dataset.wall&&b.parentElement.id==='wallRow')onWall(b.dataset.wall);});
+$('undo').onclick=()=>{if(!hist.length)return;S=hist.pop();ui={sel:null,dest:null,kind:null};hideOver=false;if(S.phase==='play')startTurn();render();};
+$('cancel').onclick=()=>{ui.sel=null;ui.dest=null;render();};
+$('reset').onclick=()=>{S=newGame();hist=[];ui={sel:null,dest:null,kind:null};hideOver=false;render();};
+$('again').onclick=$('reset').onclick;
+$('look').onclick=()=>{hideOver=true;render();};
+$('tmr').onclick=()=>{timerOn=!timerOn;$('tmr').classList.toggle('on',timerOn);$('tmr').setAttribute('aria-pressed',timerOn);if(timerOn)startTurn();tick();};
+setInterval(tick,250);
+render();
+}
+</script>
+</body>
+</html>
