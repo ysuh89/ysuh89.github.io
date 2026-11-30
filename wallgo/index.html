@@ -101,7 +101,7 @@ details ul{margin:4px 0 12px;padding-left:18px;font-size:15px}
       <li>모든 구역에 한 사람의 말만 남으면 끝. 내 말이 있는 구역의 칸 수가 많은 쪽이 이겨요. 동점이면 가장 큰 구역 비교.</li>
       <li>한 차례 90초. 넘기면 고른 말(없으면 아무 말) 자리에 벽이 자동으로 세워져요.</li>
     </ul>
-    <p class="note">고정 말 위치는 임시값이에요. 점수는 이미 확보된(내 말만 있는) 구역 기준이에요. 말 안의 작은 점 = 고정 말. 온라인 대결은 두 기기를 직접 연결해요(PeerJS). 일부 모바일 데이터망에서는 연결이 안 될 수 있어요.</p>
+    <p class="note">고정 말 위치는 임시값이에요. 점수는 이미 확보된(내 말만 있는) 구역 기준이에요. 말 안의 작은 점 = 고정 말. 온라인 빠른 매칭은 대기 중인 사람과 들어온 순서대로 연결돼요. 흑백은 랜덤이에요.</p>
   </details>
 </div>
 <div class="over" id="over"><div class="card"><h2 id="ovT"></h2><div class="big" id="ovS"></div><p class="note" id="ovN"></p><div class="row" style="justify-content:center"><button class="acc" id="again">다시 하기</button><button id="look">판 보기</button></div></div></div>
@@ -174,7 +174,7 @@ function aiChoose(s,lv){const me=s.turn;
 
 // ================= 상태 =================
 let S=newGame(),hist=[],ui={sel:null,dest:null,kind:null},deadline=0,timerOn=true,hideOver=false;
-let mode='local',ai={color:1,lv:'normal',busy:false},on={role:null,color:null,code:'',st:'idle',err:''},conn=null,peer=null;
+let mode='local',ai={color:1,lv:'normal',busy:false},on={kind:null,role:null,color:null,code:'',st:'idle',err:'',wait:0};
 const $=id=>document.getElementById(id),svg=$('svg');
 const X=c=>PAD+c*CS,Y=r=>PAD+r*CS;
 const me=()=>mode==='ai'?1-ai.color:mode==='online'?on.color:null; // 이 기기 사용자의 색
@@ -190,38 +190,67 @@ function scheduleAi(){if(mode!=='ai'||S.phase==='over'||S.turn!==ai.color||ai.bu
     const m=aiChoose(S,ai.lv);ai.busy=false;
     if(S.phase==='setup')push(place(S,m.k,m.r,m.c));else push(m.n||apply(S,m.id,m.r,m.c,m.d));},450);}
 
-// ================= 온라인 =================
-const send=m=>{try{conn&&conn.send(m);}catch(e){}};
+// ================= 온라인 (Supabase Realtime) =================
+const SB_URL='https://jftjdzrhuxvqbxsnuxky.supabase.co',SB_KEY='sb_publishable_nvYsR8i-ONL2Mhdk9sbF-w_iziMiSvd';
+const CID=Math.random().toString(36).slice(2,10);
+let sb=null,lobby=null,room=null,peerId=null,helloT=null,matchT=null;
+function loadSb(){if(sb)return Promise.resolve(sb);
+  if(window.__WALLGO_SB){sb=window.__WALLGO_SB(SB_URL,SB_KEY);return Promise.resolve(sb);}
+  return new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js';
+    sc.onload=()=>{try{sb=window.supabase.createClient(SB_URL,SB_KEY);ok(sb);}catch(e){no(e);}};sc.onerror=()=>no(new Error('load'));document.head.appendChild(sc);});}
+const send=m=>{try{room&&room.send({type:'broadcast',event:'m',payload:{...m,from:CID,to:peerId}});}catch(e){}};
+function fail(msg){closeNet();on.st='error';on.err=msg;render();}
 function onMsg(m){
-  if(m.t==='hello'&&on.role==='host'){on.st='connected';send({t:'state',s:S,you:1,full:1});render();return;}
-  if(m.t==='state'){if(on.role==='guest')on.st='connected';if(m.you!==undefined)on.color=m.you;if(m.full){hist=[];}
-    if(m.reset){hist=[];S=m.s;resetUi();hideOver=false;if(S.phase==='play')startTurn();render();return;}
+  if(m.to&&m.to!==CID)return;
+  if(m.t==='hello'&&on.role==='host'){
+    if(peerId&&peerId!==m.from)return; // 이미 상대 있음
+    const first=!peerId;peerId=m.from;on.st='connected';clearTimeout(matchT);
+    if(first){S=newGame();hist=[];resetUi();hideOver=false;}
+    send({t:'state',s:S,you:1-on.color,full:1});render();return;}
+  if(m.t==='bye'){if(m.from===peerId){on.st='lost';render();}return;}
+  if(m.t==='state'){
+    if(on.role==='host'&&m.from!==peerId)return;
+    if(on.role==='guest'){if(peerId&&peerId!==m.from)return;peerId=m.from;if(on.st!=='connected'){on.st='connected';clearInterval(helloT);clearTimeout(matchT);}}
+    if(m.you!==undefined)on.color=m.you;
+    if(m.full||m.reset){hist=[];S=m.s;resetUi();hideOver=false;if(S.phase==='play')startTurn();render();return;}
     push(m.s,{remote:true});}}
-function wireConn(c){conn=c;c.on('data',onMsg);c.on('close',()=>{on.st='lost';render();});c.on('error',()=>{on.st='lost';render();});}
-function loadPeer(){return window.Peer?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');
-  sc.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';sc.onload=ok;sc.onerror=()=>no(new Error('load'));document.head.appendChild(sc);});}
+function joinRoom(name){
+  room=sb.channel('wallgo:'+name,{config:{broadcast:{self:false},presence:{key:CID,enabled:true}}});
+  room.on('broadcast',{event:'m'},({payload})=>onMsg(payload));
+  room.on('presence',{event:'leave'},({key})=>{if(key===peerId&&on.st==='connected'){on.st='lost';render();}});
+  room.subscribe(st=>{
+    if(st==='SUBSCRIBED'){room.track({t:Date.now()});
+      if(on.role==='host'&&on.st==='opening'){on.st='waiting';render();}
+      if(on.role==='guest'){let n=0;helloT=setInterval(()=>{if(on.st==='connected'){clearInterval(helloT);return;}
+        if(++n>8){clearInterval(helloT);if(on.kind==='code')fail('방을 찾을 수 없거나 이미 찼어요');return;}send({t:'hello'});},1000);send({t:'hello'});}}
+    else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')fail('연결 서버 오류 ('+st+')');});}
+function leaveRoom(){clearInterval(helloT);clearTimeout(matchT);
+  if(room){try{if(peerId)send({t:'bye'});room.untrack();sb.removeChannel(room);}catch(e){}room=null;}peerId=null;}
+function closeNet(){leaveRoom();if(lobby){try{lobby.untrack();sb.removeChannel(lobby);}catch(e){}lobby=null;}
+  on={kind:null,role:null,color:null,code:'',st:'idle',err:'',wait:0};}
 const makeCode=()=>Array.from({length:5},()=>'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random()*31)]).join('');
-function closeNet(){try{conn&&conn.close();}catch(e){}try{peer&&peer.destroy();}catch(e){}conn=null;peer=null;on={role:null,color:null,code:'',st:'idle',err:''};}
-// 테스트용 전송 계층(BroadcastChannel). window.__WALLGO_BC가 있을 때만 사용
-function bcPeer(id){const ch=new BroadcastChannel('wallgo-net'),h={};const p={on:(e,f)=>h[e]=f,destroy:()=>ch.close(),
-  connect:(to)=>{const c=mkConn(to);(p.conns||(p.conns={}))[to]=c;return c;}};function mkConn(to){const ch2={h:{},on:(e,f)=>ch2.h[e]=f,send:m=>ch.postMessage({to,from:id,m}),close:()=>{}};
-    setTimeout(()=>ch2.h.open&&ch2.h.open(),10);return ch2;}
-  ch.onmessage=e=>{const x=e.data;if(x.to!==id)return;if(!p.conns)p.conns={};
-    if(!p.conns[x.from]){const c=mkConn(x.from);p.conns[x.from]=c;h.connection&&h.connection(c);setTimeout(()=>c.h.data&&c.h.data(x.m),20);return;}
-    p.conns[x.from].h.data&&p.conns[x.from].h.data(x.m);};
-  setTimeout(()=>h.open&&h.open(id),10);return p;}
-async function host(){closeNet();on.role='host';on.color=0;on.st='opening';on.code=makeCode();render();
-  try{if(!window.__WALLGO_BC)await loadPeer();}catch(e){on.st='error';on.err='연결 라이브러리를 못 불러왔어요';render();return;}
-  peer=window.__WALLGO_BC?bcPeer('wallgo-'+on.code):new Peer('wallgo-'+on.code);
-  peer.on('open',()=>{on.st='waiting';newMatchLocalOnly();render();});
-  peer.on('connection',c=>{if(conn){try{c.close();}catch(e){}return;}wireConn(c);});
-  peer.on('error',e=>{if(e&&e.type==='unavailable-id'){host();return;}on.st='error';on.err='연결 서버 오류 ('+((e&&e.type)||'unknown')+')';render();});}
+async function begin(kind,role,extra){closeNet();Object.assign(on,{kind,role,...extra});render();
+  try{await loadSb();}catch(e){fail('연결 라이브러리를 못 불러왔어요');return false;}return true;}
+// 친구랑: 코드 방
+async function host(){if(!await begin('code','host',{color:0,code:makeCode(),st:'opening'}))return;newMatchLocalOnly();joinRoom('c-'+on.code);render();}
 async function join(code){code=(code||'').trim().toLowerCase();if(!/^[a-z0-9]{5}$/.test(code)){on.err='코드 5자리를 입력하세요';render();return;}
-  closeNet();on.role='guest';on.code=code;on.st='joining';render();
-  try{if(!window.__WALLGO_BC)await loadPeer();}catch(e){on.st='error';on.err='연결 라이브러리를 못 불러왔어요';render();return;}
-  peer=window.__WALLGO_BC?bcPeer('g-'+makeCode()):new Peer();
-  peer.on('open',()=>{const c=peer.connect('wallgo-'+code,{reliable:true});wireConn(c);c.on('open',()=>{send({t:'hello'});});});
-  peer.on('error',e=>{on.st='error';on.err=e&&e.type==='peer-unavailable'?'방을 찾을 수 없어요':'연결 오류 ('+((e&&e.type)||'unknown')+')';render();});}
+  if(!await begin('code','guest',{code,st:'joining'}))return;joinRoom('c-'+code);}
+// 빠른 매칭: 대기실에서 들어온 순서대로 두 명씩
+async function findMatch(){if(!await begin('match',null,{st:'searching'}))return;
+  lobby=sb.channel('wallgo:lobby',{config:{presence:{key:CID,enabled:true}}});
+  lobby.on('presence',{event:'sync'},onLobby);
+  lobby.subscribe(st=>{if(st==='SUBSCRIBED')lobby.track({t:Date.now()});else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')fail('연결 서버 오류 ('+st+')');});}
+function onLobby(){if(on.st!=='searching'||!lobby)return;
+  const list=Object.entries(lobby.presenceState()).map(([k,v])=>({k,t:Math.min(...v.map(x=>x.t||0))})).sort((a,b)=>a.t-b.t||(a.k<b.k?-1:1));
+  on.wait=list.length;const i=list.findIndex(x=>x.k===CID),j=i%2?i-1:i+1;
+  if(i<0||j>=list.length){render();return;}
+  const a=list[Math.min(i,j)].k,b=list[Math.max(i,j)].k;
+  try{lobby.untrack();sb.removeChannel(lobby);}catch(e){}lobby=null;
+  on.role=a===CID?'host':'guest';on.st='joining';if(on.role==='host')on.color=Math.random()<.5?0:1;
+  newMatchLocalOnly();joinRoom('m-'+a+'-'+b);
+  matchT=setTimeout(()=>{if(on.st!=='connected')findMatch();},10000); // 짝이 안 맞으면 다시 대기
+  render();}
+window.addEventListener('pagehide',()=>{if(peerId)send({t:'bye'});});
 function newMatchLocalOnly(){S=newGame();hist=[];resetUi();hideOver=false;}
 
 // ================= 그리기 =================
@@ -236,11 +265,12 @@ function panelHtml(){
   if(mode==='ai')return`<span class="lbl">나는</span><button data-aic="1" class="${ai.color===1?'on':''}">흑</button><button data-aic="0" class="${ai.color===0?'on':''}">백</button>
     <span class="sep"></span><span class="lbl">난이도</span>${['easy','normal','hard'].map(l=>`<button data-lv="${l}" class="${ai.lv===l?'on':''}">${{easy:'쉬움',normal:'보통',hard:'어려움'}[l]}</button>`).join('')}`;
   if(mode==='online'){const err=on.err?`<span class="sep"></span><span class="note" style="color:var(--acc)">${on.err}</span>`:'';
-    if(on.st==='idle'||on.st==='error')return`<button class="acc" id="hostBtn">방 만들기</button><span class="lbl" style="margin-left:6px">또는</span><input id="codeIn" maxlength="5" placeholder="코드" autocomplete="off" autocapitalize="off" value="${on.role==='guest'?on.code:''}"><button id="joinBtn">참가</button>${err}`;
-    if(on.role==='host'&&on.st!=='connected'&&on.st!=='lost')return on.st==='opening'?`<span>방 여는 중…</span>`:`<span class="lbl">방 코드</span><span class="code">${on.code}</span><button id="copyBtn">초대 링크 복사</button><span class="sep"></span><span class="note">상대가 코드를 입력하거나 링크를 열면 시작돼요. 나는 흑이에요.</span><button id="leaveBtn">취소</button>`;
-    if(on.st==='joining')return`<span>방 ${on.code}에 연결 중…</span><button id="leaveBtn">취소</button>`;
-    if(on.st==='connected')return`<span class="lbl">방 ${on.code}</span><span>연결됨 · 나는 <b>${PNAME[on.color]}</b></span><span class="grow"></span><button id="leaveBtn">나가기</button>`;
-    if(on.st==='lost')return`<span style="color:var(--acc)">상대와 연결이 끊겼어요</span><button id="leaveBtn">닫기</button>`;}
+    if(on.st==='idle'||on.st==='error')return`<button class="acc" id="matchBtn">빠른 매칭</button><span class="note">대기 중인 상대와 바로 연결</span><span class="sep"></span><span class="lbl">친구랑</span><button id="hostBtn">방 만들기</button><input id="codeIn" maxlength="5" placeholder="코드" autocomplete="off" autocapitalize="off" value="${on.role==='guest'&&on.kind==='code'?on.code:''}"><button id="joinBtn">참가</button>${err}`;
+    if(on.st==='searching')return`<span>상대 찾는 중<span class="think"></span></span><span class="note">대기 ${Math.max(1,on.wait)}명</span><span class="grow"></span><button id="leaveBtn">취소</button>`;
+    if(on.kind==='code'&&on.role==='host'&&(on.st==='opening'||on.st==='waiting'))return on.st==='opening'?`<span>방 여는 중…</span>`:`<span class="lbl">방 코드</span><span class="code">${on.code}</span><button id="copyBtn">초대 링크 복사</button><span class="sep"></span><span class="note">상대가 코드를 입력하거나 링크를 열면 시작돼요. 나는 흑이에요.</span><button id="leaveBtn">취소</button>`;
+    if(on.st==='joining')return`<span>${on.kind==='code'?`방 ${on.code}에 `:'상대와 '}연결 중<span class="think"></span></span><span class="grow"></span><button id="leaveBtn">취소</button>`;
+    if(on.st==='connected')return`<span>${on.kind==='code'?`방 ${on.code} · `:'매칭 완료 · '}나는 <b>${PNAME[on.color]}</b></span><span class="grow"></span><button id="leaveBtn">나가기</button>`;
+    if(on.st==='lost')return`<span style="color:var(--acc)">상대가 나갔어요</span><span class="grow"></span>${on.kind==='match'?'<button class="acc" id="matchBtn">새 상대 찾기</button>':''}<button id="leaveBtn">닫기</button>`;}
   return'';}
 
 function render(){
@@ -324,6 +354,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   else if(b.dataset.wall&&b.parentElement.id==='wallRow')onWall(b.dataset.wall);
   else if(b.dataset.aic!==undefined){ai.color=+b.dataset.aic;newMatch();}
   else if(b.dataset.lv){ai.lv=b.dataset.lv;render();}
+  else if(b.id==='matchBtn')findMatch();
   else if(b.id==='hostBtn')host();
   else if(b.id==='joinBtn')join($('codeIn').value);
   else if(b.id==='leaveBtn'){closeNet();newMatch();}
