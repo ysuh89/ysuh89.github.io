@@ -71,8 +71,16 @@ main{flex:1;overflow-y:auto;padding-bottom:12px}
 .pill.on{border-color:var(--gold);color:var(--gold)}
 .pill b{font:700 16px "Chakra Petch",sans-serif;color:var(--ink)}
 .pill small{color:var(--mute);font-size:12px}
+.pill .bk{width:8px;height:8px;border-radius:2px;background:var(--gold);transform:rotate(45deg);display:inline-block;margin-left:2px}
+.status .pill{padding:5px 10px}
 .st{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none}
-.st.b{background:radial-gradient(circle at 35% 30%,#777,#111 60%);box-shadow:0 0 0 1px #555}.st.w{background:radial-gradient(circle at 35% 30%,#fff,#d8d4cc 70%)}
+.st.b{background:radial-gradient(circle at 35% 30%,#777,#111 60%);box-shadow:0 0 0 1px #555}.st.w{background:radial-gradient(circle at 35% 30%,#fff,#d8d4cc 70%)}.st.u{background:radial-gradient(circle at 35% 30%,#8fb4ff,#2148a8 65%)}
+.ranks{display:grid;gap:6px;margin:12px 0 8px}
+.ranks div{display:grid;grid-template-columns:3em 14px auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#1b1b21}
+.ranks div.me{border-color:var(--gold)}
+.ranks span{font:700 16px "Chakra Petch",sans-serif;color:var(--gold)}
+.ranks small{color:var(--mute);font-size:13px}
+.ranks em{font:700 18px "Chakra Petch",sans-serif;font-style:normal}
 .timer{position:relative;height:22px;max-width:440px;margin:-2px auto 8px;background:#1d1d23;border-radius:11px;overflow:hidden}
 .timer i{display:block;height:100%;background:linear-gradient(90deg,#8a6d2a,var(--gold));transition:width .25s linear}
 .timer.low i{background:var(--r)}
@@ -87,6 +95,7 @@ main{flex:1;overflow-y:auto;padding-bottom:12px}
 .tools button{height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:15px}
 .tools button.on{border-color:var(--gold);color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
 .tools button.wall{background:#3a1d1b;border-color:var(--r);color:#ffb4a9;font-weight:600}
+.tools button.brk{background:#2a2416;border-color:var(--gold);color:var(--gold);font-weight:600}
 /* overlay */
 .ov{position:fixed;inset:0;background:rgba(5,5,8,.82);backdrop-filter:blur(4px);display:none;place-items:center;padding:20px;z-index:10}
 .ov.on{display:grid}
@@ -129,9 +138,14 @@ main{flex:1;overflow-y:auto;padding-bottom:12px}
         </div>
       </div>
 
+      <div class="sec">
+        <h3>인원</h3>
+        <div class="opts two" id="npOpts"><button class="opt" data-v="2">2인</button><button class="opt" data-v="3">3인 · 벽 뚫기</button></div>
+      </div>
+
       <div id="aiSecs">
         <div class="sec"><h3>내 돌</h3>
-          <div class="opts two" id="colorOpts"><button class="opt" data-v="0">흑 · 먼저</button><button class="opt" data-v="1">백 · 나중</button></div></div>
+          <div class="opts two" id="colorOpts"></div></div>
         <div class="sec"><h3>난이도</h3>
           <div class="opts three" id="lvOpts"><button class="opt" data-v="easy">쉬움</button><button class="opt" data-v="normal">보통</button><button class="opt" data-v="hard">어려움</button></div></div>
         <div class="sec"><h3>제한 시간</h3>
@@ -167,7 +181,7 @@ main{flex:1;overflow-y:auto;padding-bottom:12px}
 <div class="ov" id="ov"><div class="card" id="ovCard"></div></div>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/logic.js?v=1"></script>
-<script src="js/app.js?v=1"></script>
+<script src="js/logic.js?v=2"></script>
+<script src="js/app.js?v=2"></script>
 </body>
 </html>
