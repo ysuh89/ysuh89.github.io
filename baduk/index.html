@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1c1712">
+<title>바둑</title>
+<style>
+  :root {
+    --bg: #1c1712; --panel: #2a231b; --line: #3a3127; --text: #f3ebdf; --muted: #b3a48f;
+    --accent: #e0a64a; --good: #5fbf7f; --bad: #e0675a; --wood: #dcb36b; --wood2: #c99a50;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif; }
+  body { min-height: 100dvh; display: flex; justify-content: center; }
+  .app { width: 100%; max-width: 560px; padding: calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 16px); }
+  .hidden { display: none !important; }
+  h1 { font-size: 28px; margin: 18px 4px 4px; letter-spacing: -0.5px; }
+  .sub { color: var(--muted); margin: 0 4px 18px; font-size: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+  .card h2 { margin: 0 0 12px; font-size: 17px; }
+  .row { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+  .row label { width: 52px; color: var(--muted); font-size: 14px; flex: none; }
+  .seg { display: flex; flex: 1; background: #1f1a14; border-radius: 10px; padding: 3px; gap: 3px; }
+  .seg button { flex: 1; border: 0; background: transparent; color: var(--muted); padding: 8px 0; border-radius: 8px; font-size: 14px; font-weight: 600; }
+  .seg button.on { background: var(--accent); color: #2a1d0a; }
+  .btn { border: 0; border-radius: 12px; padding: 13px 14px; font-size: 15px; font-weight: 700; background: var(--accent); color: #2a1d0a; width: 100%; }
+  .btn.ghost { background: #3a3127; color: var(--text); }
+  .btn:disabled { opacity: .45; }
+  .ai-status { font-size: 13px; color: var(--muted); margin-top: 10px; line-height: 1.5; }
+  .foot { font-size: 12px; color: #8a7c69; margin: 18px 4px; line-height: 1.6; }
+  .foot a { color: #b3a48f; }
+
+  /* 게임 화면 */
+  .topbar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .topbar .back { background: none; border: 0; color: var(--text); font-size: 22px; padding: 4px 8px; }
+  .topbar .title { font-weight: 700; flex: 1; font-size: 16px; }
+  .topbar .info { color: var(--muted); font-size: 13px; }
+  .players { display: flex; gap: 8px; margin-bottom: 8px; }
+  .pl { flex: 1; display: flex; align-items: center; gap: 8px; background: var(--panel); border: 2px solid transparent; border-radius: 12px; padding: 8px 10px; font-size: 14px; }
+  .pl.turn { border-color: var(--accent); }
+  .pl .dot { width: 16px; height: 16px; border-radius: 50%; flex: none; }
+  .pl .dot.b { background: radial-gradient(circle at 35% 35%, #555, #000); }
+  .pl .dot.w { background: radial-gradient(circle at 35% 35%, #fff, #cfcfcf); }
+  .pl .name { flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pl .cap { color: var(--muted); font-size: 12px; }
+  .boardwrap { position: relative; width: 100%; aspect-ratio: 1; }
+  canvas#board { width: 100%; height: 100%; display: block; border-radius: 8px; touch-action: manipulation; }
+  .thinking { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); background: rgba(0,0,0,.65); color: #fff; font-size: 13px; padding: 5px 12px; border-radius: 20px; pointer-events: none; }
+  .evalbar { margin-top: 10px; }
+  .wr { position: relative; height: 22px; border-radius: 11px; overflow: hidden; background: #eee; display: flex; }
+  .wr .b { background: #111; height: 100%; transition: width .4s; }
+  .wr span { position: absolute; top: 2px; font-size: 12px; font-weight: 700; }
+  .wr .lb { left: 10px; color: #fff; } .wr .lw { right: 10px; color: #111; }
+  .evaltext { font-size: 13px; color: var(--muted); margin-top: 6px; display: flex; justify-content: space-between; }
+  canvas#graph { width: 100%; height: 44px; display: block; margin-top: 6px; }
+  .toggles { display: flex; gap: 8px; margin-top: 10px; }
+  .chip { flex: 1; border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 10px; padding: 9px 0; font-size: 14px; font-weight: 600; }
+  .chip.on { border-color: var(--accent); color: var(--accent); }
+  .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+  .actions .btn { padding: 11px 0; font-size: 14px; }
+  .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px); transform: translateX(-50%); background: #111; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: 90%; text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,.4); z-index: 30; transition: opacity .3s; }
+  .toast.good { border-left: 4px solid var(--good); } .toast.bad { border-left: 4px solid var(--bad); }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 20; padding: 20px; }
+  .modal .box { background: var(--panel); border-radius: 18px; padding: 20px; width: 100%; max-width: 360px; text-align: center; }
+  .modal h3 { margin: 0 0 8px; font-size: 19px; }
+  .modal p { color: var(--muted); font-size: 14px; line-height: 1.55; margin: 6px 0 14px; white-space: pre-line; }
+  .bar { height: 8px; background: #1f1a14; border-radius: 4px; overflow: hidden; margin: 10px 0; }
+  .bar div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .modal .btns { display: flex; gap: 8px; }
+  .scorebar { background: var(--panel); border: 1px solid var(--accent); border-radius: 12px; padding: 10px 12px; margin-top: 10px; font-size: 14px; line-height: 1.5; }
+  .scorebar b { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- 메뉴 -->
+  <section id="menu">
+    <h1>바둑</h1>
+    <p class="sub">KataGo AI와 연습하고, 온라인으로 대국하세요</p>
+
+    <div class="card">
+      <h2>🤖 컴퓨터와 대국</h2>
+      <div class="row"><label>판</label><div class="seg" data-key="aiSize"><button data-v="9">9줄</button><button data-v="13">13줄</button><button data-v="19" class="on">19줄</button></div></div>
+      <div class="row"><label>내 돌</label><div class="seg" data-key="aiColor"><button data-v="1" class="on">흑</button><button data-v="2">백</button><button data-v="0">랜덤</button></div></div>
+      <div class="row"><label>강도</label><div class="seg" data-key="aiLevel"><button data-v="practice">보통</button><button data-v="strong" class="on">강함</button><button data-v="max">최강</button></div></div>
+      <button class="btn" id="startAi">대국 시작</button>
+      <div class="ai-status" id="aiStatus">AI 모델은 처음 대국할 때 한 번 받아요 (Wi-Fi 권장).</div>
+    </div>
+
+    <div class="card">
+      <h2>🌐 온라인 대국</h2>
+      <div class="row"><label>판</label><div class="seg" data-key="onSize"><button data-v="9">9줄</button><button data-v="13">13줄</button><button data-v="19" class="on">19줄</button></div></div>
+      <button class="btn" id="startOnline">상대 찾기</button>
+      <div class="ai-status" id="onlineStatus"></div>
+    </div>
+
+    <div class="card">
+      <h2>⚙️ 설정</h2>
+      <div class="row"><label>AI</label><div class="seg" data-key="backend"><button data-v="auto" class="on">자동(GPU 우선)</button><button data-v="wasm">CPU만</button></div></div>
+      <div class="row"><label>착수</label><div class="seg" data-key="confirm"><button data-v="auto" class="on">19줄만 확인</button><button data-v="on">항상 확인</button><button data-v="off">바로</button></div></div>
+    </div>
+
+    <p class="foot">AI: <a href="https://github.com/lightvector/KataGo" target="_blank" rel="noopener">KataGo</a> (lightvector, MIT) · 모델 변환: <a href="https://huggingface.co/kaya-go/kaya" target="_blank" rel="noopener">kaya-go/kaya</a> (MIT)<br>규칙: 한국식 계가(집+사석), 덤 6.5집</p>
+  </section>
+
+  <!-- 게임 -->
+  <section id="game" class="hidden">
+    <div class="topbar">
+      <button class="back" id="back">‹</button>
+      <div class="title" id="gTitle">대국</div>
+      <div class="info" id="gInfo"></div>
+    </div>
+    <div class="players">
+      <div class="pl" id="plB"><div class="dot b"></div><div class="name" id="nameB">흑</div><div class="cap" id="capB"></div></div>
+      <div class="pl" id="plW"><div class="dot w"></div><div class="name" id="nameW">백</div><div class="cap" id="capW"></div></div>
+    </div>
+    <div class="boardwrap">
+      <canvas id="board"></canvas>
+      <div class="thinking hidden" id="thinking">AI 생각 중…</div>
+    </div>
+    <div id="practice">
+      <div class="evalbar">
+        <div class="wr"><div class="b" id="wrB" style="width:50%"></div><span class="lb" id="wrBt">흑 50%</span><span class="lw" id="wrWt">백 50%</span></div>
+        <div class="evaltext"><span id="leadText">형세 계산 전</span><span id="moveNo">0수</span></div>
+        <canvas id="graph"></canvas>
+      </div>
+      <div class="toggles">
+        <button class="chip" id="tHint">💡 추천수</button>
+        <button class="chip" id="tOwn">🗺 형세</button>
+        <button class="chip" id="tEval">📈 승률</button>
+      </div>
+    </div>
+    <div class="scorebar hidden" id="scorebar"></div>
+    <div class="actions" id="actions">
+      <button class="btn ghost" id="aPass">패스</button>
+      <button class="btn ghost" id="aUndo">무르기</button>
+      <button class="btn ghost" id="aScore">계가</button>
+      <button class="btn ghost" id="aResign">기권</button>
+    </div>
+  </section>
+</div>
+
+<div class="modal hidden" id="modal"><div class="box">
+  <h3 id="mTitle"></h3>
+  <p id="mText"></p>
+  <div class="bar hidden" id="mBarWrap"><div id="mBar"></div></div>
+  <div class="btns" id="mBtns"></div>
+</div></div>
+<div class="toast hidden" id="toast"></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
