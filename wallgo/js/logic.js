@@ -61,41 +61,71 @@ function apply(s,id,r,c,d,b){const n=b?withBreak(s,id,b):clone(s),t=n.tk.find(x=
   return n;}
 
 // ================= 컴퓨터 =================
-// 평가: 각 칸을 가장 가까운(벽만 고려한 이동 거리) 플레이어 땅으로 보는 보로노이 + 확보 구역 가산
-function voronoi(s){const np=s.np,dist=[];
-  for(let p=0;p<np;p++){const d=new Array(N*N).fill(99),q=[];
-    for(const t of s.tk)if(t.o===p){d[t.r*N+t.c]=0;q.push([t.r,t.c]);}
-    for(let i=0;i<q.length;i++){const[r,c]=q[i];for(const x of DIRS){if(blocked(s,r,c,x))continue;const nr=r+D[x][0],nc=c+D[x][1];
-      if(d[nr*N+nc]>d[r*N+c]+1){d[nr*N+nc]=d[r*N+c]+1;q.push([nr,nc]);}}}dist.push(d);}
-  const v=Array(np).fill(0);
-  for(let i=0;i<N*N;i++){let best=99,who=-1;for(let p=0;p<np;p++){if(dist[p][i]<best){best=dist[p][i];who=p;}else if(dist[p][i]===best)who=-1;}if(who>=0&&best<99)v[who]++;}
-  return v;}
+// 평가 (각 플레이어 p의 기대 땅):
+//  · 확보 구역(p의 말만 있음)은 확정 땅
+//  · 여러 명이 섞인 구역은 칸마다 '몇 턴 만에 닿는지'(한 턴 최대 2칸, 다른 사람 말은 통과 불가)로 가장 빠른 사람 몫, 동률은 나눔
+//  · 3인은 1등이 중요해서 (내 땅 − 가장 많은 상대), 2인은 (내 땅 − 상대)
+function landEstimate(s){const np=s.np,land=Array(np).fill(0),sec=Array(np).fill(0);
+  const regs=regions(s),regionOf=new Int16Array(N*N);regs.forEach((g,i)=>{for(const[a,b]of g.cells)regionOf[a*N+b]=i;});
+  const occ=new Int8Array(N*N).fill(-1);for(const t of s.tk)occ[t.r*N+t.c]=t.o;
+  const contested=regs.map(g=>g.own.length>1);
+  for(const g of regs)if(g.own.length===1){land[g.own[0]]+=g.cells.length;sec[g.own[0]]+=g.cells.length;}
+  if(contested.some(Boolean)){const dist=[];
+    for(let p=0;p<np;p++){const d=new Int16Array(N*N).fill(999),q=[];
+      for(const t of s.tk)if(t.o===p&&contested[regionOf[t.r*N+t.c]]){d[t.r*N+t.c]=0;q.push(t.r*N+t.c);}
+      for(let i=0;i<q.length;i++){const k=q[i],r=(k/N)|0,c=k%N;
+        for(const x of DIRS){if(blocked(s,r,c,x))continue;const nk=(r+D[x][0])*N+c+D[x][1];if(occ[nk]>=0&&occ[nk]!==p)continue;
+          if(d[nk]>d[k]+1){d[nk]=d[k]+1;q.push(nk);}}}
+      dist.push(d);}
+    for(let k=0;k<N*N;k++){if(!contested[regionOf[k]])continue;let best=999,who=[];
+      for(let p=0;p<np;p++){const tt=Math.ceil(dist[p][k]/2);if(tt<best){best=tt;who=[p];}else if(tt===best)who.push(p);}
+      if(best<999)for(const p of who)land[p]+=0.85/who.length;}}
+  return{land,sec};}
 const maxOther=(a,me)=>Math.max(...a.filter((_,p)=>p!==me));
-function evaluate(s,me){const sc=score(s);
-  if(s.phase==='over')return(sc.tot[me]-maxOther(sc.tot,me))*1000+(sc.big[me]-maxOther(sc.big,me))+(sc.rank[me]===1?500:0);
-  const v=voronoi(s);return(v[me]-maxOther(v,me))+0.6*(sc.tot[me]-maxOther(sc.tot,me))+(s.brk[me]?1.5:0);}
+function evaluate(s,me){
+  if(s.phase==='over'){const sc=score(s);return(sc.tot[me]-maxOther(sc.tot,me))*1000+(sc.big[me]-maxOther(sc.big,me))+(sc.rank[me]===1?500:0);}
+  const{land,sec}=landEstimate(s);
+  let v=land[me]-maxOther(land,me)+0.15*(sec[me]-maxOther(sec,me));
+  if(s.np===3){v+=0.25*(land[me]-(land.reduce((a,b)=>a+b,0)-land[me])/2);if(s.brk[me])v+=1.5;} // 3인: 혼자 뒤처지지 않게 + 뚫기 아껴두기
+  // 갇힌 말(움직일 수 없는 말)은 손해
+  for(const t of s.tk)if(t.o===me&&wallOpts(s,t.r,t.c).length===0)v-=0.5;
+  return v;}
 function allMoves(s,{breaks=true}={}){const out=[];
   for(const t of selectable(s)){
     for(const[r,c]of reach(s,t.id))for(const d of wallOpts(s,r,c))out.push({id:t.id,r,c,d});
     if(breaks)for(const b of breakable(s,t.id)){const n=withBreak(s,t.id,b);for(const[r,c]of reach(n,t.id))for(const d of wallOpts(n,r,c))out.push({id:t.id,r,c,d,b});}}
   return out;}
+const movesOf=(s,opt)=>{const m=allMoves(s,opt);return m.length?m:allMoves(s);}; // 뚫기로만 움직일 수 있는 경우
+/** 그 차례 플레이어 기준으로 평가한 상위 k개 수 (결과 상태 포함) */
+function topFor(s,k,{breaks=false}={}){const p=s.turn;
+  return movesOf(s,{breaks}).map(o=>{const n=apply(s,o.id,o.r,o.c,o.d,o.b);return{n,e:evaluate(n,p)};}).sort((a,b)=>b.e-a.e).slice(0,k);}
+/** 내 차례가 다시 올 때까지 다른 사람들은 각자 최선(상위 w개 중 나에게 가장 불리한 것은 2인일 때만)으로 둔다고 보고, 그다음 내 최선의 수 가치 */
+function lookahead(n,me){
+  if(n.phase==='over')return evaluate(n,me);
+  if(n.np===2){ // 상대 상위 8수 각각에 대해 내 최선 응수 → 그중 최소
+    if(n.turn===me)return topFor(n,1,{breaks:false})[0]?evaluate(topFor(n,1)[0].n,me):evaluate(n,me);
+    let worst=Infinity;
+    for(const o of topFor(n,7)){const v=o.n.phase==='over'||o.n.turn!==me?evaluate(o.n,me):(()=>{const b=topFor(o.n,1)[0];return b?evaluate(b.n,me):evaluate(o.n,me);})();if(v<worst)worst=v;}
+    return worst===Infinity?evaluate(n,me):worst;}
+  // 3인: 다음 사람은 상위 3수 중 나에게 가장 불리한 것, 그다음 사람은 자기 최선, 그리고 내 최선
+  let worst=Infinity;
+  for(const o of n.turn===me?[{n}]:topFor(n,3)){let x=o.n;
+    for(let k=0;k<2&&x.phase==='play'&&x.turn!==me;k++){const r=topFor(x,1)[0];if(!r)break;x=r.n;}
+    let v;if(x.phase==='play'&&x.turn===me){const b=topFor(x,1,{breaks:false})[0];v=b?evaluate(b.n,me):evaluate(x,me);}else v=evaluate(x,me);
+    if(v<worst)worst=v;}
+  return worst;}
 function aiChoose(s,lv){const me=s.turn;
   if(s.phase==='setup'){const cands=[];
     for(const k of new Set(s.left.filter(x=>x.o===me).map(x=>x.k)))
       for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(!at(s,r,c))cands.push({k,r,c,e:evaluate(place(s,k,r,c),me)+Math.random()*.3});
     cands.sort((a,b)=>b.e-a.e);return lv==='easy'?cands[Math.floor(Math.random()*Math.min(8,cands.length))]:cands[0];}
-  let raw=allMoves(s,{breaks:lv!=='easy'});if(!raw.length)raw=allMoves(s); // 뚫기로만 움직일 수 있는 경우
-  const ms=raw.map(m=>{const n=apply(s,m.id,m.r,m.c,m.d,m.b);return{...m,n,e:evaluate(n,me)+Math.random()*.2};});
+  const ms=movesOf(s,{breaks:lv!=='easy'}).map(m=>{const n=apply(s,m.id,m.r,m.c,m.d,m.b);return{...m,n,e:evaluate(n,me)+Math.random()*.1};});
   ms.sort((a,b)=>b.e-a.e);
   if(lv==='easy')return ms[Math.floor(Math.random()*Math.min(6,ms.length))];
   if(lv==='normal')return ms[0];
-  // 어려움: 상위 후보마다 다음 차례 플레이어의 최선 응수(나에게 가장 불리한 수)를 고려
+  // 어려움: 상위 후보마다 몇 수 앞을 읽어서 판단
   let best=null,bestV=-Infinity;
-  for(const m of ms.slice(0,s.np===3?12:18)){let worst=Infinity;
-    if(m.n.phase==='over'||m.n.turn===me)worst=m.e;
-    else for(const o of allMoves(m.n,{breaks:s.np===2})){const v=evaluate(apply(m.n,o.id,o.r,o.c,o.d,o.b),me);if(v<worst)worst=v;if(worst<=bestV)break;}
-    if(worst===Infinity)worst=m.e;
-    if(worst>bestV){bestV=worst;best=m;}}
+  for(const m of ms.slice(0,s.np===2?10:8)){const v=lookahead(m.n,me)+m.e*0.05;if(v>bestV){bestV=v;best=m;}}
   return best||ms[0];}
 
 window.WG={N,D,DIRS,newGame,inB,at,hasWall,blocked,reach,wallOpts,breakable,withBreak,selectable,regions,score,place,apply,aiChoose,allMoves};
