@@ -1,6 +1,13 @@
 import { Action, COLORS, Card, Color, DeckTier, GameState } from './types';
 import { applyAction, card, createGame, findPayment, getLegalActions, limits, ranking, score, total } from './engine';
-import { greedyPolicy } from './ai';
+import { Policy, greedyPolicy, makeLookaheadPolicy, makeSearchPolicy } from './ai';
+
+type Level = 'easy' | 'normal' | 'hard';
+const LEVELS: Record<Level, { ko: string; desc: string; policy: Policy }> = {
+  easy: { ko: '쉬움', desc: '눈앞의 이득만 봐요', policy: greedyPolicy },
+  normal: { ko: '보통', desc: '이번 턴 끝까지 계산해요', policy: makeSearchPolicy(3) },
+  hard: { ko: '어려움', desc: '몇 턴 앞까지 내다봐요', policy: makeLookaheadPolicy(8, 8) },
+};
 
 const HUMAN = 0;
 const AI = 1;
@@ -13,6 +20,8 @@ let s: GameState;
 let sheet: { cardId: number; where: 'display' | 'archive' | 'gizmo' } | null = null;
 let showOpp = false;
 let showHelp = false;
+let showNew = false;
+let level: Level = 'hard';
 let mode: ActKind | null = null; // 메인 단계에서 고른 행동
 let aiBusy = false;
 let log: string[] = [];
@@ -22,7 +31,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 // ---------- 저장 ----------
 function save() {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ s, log })); } catch { /* 저장 불가 환경 */ }
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ s, log, level })); } catch { /* 저장 불가 환경 */ }
 }
 function load(): boolean {
   try {
@@ -30,11 +39,13 @@ function load(): boolean {
     if (!t) return false;
     const d = JSON.parse(t);
     if (!d?.s?.players) return false;
-    s = d.s; log = d.log ?? [];
+    s = d.s; log = d.log ?? []; level = d.level in LEVELS ? d.level : 'easy';
     return true;
   } catch { return false; }
 }
-function newGame() {
+function newGame(lv: Level = level) {
+  level = lv;
+  showNew = false;
   s = createGame(2, (Math.random() * 2 ** 31) | 0);
   log = [];
   sheet = null;
@@ -207,7 +218,7 @@ async function runAI() {
   aiBusy = true;
   while (s.phase !== 'gameover' && s.current === AI) {
     await sleep(500);
-    const a = greedyPolicy(s, getLegalActions(s));
+    const a = LEVELS[level].policy(s, getLegalActions(s));
     const d = describe(s, a);
     if (d) pushLog(`AI: ${d}`);
     s = applyAction(s, a);
@@ -304,7 +315,7 @@ function render() {
   app.innerHTML = `
   <header>
     <h1>기즈모</h1>
-    <span class="round">라운드 ${s.turn}${s.endTriggered ? ' · <b class="last">마지막 라운드</b>' : ''}</span>
+    <span class="round">AI ${LEVELS[level].ko} · 라운드 ${s.turn}${s.endTriggered ? ' · <b class="last">마지막 라운드</b>' : ''}</span>
     <button class="icon" data-do="help" aria-label="규칙">?</button>
     <button class="icon" data-do="new" aria-label="새 게임">↺</button>
   </header>
@@ -352,6 +363,7 @@ function render() {
   ${s.phase === 'research' && myTurn() ? researchHTML(acts) : ''}
   ${s.phase === 'gameover' ? gameoverHTML() : ''}
   ${showHelp ? helpHTML() : ''}
+  ${showNew ? newHTML() : ''}
   `;
 }
 
@@ -414,6 +426,17 @@ function gameoverHTML(): string {
   </div>`;
 }
 
+function newHTML(): string {
+  return `<div class="overlay" data-do="new">
+    <div class="sheet" data-stop>
+      <div class="stitle">새 게임 · AI 난이도</div>
+      ${(Object.keys(LEVELS) as Level[]).map(k => `<button class="lvl ${k === level ? 'on' : ''}" data-level="${k}">
+        <b>${LEVELS[k].ko}</b><small>${LEVELS[k].desc}</small></button>`).join('')}
+      <div class="sbtns"><button class="btn ghost" data-do="new">취소</button></div>
+    </div>
+  </div>`;
+}
+
 function helpHTML(): string {
   return `<div class="overlay" data-do="help">
     <div class="sheet wide help" data-stop>
@@ -436,7 +459,7 @@ function helpHTML(): string {
 // ---------- 입력 ----------
 app.addEventListener('click', ev => {
   const t = ev.target as HTMLElement;
-  const el = t.closest<HTMLElement>('[data-do],[data-mode],[data-pick],[data-research],[data-market],[data-archive],[data-gizmo],[data-rbuild],[data-rfile]');
+  const el = t.closest<HTMLElement>('[data-do],[data-level],[data-mode],[data-pick],[data-research],[data-market],[data-archive],[data-gizmo],[data-rbuild],[data-rfile]');
   if (!el) return;
   // 시트 안쪽을 누른 경우 바깥 오버레이(닫기)는 무시
   const stop = t.closest('[data-stop]');
@@ -446,7 +469,7 @@ app.addEventListener('click', ev => {
 
   if (d.do) {
     switch (d.do) {
-      case 'new': if (s.phase === 'gameover' || confirm('새 게임을 시작할까요?')) { showHelp = false; newGame(); } return;
+      case 'new': showHelp = false; showNew = !showNew; render(); return;
       case 'help': showHelp = !showHelp; render(); return;
       case 'opp': showOpp = !showOpp; render(); return;
       case 'close': sheet = null; render(); return;
@@ -455,6 +478,7 @@ app.addEventListener('click', ev => {
       default: { const a = acts.find(x => x.type === d.do); if (a) act(a); return; }
     }
   }
+  if (d.level) { newGame(d.level as Level); return; }
   if (d.mode) {
     const k = d.mode as ActKind;
     mode = mode === k ? null : k;

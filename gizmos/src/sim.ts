@@ -1,5 +1,5 @@
 import { applyAction, createGame, getLegalActions, ranking, score } from './engine';
-import { Policy, greedyPolicy, randomPolicy } from './ai';
+import { Policy, greedyPolicy, randomPolicy, searchPolicy } from './ai';
 
 function play(policies: Policy[], seed: number) {
   let s = createGame(policies.length, seed);
@@ -13,9 +13,8 @@ function play(policies: Policy[], seed: number) {
 
 const N = Number(process.argv[2] ?? 200);
 const matchups: [string, Policy[]][] = [
-  ['greedy vs random', [greedyPolicy, randomPolicy]],
-  ['random vs greedy', [randomPolicy, greedyPolicy]],
-  ['greedy vs greedy', [greedyPolicy, greedyPolicy]],
+  ['search vs greedy', [searchPolicy, greedyPolicy]],
+  ['greedy vs search', [greedyPolicy, searchPolicy]],
 ];
 for (const [name, pols] of matchups) {
   const wins = [0, 0];

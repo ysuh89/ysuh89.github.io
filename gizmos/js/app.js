@@ -627,8 +627,155 @@ var greedyPolicy = (s2, acts) => {
       return acts[0];
   }
 };
+var DEFAULT_W = {
+  energy: 0.45,
+  matchEnergy: 0.35,
+  rewardDraw: 0.55,
+  rewardPick: 0.75,
+  rewardFile: 0.45,
+  rewardResearch: 0.5,
+  rewardFree: 1.6,
+  converter: 0.28,
+  upEnergy: 0.12,
+  upArchive: 0.1,
+  upResearch: 0.06,
+  discount: 0.22,
+  archive: 0.35,
+  horizon: 14,
+  target: 0.5
+};
+function progress(s2) {
+  return Math.max(...s2.players.map((p) => Math.max(p.gizmos.length / RULES.endTotal, p.gizmos.filter((id) => card(id).tier === 3).length / RULES.endTier3)));
+}
+function fireRate(c) {
+  const e = c.effect;
+  if (e.kind !== "trigger") return 0;
+  if (e.on === "file") return 0.3;
+  if (e.fromArchive) return 0.22;
+  if (e.level) return 0.2;
+  const k = e.colors?.length ?? 4;
+  return e.on === "pick" ? 0.2 + 0.17 * k : 0.12 + 0.12 * k;
+}
+function gizmoValue(c, R, W = DEFAULT_W) {
+  const e = c.effect;
+  if (e.kind === "trigger") {
+    const r = e.reward;
+    const rv = r.kind === "draw" ? W.rewardDraw * Math.min(r.n, 2) : r.kind === "pick" ? W.rewardPick * r.n : r.kind === "vp" ? r.n : r.kind === "file" ? W.rewardFile : r.kind === "research" ? W.rewardResearch : W.rewardFree;
+    return rv * fireRate(c) * R;
+  }
+  if (e.kind === "converter") return W.converter * R * (e.mode === "toAny" ? 1 : 1.4);
+  let v = ((e.energy ?? 0) * W.upEnergy + (e.archive ?? 0) * W.upArchive + (e.research ?? 0) * W.upResearch) * R;
+  if (e.special?.startsWith("discount")) v += W.discount * R;
+  return v;
+}
+function evaluate(s2, pid, W = DEFAULT_W) {
+  const p = s2.players[pid];
+  if (s2.phase === "gameover") {
+    const opp = Math.max(...s2.players.filter((q) => q.id !== pid).map(score));
+    return (score(p) - opp) * 3 + (score(p) > opp ? 50 : -50);
+  }
+  const R = Math.max(1, (1 - progress(s2)) * W.horizon);
+  let v = score(p);
+  const visible = [...[1, 2, 3].flatMap((t) => s2.display[t]), ...p.archive].map(card);
+  const want = {};
+  for (const c of visible) if (c.color !== "multi" && c.color !== "none") want[c.color] = Math.max(want[c.color] ?? 0, c.vp);
+  for (const col of COLORS) v += p.energy[col] * (W.energy + (want[col] ? W.matchEnergy : 0));
+  for (const id of p.gizmos) v += gizmoValue(card(id), R, W);
+  const convs = p.gizmos.filter((id) => card(id).effect.kind === "converter").length;
+  const pots = visible.filter((c) => c.tier > 0).map((c) => {
+    const have = c.color === "multi" ? total(p.energy) : p.energy[c.color] + Math.min(convs, 2) * 0.5;
+    const frac = Math.min(1, have / Math.max(1, c.cost));
+    return (c.vp + gizmoValue(c, R, W)) * frac * frac;
+  }).sort((a, b) => b - a);
+  v += W.target * ((pots[0] ?? 0) + 0.5 * (pots[1] ?? 0));
+  for (const id of p.archive) v += W.archive + card(id).vp * 0.15;
+  return v;
+}
+function determinize(s2) {
+  const c = structuredClone({ ...s2, log: [] });
+  c.seed = Math.random() * 2 ** 31 | 0;
+  for (const t of [1, 2, 3]) {
+    const d = c.decks[t];
+    for (let i = d.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [d[i], d[j]] = [d[j], d[i]];
+    }
+  }
+  return c;
+}
+function finishTurn(s2, pid) {
+  let guard = 0;
+  while (s2.phase !== "gameover" && s2.current === pid && guard++ < 60) {
+    const acts = getLegalActions(s2);
+    const a = greedyPolicy(s2, acts);
+    s2 = applyAction(s2, a);
+  }
+  return s2;
+}
+function makeSearchPolicy(samples = 3, W = DEFAULT_W) {
+  return (s2, acts) => {
+    if (acts.length === 1) return acts[0];
+    if (s2.phase === "triggers") return acts.find((a) => a.type === "activate") ?? acts[0];
+    const pid = s2.current;
+    let best = acts[0];
+    let bestV = -Infinity;
+    for (const a of acts) {
+      let sum = 0;
+      for (let k = 0; k < samples; k++) {
+        try {
+          sum += evaluate(finishTurn(applyAction(determinize(s2), a), pid), pid, W);
+        } catch {
+          sum += -1e9;
+        }
+      }
+      const v = sum / samples;
+      if (v > bestV) {
+        bestV = v;
+        best = a;
+      }
+    }
+    return best;
+  };
+}
+function makeLookaheadPolicy(samples = 4, turns = 4, W = DEFAULT_W) {
+  return (s2, acts) => {
+    if (acts.length === 1) return acts[0];
+    if (s2.phase === "triggers") return acts.find((a) => a.type === "activate") ?? acts[0];
+    const pid = s2.current;
+    let best = acts[0];
+    let bestV = -Infinity;
+    for (const a of acts) {
+      let sum = 0;
+      for (let k = 0; k < samples; k++) {
+        try {
+          let t = finishTurn(applyAction(determinize(s2), a), pid);
+          for (let i = 0; i < turns && t.phase !== "gameover"; i++) t = finishTurn(t, t.current);
+          let v2 = evaluate(t, pid, W);
+          if (t.phase !== "gameover") {
+            for (const q of t.players) if (q.id !== pid) v2 -= 0.5 * evaluate(t, q.id, W);
+          }
+          sum += v2;
+        } catch {
+          sum += -1e9;
+        }
+      }
+      const v = sum / samples;
+      if (v > bestV) {
+        bestV = v;
+        best = a;
+      }
+    }
+    return best;
+  };
+}
+var searchPolicy = makeSearchPolicy(3);
 
 // src/app.ts
+var LEVELS = {
+  easy: { ko: "\uC26C\uC6C0", desc: "\uB208\uC55E\uC758 \uC774\uB4DD\uB9CC \uBD10\uC694", policy: greedyPolicy },
+  normal: { ko: "\uBCF4\uD1B5", desc: "\uC774\uBC88 \uD134 \uB05D\uAE4C\uC9C0 \uACC4\uC0B0\uD574\uC694", policy: makeSearchPolicy(3) },
+  hard: { ko: "\uC5B4\uB824\uC6C0", desc: "\uBA87 \uD134 \uC55E\uAE4C\uC9C0 \uB0B4\uB2E4\uBD10\uC694", policy: makeLookaheadPolicy(8, 8) }
+};
 var HUMAN = 0;
 var AI = 1;
 var SAVE_KEY = "gizmos-save-v1";
@@ -639,6 +786,8 @@ var s;
 var sheet = null;
 var showOpp = false;
 var showHelp = false;
+var showNew = false;
+var level = "hard";
 var mode = null;
 var aiBusy = false;
 var log = [];
@@ -646,7 +795,7 @@ var app = document.getElementById("app");
 var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function save() {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ s, log }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ s, log, level }));
   } catch {
   }
 }
@@ -658,12 +807,15 @@ function load() {
     if (!d?.s?.players) return false;
     s = d.s;
     log = d.log ?? [];
+    level = d.level in LEVELS ? d.level : "easy";
     return true;
   } catch {
     return false;
   }
 }
-function newGame() {
+function newGame(lv = level) {
+  level = lv;
+  showNew = false;
   s = createGame(2, Math.random() * 2 ** 31 | 0);
   log = [];
   sheet = null;
@@ -821,7 +973,7 @@ async function runAI() {
   aiBusy = true;
   while (s.phase !== "gameover" && s.current === AI) {
     await sleep(500);
-    const a = greedyPolicy(s, getLegalActions(s));
+    const a = LEVELS[level].policy(s, getLegalActions(s));
     const d = describe(s, a);
     if (d) pushLog(`AI: ${d}`);
     s = applyAction(s, a);
@@ -912,7 +1064,7 @@ function render() {
   app.innerHTML = `
   <header>
     <h1>\uAE30\uC988\uBAA8</h1>
-    <span class="round">\uB77C\uC6B4\uB4DC ${s.turn}${s.endTriggered ? ' \xB7 <b class="last">\uB9C8\uC9C0\uB9C9 \uB77C\uC6B4\uB4DC</b>' : ""}</span>
+    <span class="round">AI ${LEVELS[level].ko} \xB7 \uB77C\uC6B4\uB4DC ${s.turn}${s.endTriggered ? ' \xB7 <b class="last">\uB9C8\uC9C0\uB9C9 \uB77C\uC6B4\uB4DC</b>' : ""}</span>
     <button class="icon" data-do="help" aria-label="\uADDC\uCE59">?</button>
     <button class="icon" data-do="new" aria-label="\uC0C8 \uAC8C\uC784">\u21BA</button>
   </header>
@@ -960,6 +1112,7 @@ function render() {
   ${s.phase === "research" && myTurn() ? researchHTML(acts) : ""}
   ${s.phase === "gameover" ? gameoverHTML() : ""}
   ${showHelp ? helpHTML() : ""}
+  ${showNew ? newHTML() : ""}
   `;
 }
 function sheetHTML(acts) {
@@ -1018,6 +1171,16 @@ function gameoverHTML() {
     </div>
   </div>`;
 }
+function newHTML() {
+  return `<div class="overlay" data-do="new">
+    <div class="sheet" data-stop>
+      <div class="stitle">\uC0C8 \uAC8C\uC784 \xB7 AI \uB09C\uC774\uB3C4</div>
+      ${Object.keys(LEVELS).map((k) => `<button class="lvl ${k === level ? "on" : ""}" data-level="${k}">
+        <b>${LEVELS[k].ko}</b><small>${LEVELS[k].desc}</small></button>`).join("")}
+      <div class="sbtns"><button class="btn ghost" data-do="new">\uCDE8\uC18C</button></div>
+    </div>
+  </div>`;
+}
 function helpHTML() {
   return `<div class="overlay" data-do="help">
     <div class="sheet wide help" data-stop>
@@ -1038,7 +1201,7 @@ function helpHTML() {
 }
 app.addEventListener("click", (ev) => {
   const t = ev.target;
-  const el = t.closest("[data-do],[data-mode],[data-pick],[data-research],[data-market],[data-archive],[data-gizmo],[data-rbuild],[data-rfile]");
+  const el = t.closest("[data-do],[data-level],[data-mode],[data-pick],[data-research],[data-market],[data-archive],[data-gizmo],[data-rbuild],[data-rfile]");
   if (!el) return;
   const stop = t.closest("[data-stop]");
   if (stop && el.contains(stop)) return;
@@ -1047,10 +1210,9 @@ app.addEventListener("click", (ev) => {
   if (d.do) {
     switch (d.do) {
       case "new":
-        if (s.phase === "gameover" || confirm("\uC0C8 \uAC8C\uC784\uC744 \uC2DC\uC791\uD560\uAE4C\uC694?")) {
-          showHelp = false;
-          newGame();
-        }
+        showHelp = false;
+        showNew = !showNew;
+        render();
         return;
       case "help":
         showHelp = !showHelp;
@@ -1080,6 +1242,10 @@ app.addEventListener("click", (ev) => {
         return;
       }
     }
+  }
+  if (d.level) {
+    newGame(d.level);
+    return;
   }
   if (d.mode) {
     const k = d.mode;
