@@ -102,6 +102,42 @@ function effectHTML(c: Card): string {
   return `<div class="trig"><div class="when"><small>할 때</small>${when}</div><div class="then"><small>효과</small>${what}</div></div>`;
 }
 
+// 보드 열 정의: 열 자체가 종류·조건 행동을 나타내므로 카드에는 색과 효과만 표시
+const isTrig = (c: Card, on: string) => c.effect.kind === 'trigger' && c.effect.on === on;
+const BOARD_COLS: { title: string; cls: string; f: (c: Card) => boolean }[] = [
+  { title: '⬆업그레이드', cls: 'k-upc', f: c => c.effect.kind === 'upgrade' },
+  { title: '🔄변환', cls: 'k-cvc', f: c => c.effect.kind === 'converter' },
+  { title: `${'📥'}보관 때`, cls: 'a-file', f: c => isTrig(c, 'file') },
+  { title: `${'✋'}집기 때`, cls: 'a-pick', f: c => isTrig(c, 'pick') },
+  { title: `${'🔧'}건설 때`, cls: 'a-build', f: c => isTrig(c, 'build') },
+];
+
+function compactHTML(c: Card, cls = '', attrs = ''): string {
+  const e = c.effect;
+  let body = '';
+  if (e.kind === 'upgrade') {
+    const sp: Record<string, string> = {
+      discountLevel2: 'II 건설 -1', discountFromArchive: '보관함 건설 -1', discountFromResearch: '연구 건설 -1',
+      noResearch: '연구 ✕', noFile: '보관 ✕', scoreEnergy: '에너지=점수', scoreTokens: '토큰=점수',
+    };
+    body = [e.energy && `에너지 +${e.energy}`, e.archive && `보관 +${e.archive}`, e.research && `연구 +${e.research}`,
+      e.special && sp[e.special]].filter(Boolean).join('<br>');
+  } else if (e.kind === 'converter') {
+    const from = e.from === 'any' ? dot('any') : dots(e.from);
+    body = e.mode === 'toAny' ? `${from}→${dot('any')}` : e.mode === 'toAny2' ? `${from}→${dot('any')}<small>×2</small>` : `${from}→×2`;
+  } else {
+    const cond = e.fromArchive ? '<small>보관함</small>' : e.level ? '<small>II</small>' : e.colors ? dots(e.colors) : '';
+    const r = e.reward;
+    const what =
+      r.kind === 'vp' ? `<b class="tok">+${r.n}</b>`
+      : r.kind === 'buildFreeL1' ? `<span class="act a-build">🔧I</span>`
+      : `<span class="act a-${r.kind}">${ACT[r.kind].sym}${'n' in r && r.n > 1 ? '×' + r.n : ''}</span>`;
+    body = `${cond ? `<div class="cond">${cond}</div>` : ''}<div>→ ${what}</div>`;
+  }
+  const vp = e.kind === 'upgrade' && (e.special === 'scoreEnergy' || e.special === 'scoreTokens') ? '?' : c.vp;
+  return `<div class="cc c-${c.color} ${cls}" ${attrs}><span class="cvp">${vp}</span>${body}</div>`;
+}
+
 function cardHTML(c: Card, cls = '', attrs = '') {
   const cost = c.color === 'multi' ? `<b class="cost cost-multi">${c.cost}</b>` : `<b class="cost">${c.cost}</b>`;
   const vp = c.effect.kind === 'upgrade' && (c.effect.special === 'scoreEnergy' || c.effect.special === 'scoreTokens')
@@ -235,20 +271,32 @@ function render() {
   if (acts.length === 1 && acts[0].type === 'endTurn' && inMain) footerBtns.push('<button class="btn" data-do="endTurn">패스</button>');
   if (acts.some(a => a.type === 'skipReward')) footerBtns.push('<button class="btn ghost" data-do="skipReward">건너뛰기</button>');
 
-  const groups: [string, (c: Card) => boolean][] = [
-    ['⚡ 발동', c => c.effect.kind === 'trigger'],
-    ['변환', c => c.effect.kind === 'converter'],
-    ['업그레이드', c => c.effect.kind === 'upgrade'],
-  ];
-  const gizmoGrid = (ids: number[], interactive: boolean) => groups.map(([label, f]) => {
-    const list = ids.filter(id => f(card(id)));
-    if (!list.length) return '';
-    return `<div class="glabel">${label} ${list.length}</div><div class="ggrid">${list.map(id => {
-      const on = interactive && activatable.has(id);
-      const used = interactive && s.players[HUMAN].used.includes(id);
-      return cardHTML(card(id), `mini ${on ? 'glow' : ''} ${used ? 'used' : ''}`, `data-gizmo="${id}"`);
-    }).join('')}</div>`;
-  }).join('');
+  // 원작 개인 보드처럼 기즈모 종류별 열로 나눔
+  const board = (p: typeof me, interactive: boolean) => `<div class="board">${BOARD_COLS.map(col => {
+    const list = p.gizmos.filter(id => col.f(card(id)));
+    return `<div class="bcol ${col.cls}">
+      <div class="colh">${col.title}<small>${list.length}</small></div>
+      ${list.map(id => {
+        const on = interactive && activatable.has(id);
+        const used = interactive && p.used.includes(id);
+        return compactHTML(card(id), `${on ? 'glow' : ''} ${used ? 'used' : ''}`, `data-gizmo="${id}"`);
+      }).join('')}
+    </div>`;
+  }).join('')}</div>`;
+
+  // 보관함: 한도만큼 빈 칸을 보여줌
+  const archiveBox = (p: typeof me, interactive: boolean) => {
+    const lim = limits(p).archive;
+    const slots = Math.max(lim, p.archive.length);
+    return `<div class="archive">
+      <div class="colh a-file">${ACT.file.sym}보관함<small>${p.archive.length}/${lim}</small></div>
+      <div class="aslots">${Array.from({ length: slots }, (_, i) => {
+        const id = p.archive[i];
+        if (id === undefined) return '<div class="aslot"></div>';
+        return interactive ? cardHTML(card(id), `mini ${marketCls(id)}`, `data-archive="${id}"`) : cardHTML(card(id), 'mini');
+      }).join('')}</div>
+    </div>`;
+  };
 
   const l3 = (p: typeof me) => p.gizmos.filter(id => card(id).tier === 3).length;
 
@@ -268,7 +316,7 @@ function render() {
       <span>보관 ${ai.archive.length} · 토큰 ${ai.vpTokens}</span>
     </div>
     <button class="link" data-do="opp">${showOpp ? '접기' : 'AI 기즈모 보기'}</button>
-    ${showOpp ? `<div class="oppg">${gizmoGrid(ai.gizmos, false)}${ai.archive.length ? `<div class="glabel">보관함</div><div class="ggrid">${ai.archive.map(id => cardHTML(card(id), 'mini')).join('')}</div>` : ''}</div>` : ''}
+    ${showOpp ? `<div class="oppg">${archiveBox(ai, false)}${board(ai, false)}</div>` : ''}
   </section>
 
   <section class="rowwrap">
@@ -289,9 +337,9 @@ function render() {
     <div class="who"><b>나</b><span class="score">${score(me)}점</span>
       <span class="mute">기즈모 ${me.gizmos.length}/16 · III ${l3(me)}/4 · 토큰 ${me.vpTokens}</span></div>
     <div class="myenergy">${energyHTML(me.energy)} <small>${total(me.energy)}/${lm.energy}</small>
-      <span class="mute">· 보관 ${me.archive.length}/${lm.archive} · 연구 ${lm.research}장</span></div>
-    ${me.archive.length ? `<div class="glabel">보관함</div><div class="ggrid">${me.archive.map(id => cardHTML(card(id), `mini ${marketCls(id)}`, `data-archive="${id}"`)).join('')}</div>` : ''}
-    ${gizmoGrid(me.gizmos, true)}
+      <span class="mute">· ${ACT.research.sym}연구 ${lm.research}장</span></div>
+    ${archiveBox(me, true)}
+    ${board(me, true)}
   </section>
 
   <div class="log">${log.slice(-4).reverse().map(t => `<div>${t}</div>`).join('')}</div>

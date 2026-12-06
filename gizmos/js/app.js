@@ -710,6 +710,45 @@ function effectHTML(c) {
   const what = r.kind === "draw" ? pill("draw", r.n > 1 ? ` \xD7${r.n}` : "") : r.kind === "pick" ? pill("pick", r.n > 1 ? ` \xD7${r.n}` : "") : r.kind === "vp" ? `<b class="tok">\uD1A0\uD070 +${r.n}</b>` : r.kind === "file" ? pill("file") : r.kind === "research" ? pill("research") : `I ${pill("build", " \uBB34\uB8CC")}`;
   return `<div class="trig"><div class="when"><small>\uD560 \uB54C</small>${when}</div><div class="then"><small>\uD6A8\uACFC</small>${what}</div></div>`;
 }
+var isTrig = (c, on) => c.effect.kind === "trigger" && c.effect.on === on;
+var BOARD_COLS = [
+  { title: "\u2B06\uC5C5\uADF8\uB808\uC774\uB4DC", cls: "k-upc", f: (c) => c.effect.kind === "upgrade" },
+  { title: "\u{1F504}\uBCC0\uD658", cls: "k-cvc", f: (c) => c.effect.kind === "converter" },
+  { title: `${"\u{1F4E5}"}\uBCF4\uAD00 \uB54C`, cls: "a-file", f: (c) => isTrig(c, "file") },
+  { title: `${"\u270B"}\uC9D1\uAE30 \uB54C`, cls: "a-pick", f: (c) => isTrig(c, "pick") },
+  { title: `${"\u{1F527}"}\uAC74\uC124 \uB54C`, cls: "a-build", f: (c) => isTrig(c, "build") }
+];
+function compactHTML(c, cls = "", attrs = "") {
+  const e = c.effect;
+  let body = "";
+  if (e.kind === "upgrade") {
+    const sp = {
+      discountLevel2: "II \uAC74\uC124 -1",
+      discountFromArchive: "\uBCF4\uAD00\uD568 \uAC74\uC124 -1",
+      discountFromResearch: "\uC5F0\uAD6C \uAC74\uC124 -1",
+      noResearch: "\uC5F0\uAD6C \u2715",
+      noFile: "\uBCF4\uAD00 \u2715",
+      scoreEnergy: "\uC5D0\uB108\uC9C0=\uC810\uC218",
+      scoreTokens: "\uD1A0\uD070=\uC810\uC218"
+    };
+    body = [
+      e.energy && `\uC5D0\uB108\uC9C0 +${e.energy}`,
+      e.archive && `\uBCF4\uAD00 +${e.archive}`,
+      e.research && `\uC5F0\uAD6C +${e.research}`,
+      e.special && sp[e.special]
+    ].filter(Boolean).join("<br>");
+  } else if (e.kind === "converter") {
+    const from = e.from === "any" ? dot("any") : dots(e.from);
+    body = e.mode === "toAny" ? `${from}\u2192${dot("any")}` : e.mode === "toAny2" ? `${from}\u2192${dot("any")}<small>\xD72</small>` : `${from}\u2192\xD72`;
+  } else {
+    const cond = e.fromArchive ? "<small>\uBCF4\uAD00\uD568</small>" : e.level ? "<small>II</small>" : e.colors ? dots(e.colors) : "";
+    const r = e.reward;
+    const what = r.kind === "vp" ? `<b class="tok">+${r.n}</b>` : r.kind === "buildFreeL1" ? `<span class="act a-build">\u{1F527}I</span>` : `<span class="act a-${r.kind}">${ACT[r.kind].sym}${"n" in r && r.n > 1 ? "\xD7" + r.n : ""}</span>`;
+    body = `${cond ? `<div class="cond">${cond}</div>` : ""}<div>\u2192 ${what}</div>`;
+  }
+  const vp = e.kind === "upgrade" && (e.special === "scoreEnergy" || e.special === "scoreTokens") ? "?" : c.vp;
+  return `<div class="cc c-${c.color} ${cls}" ${attrs}><span class="cvp">${vp}</span>${body}</div>`;
+}
 function cardHTML(c, cls = "", attrs = "") {
   const cost = c.color === "multi" ? `<b class="cost cost-multi">${c.cost}</b>` : `<b class="cost">${c.cost}</b>`;
   const vp = c.effect.kind === "upgrade" && (c.effect.special === "scoreEnergy" || c.effect.special === "scoreTokens") ? "?" : String(c.vp);
@@ -845,20 +884,29 @@ function render() {
   if (acts.some((a) => a.type === "endTurn") && s.phase === "triggers") footerBtns.push('<button class="btn" data-do="endTurn">\uD134 \uC885\uB8CC</button>');
   if (acts.length === 1 && acts[0].type === "endTurn" && inMain) footerBtns.push('<button class="btn" data-do="endTurn">\uD328\uC2A4</button>');
   if (acts.some((a) => a.type === "skipReward")) footerBtns.push('<button class="btn ghost" data-do="skipReward">\uAC74\uB108\uB6F0\uAE30</button>');
-  const groups = [
-    ["\u26A1 \uBC1C\uB3D9", (c) => c.effect.kind === "trigger"],
-    ["\uBCC0\uD658", (c) => c.effect.kind === "converter"],
-    ["\uC5C5\uADF8\uB808\uC774\uB4DC", (c) => c.effect.kind === "upgrade"]
-  ];
-  const gizmoGrid = (ids, interactive) => groups.map(([label, f]) => {
-    const list = ids.filter((id) => f(card(id)));
-    if (!list.length) return "";
-    return `<div class="glabel">${label} ${list.length}</div><div class="ggrid">${list.map((id) => {
+  const board = (p, interactive) => `<div class="board">${BOARD_COLS.map((col) => {
+    const list = p.gizmos.filter((id) => col.f(card(id)));
+    return `<div class="bcol ${col.cls}">
+      <div class="colh">${col.title}<small>${list.length}</small></div>
+      ${list.map((id) => {
       const on = interactive && activatable.has(id);
-      const used = interactive && s.players[HUMAN].used.includes(id);
-      return cardHTML(card(id), `mini ${on ? "glow" : ""} ${used ? "used" : ""}`, `data-gizmo="${id}"`);
-    }).join("")}</div>`;
-  }).join("");
+      const used = interactive && p.used.includes(id);
+      return compactHTML(card(id), `${on ? "glow" : ""} ${used ? "used" : ""}`, `data-gizmo="${id}"`);
+    }).join("")}
+    </div>`;
+  }).join("")}</div>`;
+  const archiveBox = (p, interactive) => {
+    const lim = limits(p).archive;
+    const slots = Math.max(lim, p.archive.length);
+    return `<div class="archive">
+      <div class="colh a-file">${ACT.file.sym}\uBCF4\uAD00\uD568<small>${p.archive.length}/${lim}</small></div>
+      <div class="aslots">${Array.from({ length: slots }, (_, i) => {
+      const id = p.archive[i];
+      if (id === void 0) return '<div class="aslot"></div>';
+      return interactive ? cardHTML(card(id), `mini ${marketCls(id)}`, `data-archive="${id}"`) : cardHTML(card(id), "mini");
+    }).join("")}</div>
+    </div>`;
+  };
   const l3 = (p) => p.gizmos.filter((id) => card(id).tier === 3).length;
   app.innerHTML = `
   <header>
@@ -876,7 +924,7 @@ function render() {
       <span>\uBCF4\uAD00 ${ai.archive.length} \xB7 \uD1A0\uD070 ${ai.vpTokens}</span>
     </div>
     <button class="link" data-do="opp">${showOpp ? "\uC811\uAE30" : "AI \uAE30\uC988\uBAA8 \uBCF4\uAE30"}</button>
-    ${showOpp ? `<div class="oppg">${gizmoGrid(ai.gizmos, false)}${ai.archive.length ? `<div class="glabel">\uBCF4\uAD00\uD568</div><div class="ggrid">${ai.archive.map((id) => cardHTML(card(id), "mini")).join("")}</div>` : ""}</div>` : ""}
+    ${showOpp ? `<div class="oppg">${archiveBox(ai, false)}${board(ai, false)}</div>` : ""}
   </section>
 
   <section class="rowwrap">
@@ -897,9 +945,9 @@ function render() {
     <div class="who"><b>\uB098</b><span class="score">${score(me)}\uC810</span>
       <span class="mute">\uAE30\uC988\uBAA8 ${me.gizmos.length}/16 \xB7 III ${l3(me)}/4 \xB7 \uD1A0\uD070 ${me.vpTokens}</span></div>
     <div class="myenergy">${energyHTML(me.energy)} <small>${total(me.energy)}/${lm.energy}</small>
-      <span class="mute">\xB7 \uBCF4\uAD00 ${me.archive.length}/${lm.archive} \xB7 \uC5F0\uAD6C ${lm.research}\uC7A5</span></div>
-    ${me.archive.length ? `<div class="glabel">\uBCF4\uAD00\uD568</div><div class="ggrid">${me.archive.map((id) => cardHTML(card(id), `mini ${marketCls(id)}`, `data-archive="${id}"`)).join("")}</div>` : ""}
-    ${gizmoGrid(me.gizmos, true)}
+      <span class="mute">\xB7 ${ACT.research.sym}\uC5F0\uAD6C ${lm.research}\uC7A5</span></div>
+    ${archiveBox(me, true)}
+    ${board(me, true)}
   </section>
 
   <div class="log">${log.slice(-4).reverse().map((t) => `<div>${t}</div>`).join("")}</div>

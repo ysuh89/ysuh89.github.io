@@ -144,10 +144,30 @@ s .act{opacity:.6}
 .abtn:disabled{opacity:.3;border-color:var(--line)}
 .btn.tint{background:var(--ac);color:#fff}
 .btn.tint:disabled{opacity:.3}
+
+/* 보관함 + 종류별 보드 */
+.archive{margin-top:8px;background:rgba(31,143,154,.10);border:1px solid rgba(31,143,154,.45);border-radius:10px;padding:6px}
+.aslots{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.aslot{min-height:40px;border:1px dashed rgba(31,143,154,.6);border-radius:8px}
+.colh{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;color:var(--ac,#cfd9e6);margin-bottom:4px;white-space:nowrap}
+.colh small{color:var(--mute);font-weight:400}
+.board{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:8px}
+.bcol{background:rgba(255,255,255,.04);border:1px solid var(--line);border-top:3px solid var(--ac,#888);border-radius:8px;padding:4px 3px;min-height:90px;display:flex;flex-direction:column;gap:4px}
+.k-upc{--ac:#9bb35a}.k-cvc{--ac:#4fa3cf}
+.bcol .colh{flex-direction:column;gap:0;font-size:10px;text-align:center}
+.cc{position:relative;background:var(--paper);color:var(--paperink);border-radius:6px;border-left:4px solid var(--cc);padding:3px 3px 3px 4px;font-size:10px;line-height:1.35;min-height:38px;cursor:pointer;word-break:keep-all}
+.cc .m{width:10px;height:10px}
+.cc .act{font-size:10px;padding:0 3px}
+.cc .tok{font-size:10px}
+.cc small{font-size:9px;color:#6b6456}
+.cvp{float:right;font:700 10px "Chakra Petch",sans-serif;background:#2a2a2a;color:var(--brass);border-radius:3px 3px 6px 6px;padding:0 3px;margin:0 0 1px 2px}
+.c-multi.cc{border-left-color:var(--red)}
+.cc.glow{outline:3px solid #7cf0c0;outline-offset:1px;animation:glow 1.2s infinite alternate}
+.cc.used{opacity:.5}
 </style>
 </head>
 <body>
 <div id="app"></div>
-<script type="module" src="js/app.js?v=2"></script>
+<script type="module" src="js/app.js?v=3"></script>
 </body>
 </html>
