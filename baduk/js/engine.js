@@ -32,7 +32,7 @@ export class Engine {
     else if (m.type === 'status') this.emit('status', m.msg);
     else if (m.type === 'log') console.log('[AI]', m.msg);
     else if (m.type === 'info') this.emit('info', m);
-    else if (m.type === 'ready') { this.ready = true; this.loading = false; this.backend = m.backend; this.emit('ready', m.backend); }
+    else if (m.type === 'ready') { this.ready = true; this.loading = false; this.backend = m.backend; this.notes = m.notes || []; this.emit('ready', m.backend); }
     else if (m.type === 'error') { this.loading = false; this.emit('error', m.msg); }
     else if (m.type === 'result') {
       const p = this.pending.get(m.id);

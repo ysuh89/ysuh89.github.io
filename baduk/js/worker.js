@@ -49,7 +49,14 @@ async function fetchModel(url, expectedBytes) {
 async function init(candidates) {
   const errors = [];
   for (const c of candidates) {
-    if (c.ep === 'webgpu' && !('gpu' in navigator)) continue;
+    if (c.ep === 'webgpu' && !('gpu' in navigator)) { errors.push('GPU: 이 브라우저에 WebGPU가 없어요 (navigator.gpu 없음)'); continue; }
+    if (c.ep === 'webgpu') {
+      try {
+        const ad = await Promise.race([navigator.gpu.requestAdapter(), new Promise((r) => setTimeout(() => r(null), 5000))]);
+        if (!ad) { errors.push('GPU: WebGPU 어댑터를 받지 못했어요 (브라우저가 막았거나 미지원)'); continue; }
+        if (!ad.features.has('shader-f16')) { errors.push('GPU: 이 GPU/브라우저는 fp16 셰이더(shader-f16)를 지원하지 않아요'); continue; }
+      } catch (e) { errors.push('GPU: ' + (e.message || e)); continue; }
+    }
     try {
       post({ type: 'status', msg: `${c.label} 준비 중…` });
       const buf = await fetchModel(c.url, c.bytes);
@@ -61,7 +68,7 @@ async function init(candidates) {
       backend = c.label;
       // 워밍업
       await runBatch([prepare(new Game(9, 6.5))]);
-      post({ type: 'ready', backend });
+      post({ type: 'ready', backend, notes: errors });
       return;
     } catch (e) {
       errors.push(`${c.label}: ${e.message || e}`);

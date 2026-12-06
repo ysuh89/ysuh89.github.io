@@ -81,7 +81,12 @@ function ensureEngine() {
       $('mBar').style.width = pct + '%';
       if (p.phase === 'download') $('mTitle').textContent = `AI 다운로드 ${pct}% (${(p.loaded / 1048576).toFixed(0)}MB)`;
     });
-    engine.on('ready', (b) => { closeModal(); $('aiStatus').textContent = `AI 준비됨 · ${b}`; resolve(); });
+    engine.on('ready', (b) => {
+      closeModal();
+      const why = engine.notes && engine.notes.length && !b.startsWith('GPU') ? `\n(GPU 미사용 이유: ${engine.notes.join(' / ')})` : '';
+      $('aiStatus').textContent = `AI 준비됨 · ${b}${why}`;
+      resolve();
+    });
     engine.on('info', onInfo);
     engine.on('error', (msg) => {
       engineReady = null;
