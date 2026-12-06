@@ -712,42 +712,44 @@ function effectHTML(c) {
 }
 var isTrig = (c, on) => c.effect.kind === "trigger" && c.effect.on === on;
 var BOARD_COLS = [
-  { title: "\u2B06\uC5C5\uADF8\uB808\uC774\uB4DC", cls: "k-upc", f: (c) => c.effect.kind === "upgrade" },
+  { title: "\u2B06\uC5C5\uAE00", cls: "k-upc", f: (c) => c.effect.kind === "upgrade" },
   { title: "\u{1F504}\uBCC0\uD658", cls: "k-cvc", f: (c) => c.effect.kind === "converter" },
-  { title: `${"\u{1F4E5}"}\uBCF4\uAD00 \uB54C`, cls: "a-file", f: (c) => isTrig(c, "file") },
-  { title: `${"\u270B"}\uC9D1\uAE30 \uB54C`, cls: "a-pick", f: (c) => isTrig(c, "pick") },
-  { title: `${"\u{1F527}"}\uAC74\uC124 \uB54C`, cls: "a-build", f: (c) => isTrig(c, "build") }
+  { title: "\u{1F4E5}\uBCF4\uAD00", cls: "a-file", f: (c) => isTrig(c, "file") },
+  { title: "\u270B\uC9D1\uAE30", cls: "a-pick", f: (c) => isTrig(c, "pick") },
+  { title: "\u{1F527}\uAC74\uC124", cls: "a-build", f: (c) => isTrig(c, "build") }
 ];
-function compactHTML(c, cls = "", attrs = "") {
+var TYPE_SYM = (c) => c.effect.kind === "upgrade" ? "\u2B06" : c.effect.kind === "converter" ? "\u{1F504}" : ACT[c.effect.on].sym;
+function compactHTML(c, cls = "", attrs = "", archived = false) {
   const e = c.effect;
   let body = "";
   if (e.kind === "upgrade") {
     const sp = {
-      discountLevel2: "II \uAC74\uC124 -1",
-      discountFromArchive: "\uBCF4\uAD00\uD568 \uAC74\uC124 -1",
-      discountFromResearch: "\uC5F0\uAD6C \uAC74\uC124 -1",
-      noResearch: "\uC5F0\uAD6C \u2715",
-      noFile: "\uBCF4\uAD00 \u2715",
-      scoreEnergy: "\uC5D0\uB108\uC9C0=\uC810\uC218",
-      scoreTokens: "\uD1A0\uD070=\uC810\uC218"
+      discountLevel2: "II\u{1F527}-1",
+      discountFromArchive: "\u{1F4E5}\u{1F527}-1",
+      discountFromResearch: "\u{1F50D}\u{1F527}-1",
+      noResearch: "\u{1F50D}\u2715",
+      noFile: "\u{1F4E5}\u2715",
+      scoreEnergy: "\u{1F50B}=\uC810",
+      scoreTokens: "\uD1A0\uD070=\uC810"
     };
     body = [
-      e.energy && `\uC5D0\uB108\uC9C0 +${e.energy}`,
-      e.archive && `\uBCF4\uAD00 +${e.archive}`,
-      e.research && `\uC5F0\uAD6C +${e.research}`,
+      e.energy && `\u{1F50B}+${e.energy}`,
+      e.archive && `\u{1F4E5}+${e.archive}`,
+      e.research && `\u{1F50D}+${e.research}`,
       e.special && sp[e.special]
-    ].filter(Boolean).join("<br>");
+    ].filter(Boolean).join(" ");
   } else if (e.kind === "converter") {
     const from = e.from === "any" ? dot("any") : dots(e.from);
-    body = e.mode === "toAny" ? `${from}\u2192${dot("any")}` : e.mode === "toAny2" ? `${from}\u2192${dot("any")}<small>\xD72</small>` : `${from}\u2192\xD72`;
+    body = e.mode === "toAny" ? `${from}\u2192${dot("any")}` : e.mode === "toAny2" ? `${from}\u2192${dot("any")}\xD72` : `${from}\u2192\xD72`;
   } else {
-    const cond = e.fromArchive ? "<small>\uBCF4\uAD00\uD568</small>" : e.level ? "<small>II</small>" : e.colors ? dots(e.colors) : "";
+    const cond = e.fromArchive ? "\u{1F4E5}" : e.level ? "II" : e.colors ? dots(e.colors) : "";
     const r = e.reward;
-    const what = r.kind === "vp" ? `<b class="tok">+${r.n}</b>` : r.kind === "buildFreeL1" ? `<span class="act a-build">\u{1F527}I</span>` : `<span class="act a-${r.kind}">${ACT[r.kind].sym}${"n" in r && r.n > 1 ? "\xD7" + r.n : ""}</span>`;
-    body = `${cond ? `<div class="cond">${cond}</div>` : ""}<div>\u2192 ${what}</div>`;
+    const what = r.kind === "vp" ? `<b class="tok">+${r.n}</b>` : r.kind === "buildFreeL1" ? "\u{1F527}I" : `${ACT[r.kind].sym}${"n" in r && r.n > 1 ? "\xD7" + r.n : ""}`;
+    body = `${cond}\u2192${what}`;
   }
   const vp = e.kind === "upgrade" && (e.special === "scoreEnergy" || e.special === "scoreTokens") ? "?" : c.vp;
-  return `<div class="cc c-${c.color} ${cls}" ${attrs}><span class="cvp">${vp}</span>${body}</div>`;
+  const pre = archived ? `<b class="ccost">${c.cost}</b>${TYPE_SYM(c)}` : "";
+  return `<div class="cc c-${c.color} ${cls}" ${attrs}><span class="cbody">${pre}${body}</span><span class="cvp">${vp}</span></div>`;
 }
 function cardHTML(c, cls = "", attrs = "") {
   const cost = c.color === "multi" ? `<b class="cost cost-multi">${c.cost}</b>` : `<b class="cost">${c.cost}</b>`;
@@ -884,28 +886,27 @@ function render() {
   if (acts.some((a) => a.type === "endTurn") && s.phase === "triggers") footerBtns.push('<button class="btn" data-do="endTurn">\uD134 \uC885\uB8CC</button>');
   if (acts.length === 1 && acts[0].type === "endTurn" && inMain) footerBtns.push('<button class="btn" data-do="endTurn">\uD328\uC2A4</button>');
   if (acts.some((a) => a.type === "skipReward")) footerBtns.push('<button class="btn ghost" data-do="skipReward">\uAC74\uB108\uB6F0\uAE30</button>');
-  const board = (p, interactive) => `<div class="board">${BOARD_COLS.map((col) => {
-    const list = p.gizmos.filter((id) => col.f(card(id)));
-    return `<div class="bcol ${col.cls}">
-      <div class="colh">${col.title}<small>${list.length}</small></div>
-      ${list.map((id) => {
-      const on = interactive && activatable.has(id);
-      const used = interactive && p.used.includes(id);
-      return compactHTML(card(id), `${on ? "glow" : ""} ${used ? "used" : ""}`, `data-gizmo="${id}"`);
-    }).join("")}
-    </div>`;
-  }).join("")}</div>`;
-  const archiveBox = (p, interactive) => {
+  const board = (p, interactive) => {
     const lim = limits(p).archive;
+    const cols = BOARD_COLS.map((col) => {
+      const list = p.gizmos.filter((id) => col.f(card(id)));
+      return `<div class="bcol ${col.cls}">${list.map((id) => {
+        const on = interactive && activatable.has(id);
+        const used = interactive && p.used.includes(id);
+        return compactHTML(card(id), `${on ? "glow" : ""} ${used ? "used" : ""}`, `data-gizmo="${id}"`);
+      }).join("")}</div>`;
+    });
     const slots = Math.max(lim, p.archive.length);
-    return `<div class="archive">
-      <div class="colh a-file">${ACT.file.sym}\uBCF4\uAD00\uD568<small>${p.archive.length}/${lim}</small></div>
-      <div class="aslots">${Array.from({ length: slots }, (_, i) => {
+    cols.push(`<div class="bcol arch">${Array.from({ length: slots }, (_, i) => {
       const id = p.archive[i];
       if (id === void 0) return '<div class="aslot"></div>';
-      return interactive ? cardHTML(card(id), `mini ${marketCls(id)}`, `data-archive="${id}"`) : cardHTML(card(id), "mini");
-    }).join("")}</div>
-    </div>`;
+      return compactHTML(card(id), `archived ${interactive ? marketCls(id) : ""}`, interactive ? `data-archive="${id}"` : `data-gizmo="${id}"`, true);
+    }).join("")}</div>`);
+    const heads = [
+      ...BOARD_COLS.map((c) => `<div class="bh ${c.cls}">${c.title}</div>`),
+      `<div class="bh arch">${ACT.file.sym}\uBCF4\uAD00\uD568<small>${p.archive.length}/${lim}</small></div>`
+    ];
+    return `<div class="board"><div class="bhead">${heads.join("")}</div><div class="bbody">${cols.join("")}</div></div>`;
   };
   const l3 = (p) => p.gizmos.filter((id) => card(id).tier === 3).length;
   app.innerHTML = `
@@ -921,10 +922,9 @@ function render() {
     <div class="stats">
       <span>${energyHTML(ai.energy)} <small>${total(ai.energy)}/${la.energy}</small></span>
       <span>\uAE30\uC988\uBAA8 ${ai.gizmos.length}/16 \xB7 III ${l3(ai)}/4</span>
-      <span>\uBCF4\uAD00 ${ai.archive.length} \xB7 \uD1A0\uD070 ${ai.vpTokens}</span>
+      <span>\uD1A0\uD070 ${ai.vpTokens}</span>
     </div>
-    <button class="link" data-do="opp">${showOpp ? "\uC811\uAE30" : "AI \uAE30\uC988\uBAA8 \uBCF4\uAE30"}</button>
-    ${showOpp ? `<div class="oppg">${archiveBox(ai, false)}${board(ai, false)}</div>` : ""}
+    ${board(ai, false)}
   </section>
 
   <section class="rowwrap">
@@ -946,7 +946,6 @@ function render() {
       <span class="mute">\uAE30\uC988\uBAA8 ${me.gizmos.length}/16 \xB7 III ${l3(me)}/4 \xB7 \uD1A0\uD070 ${me.vpTokens}</span></div>
     <div class="myenergy">${energyHTML(me.energy)} <small>${total(me.energy)}/${lm.energy}</small>
       <span class="mute">\xB7 ${ACT.research.sym}\uC5F0\uAD6C ${lm.research}\uC7A5</span></div>
-    ${archiveBox(me, true)}
     ${board(me, true)}
   </section>
 
