@@ -285,7 +285,7 @@ function applyTurn(S, a) {
 
 function apply(S, a) {
   const p = S.cur;
-  S.last = { p, keys: [a.from, a.to, a.target, a.unit].filter(Boolean) };
+  S.last = { p, kind: a.kind, from: a.from, to: a.to, target: a.target, unit: a.unit, keys: [a.from, a.to, a.target, a.unit].filter(Boolean) };
   if (a.pend) {
     const pd = S.pending.shift();
     if (a.kind !== 'skip') {

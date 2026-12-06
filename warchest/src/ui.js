@@ -1,36 +1,62 @@
-// ===== UI =====
+// ===== UI (BGA 스타일) =====
 const R = 30;
 const $ = s => document.querySelector(s);
-const COL = ['#2f6db5', '#b5392f'];
-let S = null, ui = null, aiBusy = false, draft = null, boardMode = 'rule', aiToken = 0, worker = null;
+const COL = ['#2f6fc4', '#c4362f'];          // 나 / AI
+let S = null, sel = null, aiBusy = false, draft = null, aiToken = 0, worker = null;
 
-const KIND_LABEL = { deploy:'배치', bolster:'강화', move:'이동', attack:'공격', control:'점령', recruit:'징집', pass:'패스', initiative:'선공 가져오기', skip:'건너뛰기' };
-const FIELD_LABEL = { from:'행동할 유닛을 고르세요', to:'이동할 칸을 고르세요', target:'공격할 대상을 고르세요', unit:'대상 아군 유닛을 고르세요' };
-const kindKey = a => a.kind === 'tactic' ? 'tactic:' + a.tt : a.kind;
-const kindLabel = kk => kk.startsWith('tactic:') ? `전술 (${UNITS[kk.slice(7)].ko})` : KIND_LABEL[kk];
+// ---------- 아이콘 (24x24, 흰색) ----------
+const ST = 'fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+const FI = 'fill="#fff"';
+const ICON = {
+  archer: `<path d="M8 3Q20 12 8 21" ${ST}/><path d="M8 3V21" stroke="#fff" stroke-width="1"/><path d="M3 12H20M17 9l3 3-3 3" ${ST}/>`,
+  berserker: `<path d="M6 20L17 7M18 20L7 7" ${ST}/><path d="M14 3Q21 3 20 10L16 6Z" ${FI}/><path d="M10 3Q3 3 4 10L8 6Z" ${FI}/>`,
+  cavalry: `<path d="M8 21L9 14Q5.5 12 7 8L11 4L12 1.5L13.5 4.5Q19 6 19.5 12.5L17.5 13.5L15 11L14.5 21Z" ${FI}/><circle cx="12.5" cy="7.5" r="1" fill="#0006"/>`,
+  crossbowman: `<path d="M12 5V21M4 10Q12 3 20 10M4 10L12 14L20 10" ${ST}/><path d="M9.5 6L12 2L14.5 6Z" ${FI}/>`,
+  ensign: `<path d="M6 2.5V21.5" ${ST}/><path d="M7 4H19L16 8L19 12H7Z" ${FI}/>`,
+  footman: `<path d="M12 3L19 6V12Q19 18 12 21Q5 18 5 12V6Z" ${ST}/><path d="M12 7V17M8.5 11H15.5" ${ST}/>`,
+  knight: `<path d="M6 20V10Q6 3.5 12 3.5Q18 3.5 18 10V20Z" ${FI}/><path d="M7.5 10.5H16.5M12 10.5V18" stroke="#0008" stroke-width="1.8"/>`,
+  lancer: `<path d="M4 20L18 6" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M17 4L21 3L20 7Z" ${FI}/><path d="M13 10L19 13L12.5 14Z" ${FI}/><circle cx="7" cy="17" r="2" ${FI}/>`,
+  lightcavalry: `<path d="M7 20V11Q7 4 12 4Q17 4 17 11V20" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><circle cx="7" cy="16" r=".9" fill="#0007"/><circle cx="17" cy="16" r=".9" fill="#0007"/><circle cx="7.6" cy="9.5" r=".9" fill="#0007"/><circle cx="16.4" cy="9.5" r=".9" fill="#0007"/>`,
+  marshall: `<path d="M12 2.5L14.6 9.3L21.5 9.4L16 13.6L18 20.5L12 16.4L6 20.5L8 13.6L2.5 9.4L9.4 9.3Z" ${FI}/>`,
+  mercenary: `<path d="M8.5 8Q3.5 14 6 19.5Q12 22.5 18 19.5Q20.5 14 15.5 8Z" ${FI}/><path d="M8.5 8L10 4.5H14L15.5 8" ${ST}/><path d="M13.6 12.2Q12 11 10.6 12Q10 13.5 12 14Q14 14.5 13.4 16Q12 17 10.4 15.8M12 10.5V17.5" stroke="#0009" stroke-width="1.3" fill="none"/>`,
+  pikeman: `<path d="M12 22V8M8.5 11H15.5" ${ST}/><path d="M12 1.5L15.5 8.5L12 7.3L8.5 8.5Z" ${FI}/>`,
+  royalguard: `<path d="M12 3L19 6V12Q19 18 12 21Q5 18 5 12V6Z" ${ST}/><path d="M8 14L8.7 8.5L10.6 11L12 7.5L13.4 11L15.3 8.5L16 14Z" ${FI}/>`,
+  scout: `<path d="M2 12Q12 3.5 22 12Q12 20.5 2 12Z" ${ST}/><circle cx="12" cy="12" r="3.4" ${FI}/>`,
+  swordsman: `<path d="M12 1.5L14 4.5V15H10V4.5Z" ${FI}/><path d="M6.5 15H17.5M12 15V20" ${ST}/><circle cx="12" cy="21.5" r="1.4" ${FI}/>`,
+  warriorpriest: `<path d="M5 21L13 13" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="15.5" cy="8.5" r="4.2" ${FI}/><path d="M15.5 2.2V3.8M21.8 8.5H20.2M20 4L18.9 5.1M11 4L12.1 5.1M20 13L18.9 11.9" ${ST}/>`,
+  royal: `<path d="M4 17L5 7.5L9 11.5L12 4.5L15 11.5L19 7.5L20 17Z" ${FI}/><rect x="4" y="18" width="16" height="2.6" rx="1" ${FI}/>`,
+};
+const coinColor = t => t === 'royal' ? '#c9a033' : UNITS[t].color;
 
+function coinG(t, x, y, rad, ring, count, faceDown) {
+  const s = rad * 1.18 / 24;
+  let g = `<circle cx="${x}" cy="${y + rad * 0.08}" r="${rad}" fill="#0005"/>`;
+  g += `<circle cx="${x}" cy="${y}" r="${rad}" fill="${faceDown ? '#5a4a3a' : coinColor(t)}" stroke="${ring || '#00000066'}" stroke-width="${ring ? rad * 0.14 : 1.2}"/>`;
+  g += `<circle cx="${x}" cy="${y}" r="${rad * 0.8}" fill="none" stroke="#ffffff50" stroke-width="${Math.max(1, rad * 0.05)}"/>`;
+  if (!faceDown) g += `<g transform="translate(${x - 12 * s} ${y - 12 * s}) scale(${s})">${ICON[t]}</g>`;
+  if (count > 1) g += `<text x="${x - rad * 0.72}" y="${y - rad * 0.5}" text-anchor="middle" font-size="${rad * 0.78}" font-weight="900" fill="#ffe14a" stroke="#000" stroke-width="${rad * 0.09}" paint-order="stroke">${count}</text>`;
+  return g;
+}
+function coinHTML(t, size = 30, extra = '', count = 0, faceDown = false) {
+  const r = size / 2 - 1;
+  return `<svg class="coin" width="${size}" height="${size + 2}" viewBox="0 0 ${size} ${size + 2}" ${extra}>${coinG(t, size / 2, size / 2, r, null, count, faceDown)}</svg>`;
+}
 function px(k) { const [q, r] = PK(k); return [R * 1.5 * q, R * Math.sqrt(3) * (r + q / 2)]; }
 function hexPts(cx, cy, s) { let o = []; for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i; o.push((cx + s * Math.cos(a)).toFixed(1) + ',' + (cy + s * Math.sin(a)).toFixed(1)); } return o.join(' '); }
-
-function coinSVG(t, x, y, rad, ring, count) {
-  const c = t === 'royal' ? '#d4a73a' : UNITS[t].color, lab = t === 'royal' ? '왕' : UNITS[t].ab;
-  let s = `<circle cx="${x}" cy="${y}" r="${rad}" fill="${c}" stroke="${ring || '#00000055'}" stroke-width="${ring ? 3.5 : 1.5}"/>`;
-  s += `<circle cx="${x}" cy="${y}" r="${rad - 5}" fill="none" stroke="#ffffff55" stroke-width="1"/>`;
-  s += `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="${rad * 0.58}" font-weight="700" fill="#fff">${lab}</text>`;
-  if (count > 1) s += `<circle cx="${x + rad * 0.72}" cy="${y - rad * 0.72}" r="8" fill="#fff" stroke="${ring}" stroke-width="2"/><text x="${x + rad * 0.72}" y="${y - rad * 0.72 + 4}" text-anchor="middle" font-size="11" font-weight="800" fill="#222">${count}</text>`;
-  return s;
+function knot(x, y, r, c) {
+  return `<g fill="none" stroke="${c}" stroke-width="${r * 0.16}"><circle cx="${x}" cy="${y}" r="${r}"/><circle cx="${x}" cy="${y}" r="${r * 0.45}"/>` +
+    [0, 60, 120].map(a => `<ellipse cx="${x}" cy="${y}" rx="${r * 0.95}" ry="${r * 0.32}" transform="rotate(${a} ${x} ${y})"/>`).join('') + `</g>`;
 }
-function coinHTML(t, cls = '', extra = '') {
-  const c = t === 'royal' ? '#d4a73a' : UNITS[t].color, lab = t === 'royal' ? '왕' : UNITS[t].ab;
-  return `<span class="coin ${cls}" style="background:${c}" ${extra}>${lab}</span>`;
+function markerHTML(p, n, size = 26) {
+  return `<span class="mkr"><svg width="${size}" height="${size}" viewBox="-13 -13 26 26"><polygon points="${hexPts(0, 0, 12)}" fill="${COL[p]}" stroke="#e9cf8a" stroke-width="1.5"/>${knot(0, 0, 6, '#ffffffcc')}</svg><b>${n}</b></span>`;
 }
 
 // ---------- 드래프트 ----------
 function startDraft() {
-  const pool = UNIT_IDS.slice();
+  aiToken++; aiBusy = false; endShown = false;
   const first = Math.random() < 0.5 ? 0 : 1;
   const order = [first, 1 - first, 1 - first, first, first, 1 - first, 1 - first, first];
-  draft = { pool, order, i: 0, picks: [[], []], first, owner: {} };
+  draft = { pool: UNIT_IDS.slice(), order, i: 0, picks: [[], []], first, owner: {} };
   S = null; $('#game').classList.add('hidden'); $('#draft').classList.remove('hidden');
   renderDraft(); draftTick();
 }
@@ -38,13 +64,13 @@ function renderDraft() {
   const d = draft, turn = d.order[d.i];
   const left = d.i < 8 ? d.order.slice(d.i).findIndex(x => x !== turn) : 0;
   const nLeft = left === -1 ? 8 - d.i : left;
-  $('#draftInfo').innerHTML = (d.i >= 8 ? '<b>드래프트 완료!</b>' :
-    `16종 중 각자 4종 · ${d.first === 0 ? '내가 먼저' : 'AI가 먼저'} (1-2-2-2-1) · 나중에 고른 쪽이 첫 선공<br><b>${turn === 0 ? `내 차례: ${nLeft}장 고르세요` : 'AI가 고르는 중…'}</b>`)
-;
+  $('#draftInfo').innerHTML = d.i >= 8 ? '<b>드래프트 완료!</b>' :
+    `16종 중 각자 4종 · ${d.first === 0 ? '내가 먼저' : 'AI가 먼저'} (1-2-2-2-1) · 나중에 고른 쪽이 첫 선공<br><b>${turn === 0 ? `내 차례: ${nLeft}장 고르세요` : 'AI가 고르는 중…'}</b>`;
+  $('#draftPicks').innerHTML = [0, 1].map(p => `<div class="dp"><b style="color:${COL[p]}">${p ? 'AI' : '나'}</b>${d.picks[p].map(t => coinHTML(t, 30)).join('')}</div>`).join('');
   $('#draftCards').innerHTML = d.pool.map(t => {
     const u = UNITS[t], o = d.owner[t];
     return `<div class="card ${o === 0 ? 'mine' : o === 1 ? 'theirs' : d.i >= 8 ? 'out' : ''}" data-t="${t}">
-      <div class="ch">${coinHTML(t)}<div><b>${u.ko}</b> <small>${u.en} · 코인 ${u.n}</small></div>${o != null ? `<span class="tag" style="background:${COL[o]}">${o === 0 ? '나' : 'AI'}</span>` : ''}</div>
+      <div class="ch">${coinHTML(t, 36)}<div><b>${u.ko}</b><small>${u.en} · 코인 ${u.n}</small></div></div>
       ${u.tac ? `<p><b>전술</b> ${u.tac}</p>` : ''}${u.attr ? `<p><b>특성</b> ${u.attr}</p>` : ''}</div>`;
   }).join('');
   document.querySelectorAll('#draftCards .card').forEach(el => el.onclick = () => {
@@ -54,164 +80,259 @@ function renderDraft() {
 }
 function takeDraft(t) { const d = draft; d.owner[t] = d.order[d.i]; d.picks[d.order[d.i]].push(t); d.i++; renderDraft(); draftTick(); }
 function draftTick() {
-  const d = draft;
-  if (d.i >= 8) { setTimeout(() => beginGame(d.picks[0], d.picks[1], 1 - d.first), 900); return; }
-  if (d.order[d.i] === 1) setTimeout(() => takeDraft(aiDraftPick(d.pool.filter(t => d.owner[t] == null))), 650);
+  const d = draft, tok = aiToken;
+  if (d.i >= 8) { setTimeout(() => tok === aiToken && beginGame(d.picks[0], d.picks[1], 1 - d.first), 900); return; }
+  if (d.order[d.i] === 1) setTimeout(() => tok === aiToken && takeDraft(aiDraftPick(d.pool.filter(t => d.owner[t] == null))), 600);
 }
 
 // ---------- 게임 ----------
 function beginGame(mine, theirs, init) {
-  aiToken++; S = newGame(mine, theirs, init, boardMode);
+  aiToken++; S = newGame(mine, theirs, init, 'rule');
   $('#draft').classList.add('hidden'); $('#game').classList.remove('hidden');
-  resetUI(); render(); aiTick();
+  resetSel(); render(); aiTick();
 }
-function resetUI() { ui = { coin: null, kind: null, cands: [], picks: 0 }; }
+function resetSel() { sel = { coin: null, unit: null, mode: null, cands: [], picks: 0, choice: null }; }
+const options = () => S && S.phase === 'play' && S.cur === 0 ? getActions(S) : [];
+const MAN = { move: 1, attack: 1, control: 1 };
 
-function options() { return S && S.phase === 'play' && S.cur === 0 ? getActions(S) : []; }
+function doAct(a) { resetSel(); apply(S, a); render(); aiTick(); }
 
-function curStep() {
-  if (!ui.kind) return null;
-  const steps = ui.cands[0].steps;
-  return ui.picks < steps.length ? steps[ui.picks] : null;
+function computeView(opts) {
+  const marks = {}, btns = [];
+  const add = (k, type, a) => { (marks[k] = marks[k] || { type, acts: [] }).acts.push(a); };
+  if (sel.mode === 'tactic') {
+    const f = sel.cands[0].steps[sel.picks];
+    for (const a of sel.cands) add(a[f], f === 'unit' ? 'pick' : f === 'target' ? 'tatk' : 'tmove', a);
+    return { marks, btns, field: f };
+  }
+  if (sel.mode === 'recruit') return { marks, btns, field: 'rtype' };
+  if (sel.unit) {
+    for (const a of opts) {
+      if (a.from !== sel.unit) continue;
+      if (sel.coin && a.coin && a.coin !== sel.coin) continue;
+      if (a.kind === 'move') add(a.to, 'move', a);
+      if (a.kind === 'attack') add(a.target, 'atk', a);
+    }
+    const ctl = opts.find(a => a.from === sel.unit && a.kind === 'control' && (!sel.coin || !a.coin || a.coin === sel.coin));
+    if (ctl) btns.push({ label: '점령', cls: 'ctl', act: ctl });
+    const bol = opts.find(a => a.kind === 'bolster' && a.unit === sel.unit && (!sel.coin || a.coin === sel.coin));
+    if (bol) btns.push({ label: '강화', cls: 'bol', act: bol });
+    const tac = opts.filter(a => a.kind === 'tactic' && a.from === sel.unit);
+    if (tac.length) btns.push({ label: `전술${tac[0].coin === 'royal' ? ' (왕실 코인)' : ''}`, cls: 'tac', tactic: tac });
+  }
+  if (sel.coin) {
+    for (const a of opts) if (a.coin === sel.coin && a.kind === 'deploy') add(a.to, 'dep', a);
+    const rec = opts.filter(a => a.coin === sel.coin && a.kind === 'recruit');
+    if (rec.length) btns.push({ label: '징집', cls: 'fd', recruit: rec });
+    const ini = opts.find(a => a.coin === sel.coin && a.kind === 'initiative');
+    if (ini) btns.push({ label: '선공 가져오기', cls: 'fd', act: ini });
+    const pas = opts.find(a => a.coin === sel.coin && a.kind === 'pass');
+    if (pas) btns.push({ label: '패스', cls: 'fd', act: pas });
+  }
+  const skip = opts.find(a => a.kind === 'skip');
+  if (skip) btns.push({ label: '건너뛰기', cls: 'fd', act: skip });
+  return { marks, btns, field: null };
 }
-function resolve() {
+
+function selectableUnits(opts) {
+  const set = new Set();
+  for (const a of opts) {
+    if (sel.coin && a.coin && a.coin !== sel.coin && !(a.kind === 'tactic' && a.coin === 'royal')) continue;
+    if (a.from && (MAN[a.kind] || a.kind === 'tactic')) set.add(a.from);
+    if (a.kind === 'bolster') set.add(a.unit);
+  }
+  return set;
+}
+
+function onHex(k) {
+  if (!S || S.cur !== 0 || S.phase !== 'play') return;
+  const opts = options(), v = computeView(opts), m = v.marks[k];
+  if (m) {
+    if (v.field) { sel.cands = sel.cands.filter(a => a[v.field] === k); sel.picks++; advanceSteps(); return; }
+    const kinds = [...new Set(m.acts.map(a => a.kind))];
+    if (kinds.length > 1) { sel.choice = m.acts; render(); return; }
+    doAct(m.acts[0]); return;
+  }
+  if (sel.mode) return;
+  const pend = S.pending[0];
+  if (selectableUnits(opts).has(k) || (sel.coin && selectableUnits(Object.assign([], opts)).size === 0 && false)) {
+    const u = S.cells[k].unit;
+    let coin = null;
+    if (!pend || pend.k === 'bonus') {
+      coin = pend ? pend.coin : (opts.some(a => a.coin === u.t) ? u.t : 'royal');
+    }
+    sel = { coin, unit: k, mode: null, cands: [], picks: 0, choice: null };
+  } else {
+    // 같은 코인으로 다른 말을 고를 수 있게, 코인 선택을 풀고 다시 확인
+    const loose = (() => { const keep = sel.coin; sel.coin = null; const s2 = selectableUnits(opts); sel.coin = keep; return s2; })();
+    if (loose.has(k) && (!pend || pend.k === 'bonus') && !(pend && pend.k === 'bonus')) {
+      const u = S.cells[k].unit;
+      sel = { coin: opts.some(a => a.coin === u.t) ? u.t : 'royal', unit: k, mode: null, cands: [], picks: 0, choice: null };
+    } else { const kc = pend && pend.k === 'bonus' ? pend.coin : null; resetSel(); sel.coin = kc; }
+  }
+  render();
+}
+function advanceSteps() {
   while (true) {
-    const f = curStep();
-    if (!f) { const a = ui.cands[0]; resetUI(); apply(S, a); render(); aiTick(); return; }
-    const vals = [...new Set(ui.cands.map(a => a[f]))];
-    if (vals.length === 1) { ui.picks++; continue; }
+    const steps = sel.cands[0].steps;
+    if (sel.picks >= steps.length) { doAct(sel.cands[0]); return; }
+    const f = steps[sel.picks], vals = [...new Set(sel.cands.map(a => a[f]))];
+    if (vals.length === 1) { sel.picks++; continue; }
     break;
   }
   render();
 }
-function pickKind(kk) {
-  const opts = options().filter(a => (ui.coin === '*' || a.coin === ui.coin) && kindKey(a) === kk);
-  ui.kind = kk; ui.cands = opts; ui.picks = 0; resolve();
-}
-function pickField(val) {
-  const f = curStep(); if (!f) return;
-  const c = ui.cands.filter(a => a[f] === val); if (!c.length) return;
-  ui.cands = c; ui.picks++; resolve();
-}
-function onHex(k) {
+function onCoin(c) {
   if (!S || S.cur !== 0 || S.phase !== 'play') return;
-  const f = curStep();
-  if (f && f !== 'rtype') pickField(k);
+  const pend = S.pending[0];
+  if (pend && pend.k !== 'bonus') return;
+  if (pend && c !== pend.coin) return;
+  const opts = options(); if (!opts.some(a => a.coin === c)) return;
+  if (sel.coin === c && !pend) { resetSel(); render(); return; }
+  const units = [...new Set(opts.filter(a => a.coin === c && a.from && (MAN[a.kind] || a.kind === 'tactic')).map(a => a.from))];
+  sel = { coin: c, unit: units.length === 1 ? units[0] : null, mode: null, cands: [], picks: 0, choice: null };
+  render();
+}
+function onBtn(b) {
+  if (b.act) return doAct(b.act);
+  if (b.tactic) { sel.mode = 'tactic'; sel.cands = b.tactic; sel.picks = 1; advanceSteps(); return; }
+  if (b.recruit) { sel.mode = 'recruit'; sel.cands = b.recruit; render(); }
 }
 
 function pendingPrompt() {
   const pd = S.pending[0]; if (!pd) return '';
-  if (pd.k === 'sword') return '검사: 공격 후 1칸 이동할 수 있어요.';
-  if (pd.k === 'bers') return '광전사: 코인 1개를 버리고 한 번 더 기동할 수 있어요.';
-  if (pd.k === 'free') return pd.src === 'mercenary' ? '용병: 무료로 기동 1회 할 수 있어요.' : '보병: 각 보병이 기동 1회씩 합니다.';
-  if (pd.k === 'bonus') return `전투사제: 뽑은 ${cname(pd.coin)}을(를) 바로 사용하세요.`;
+  if (pd.k === 'sword') return '검사: 공격 후 1칸 이동할 수 있어요';
+  if (pd.k === 'bers') return '광전사: 코인 1개를 버리고 한 번 더 기동할 수 있어요';
+  if (pd.k === 'free') return pd.src === 'mercenary' ? '용병: 무료로 기동 1회' : '보병: 각 보병이 기동 1회씩';
+  if (pd.k === 'bonus') return `전투사제: 뽑은 ${cname(pd.coin)}을(를) 바로 사용하세요`;
   return '';
 }
 
 function render() {
   if (!S) return;
-  const opts = options();
-  const pend = S.pending.length && S.cur === 0 ? S.pending[0] : null;
-  if (S.cur === 0 && S.phase === 'play' && !ui.coin) {
-    if (pend && pend.k !== 'bonus') ui.coin = '*';
-    else if (pend && pend.k === 'bonus') ui.coin = pend.coin;
+  const opts = options(), pend = S.cur === 0 && S.pending.length ? S.pending[0] : null;
+  if (pend && pend.k === 'bonus' && !sel.coin) sel.coin = pend.coin;
+  if (pend && pend.k !== 'bonus' && !sel.unit && !sel.mode) {
+    const fr = [...new Set(opts.filter(a => a.from).map(a => a.from))];
+    if (fr.length === 1) sel.unit = fr[0];
   }
-  // board
-  const f = curStep();
-  const hl = new Set(f && f !== 'rtype' ? ui.cands.map(a => a[f]) : []);
-  const picked = new Set();
-  if (ui.kind) ui.cands[0].steps.slice(0, ui.picks).forEach(st => st !== 'rtype' && picked.add(ui.cands[0][st]));
-  const lastK = new Set(S.last && S.last.p === 1 ? S.last.keys : []);
-  let svg = '';
+  const live = S.cur === 0 && S.phase === 'play';
+  const v = live ? computeView(opts) : { marks: {}, btns: [], field: null };
+  const selectable = live && !sel.mode ? selectableUnits(opts) : new Set();
+
+  // ---- 보드 ----
+  const xs = ALLKEYS.map(k => px(k)[0]), ys = ALLKEYS.map(k => px(k)[1]);
+  const pad = 14, x0 = Math.min(...xs) - R - pad, y0 = Math.min(...ys) - R - pad, bw = Math.max(...xs) - x0 + R + pad, bh = Math.max(...ys) - y0 + R + pad;
+  let g = `<defs><linearGradient id="wood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a06b37"/><stop offset=".5" stop-color="#83542a"/><stop offset="1" stop-color="#6a401d"/></linearGradient>
+    <radialGradient id="cell" cx=".5" cy=".4" r=".7"><stop offset="0" stop-color="#f8edd2"/><stop offset="1" stop-color="#e8d5ab"/></radialGradient>
+    <marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#ff9f1c"/></marker></defs>`;
+  g += `<rect x="${x0}" y="${y0}" width="${bw}" height="${bh}" rx="16" fill="url(#wood)"/>`;
+  g += `<rect x="${x0 + 6}" y="${y0 + 6}" width="${bw - 12}" height="${bh - 12}" rx="12" fill="none" stroke="#d9b36c" stroke-width="2"/>`;
   for (const k of ALLKEYS) {
     const [x, y] = px(k), c = S.cells[k];
-    const fill = c.ctrl === 0 ? '#bcd4f0' : c.ctrl === 1 ? '#f0c2bc' : '#f1e4c4';
-    svg += `<polygon points="${hexPts(x, y, R - 1)}" fill="${fill}" stroke="#8a7a5c" stroke-width="1.2" data-k="${k}"/>`;
+    g += `<polygon points="${hexPts(x, y, R - 1.2)}" fill="url(#cell)" stroke="#b89a66" stroke-width="1.2"/>`;
     if (c.loc) {
-      svg += `<polygon points="${hexPts(x, y, R - 6)}" fill="none" stroke="${c.ctrl === 0 ? COL[0] : c.ctrl === 1 ? COL[1] : '#3f7a3a'}" stroke-width="2.5" stroke-dasharray="${c.ctrl === -1 ? '4 3' : ''}" pointer-events="none"/>`;
-      if (!c.unit) svg += `<text x="${x}" y="${y + 5}" text-anchor="middle" font-size="15" pointer-events="none" fill="${c.ctrl === 0 ? COL[0] : c.ctrl === 1 ? COL[1] : '#3f7a3a'}">${c.ctrl === -1 ? '◇' : '⚑'}</text>`;
+      if (c.ctrl >= 0) g += `<polygon points="${hexPts(x, y, R * 0.86)}" fill="${COL[c.ctrl]}" stroke="#e9cf8a" stroke-width="2"/>` + knot(x, y, R * 0.42, '#ffffffbb');
+      else g += knot(x, y, R * 0.62, '#5f8f4e');
     }
-    if (lastK.has(k)) svg += `<polygon points="${hexPts(x, y, R - 2)}" fill="#ff9f1c33" stroke="#ff9f1c" stroke-width="2.5" pointer-events="none"/>`;
-    if (c.unit) svg += `<g pointer-events="none">${coinSVG(c.unit.t, x, y, R * 0.68, COL[c.unit.o], c.unit.c)}</g>`;
-    if (picked.has(k)) svg += `<polygon points="${hexPts(x, y, R - 2)}" fill="none" stroke="#111" stroke-width="3" pointer-events="none"/>`;
-    if (hl.has(k)) svg += `<polygon class="hl" points="${hexPts(x, y, R - 2)}" fill="#ffe06688" stroke="#e0a800" stroke-width="3" data-k="${k}"/>`;
   }
+  const L = S.last && S.last.p === 1 ? S.last : null;
+  if (L) {
+    for (const k of L.keys) { const [x, y] = px(k); g += `<polygon points="${hexPts(x, y, R - 2)}" fill="#ff9f1c22" stroke="#ff9f1c" stroke-width="2.5"/>`; }
+    if (L.from && L.to) { const [ax, ay] = px(L.from), [bx, by] = px(L.to); g += `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#ff9f1c" stroke-width="5" stroke-linecap="round" opacity=".85" marker-end="url(#ah)"/>`; }
+  }
+  for (const k of ALLKEYS) {
+    const c = S.cells[k]; if (!c.unit) continue;
+    const [x, y] = px(k);
+    if (sel.unit === k) g += `<circle cx="${x}" cy="${y}" r="${R * 0.88}" fill="#ffd54a66" stroke="#ffd54a" stroke-width="3"/>`;
+    else if (selectable.has(k)) g += `<circle class="pulse" cx="${x}" cy="${y}" r="${R * 0.84}" fill="none" stroke="#ffd54a" stroke-width="2.5"/>`;
+    g += coinG(c.unit.t, x, y, R * 0.68, COL[c.unit.o], c.unit.c);
+  }
+  for (const k in v.marks) {
+    const [x, y] = px(k), t = v.marks[k].type;
+    if (t === 'move' || t === 'tmove') g += `<circle class="pulse" cx="${x}" cy="${y}" r="${R * 0.3}" fill="${t === 'move' ? '#3fae4f' : '#8e5bd6'}" stroke="#fff" stroke-width="2.5"/>`;
+    else if (t === 'dep') g += `<circle cx="${x}" cy="${y}" r="${R * 0.42}" fill="#2f6fc4dd" stroke="#fff" stroke-width="2.5"/><path d="M${x - 8} ${y}H${x + 8}M${x} ${y - 8}V${y + 8}" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>`;
+    else if (t === 'atk' || t === 'tatk') {
+      const col = t === 'atk' ? '#e53935' : '#8e5bd6';
+      g += `<g class="pulse"><circle cx="${x}" cy="${y}" r="${R * 0.84}" fill="${col}33" stroke="${col}" stroke-width="3.5"/><path d="M${x - R} ${y}H${x - R * 0.62}M${x + R} ${y}H${x + R * 0.62}M${x} ${y - R}V${y - R * 0.62}M${x} ${y + R}V${y + R * 0.62}" stroke="${col}" stroke-width="3.5" stroke-linecap="round"/></g>`;
+    } else if (t === 'pick') g += `<circle class="pulse" cx="${x}" cy="${y}" r="${R * 0.86}" fill="#8e5bd633" stroke="#8e5bd6" stroke-width="3.5"/>`;
+  }
+  for (const k of ALLKEYS) { const [x, y] = px(k); g += `<polygon points="${hexPts(x, y, R - 1)}" fill="transparent" data-k="${k}"/>`; }
   const b = $('#board');
-  const xs = ALLKEYS.map(k => px(k)[0]), ys = ALLKEYS.map(k => px(k)[1]);
-  const x0 = Math.min(...xs) - R - 10, y0 = Math.min(...ys) - R - 10, bw = Math.max(...xs) - x0 + R + 10, bh = Math.max(...ys) - y0 + R + 10;
   b.setAttribute('viewBox', `${x0} ${y0} ${bw} ${bh}`);
-  b.innerHTML = `<rect x="${x0}" y="${y0}" width="${bw}" height="${bh}" rx="14" fill="#7a4f2a"/><rect x="${x0 + 5}" y="${y0 + 5}" width="${bw - 10}" height="${bh - 10}" rx="11" fill="none" stroke="#c9a46a" stroke-width="1.5"/>` + svg;
+  b.innerHTML = g;
   b.querySelectorAll('[data-k]').forEach(el => el.onclick = () => onHex(el.dataset.k));
 
-  // panels
+  // ---- 패널 ----
   $('#round').textContent = `${S.round}라운드`;
   $('#opp').innerHTML = panelHTML(1);
   $('#me').innerHTML = panelHTML(0);
-  document.querySelectorAll('.uchip').forEach(el => el.onclick = () => showUnit(el.dataset.t));
+  document.querySelectorAll('[data-ut]').forEach(el => el.onclick = () => showUnit(el.dataset.ut));
 
-  // hand
-  const usable = new Set(opts.map(a => a.coin));
-  const hand = S.P[0].hand;
-  $('#hand').innerHTML = hand.map((c, i) => coinHTML(c, `big ${ui.coin === c ? 'sel' : ''} ${S.cur === 0 && usable.has(c) && (!pend || pend.k === 'bonus') ? '' : 'dim'}`, `data-c="${c}"`)).join('') || '<span class="muted">손에 코인 없음</span>';
-  document.querySelectorAll('#hand .coin').forEach(el => el.onclick = () => {
-    if (S.cur !== 0 || (pend && pend.k !== 'bonus')) return;
-    const c = el.dataset.c; if (!usable.has(c)) return;
-    if (pend && pend.k === 'bonus' && c !== pend.coin) return;
-    ui = { coin: c, kind: null, cands: [], picks: 0 }; render();
-  });
+  const pendNB = pend && pend.k !== 'bonus';
+  $('#hand').innerHTML = S.P[0].hand.map(c => {
+    const ok = live && !pendNB && opts.some(a => a.coin === c) && (!pend || c === pend.coin);
+    return `<span class="hc ${sel.coin === c ? 'sel' : ''} ${ok ? '' : 'dim'}" data-c="${c}">${coinHTML(c, 58)}</span>`;
+  }).join('') || '<span class="muted">손에 코인 없음</span>';
+  document.querySelectorAll('#hand .hc').forEach(el => el.onclick = () => onCoin(el.dataset.c));
 
-  // prompt & actions
-  let prompt = '', btns = '';
+  let prompt = '', btnH = '';
   if (S.phase === 'over') {
     prompt = S.winner === 0 ? '🏆 승리! 거점 6곳을 모두 차지했어요.' : S.winner === 1 ? 'AI가 이겼어요.' : '무승부';
-    btns = `<button class="pri" onclick="startDraft()">새 게임</button>`;
-  } else if (S.cur !== 0) {
-    prompt = 'AI가 생각하는 중…';
-  } else {
+    btnH = `<button class="pri" data-x="new">새 게임</button>`;
+  } else if (S.cur !== 0) prompt = 'AI가 생각하는 중…';
+  else {
     const pp = pendingPrompt();
-    if (!ui.coin) prompt = '사용할 코인을 고르세요.';
-    else if (!ui.kind) {
-      prompt = pp || `${cname(ui.coin)}: 행동을 고르세요.`;
-      const kinds = [...new Set(opts.filter(a => ui.coin === '*' || a.coin === ui.coin).map(kindKey))];
-      const order = ['deploy','bolster','move','attack','control','tactic','recruit','initiative','pass','skip'];
-      kinds.sort((a, b) => order.indexOf(a.split(':')[0]) - order.indexOf(b.split(':')[0]));
-      btns = kinds.map(kk => `<button class="${['pass','skip'].includes(kk) ? '' : 'pri'} ${kk === 'initiative' ? 'init' : ''}" data-kk="${kk}">${kindLabel(kk)}</button>`).join('');
-    } else {
-      const fs = curStep();
-      if (fs === 'rtype') {
-        prompt = '징집할 유닛을 고르세요. (버림 더미로 들어갑니다)';
-        btns = [...new Set(ui.cands.map(a => a.rtype))].map(t => `<button class="pri" data-rt="${t}">${UNITS[t].ko} <small>(보급 ${S.P[0].supply[t]})</small></button>`).join('');
-      } else prompt = (pp ? pp + ' ' : '') + (ui.kind === 'deploy' ? '배치할 칸을 고르세요' : ui.kind === 'bolster' ? '강화할 유닛을 고르세요' : (FIELD_LABEL[fs] || ''));
-    }
-    if (ui.kind || (ui.coin && ui.coin !== '*' && !(pend && pend.k === 'bonus'))) btns += `<button class="ghost" id="cancel">취소</button>`;
+    if (sel.choice) {
+      prompt = '어떤 행동을 할까요?';
+      btnH = sel.choice.map((a, i) => `<button class="pri" data-ch="${i}">${{ deploy: '배치', move: '이동', attack: '공격' }[a.kind] || a.kind}</button>`).join('');
+    } else if (sel.mode === 'recruit') {
+      prompt = '징집할 유닛을 고르세요 (버림 더미로 들어가요)';
+      btnH = sel.cands.map((a, i) => `<button class="rc" data-rc="${i}">${coinHTML(a.rtype, 28)}<span>${UNITS[a.rtype].ko}<small>보급 ${S.P[0].supply[a.rtype]}</small></span></button>`).join('');
+    } else if (sel.mode === 'tactic') {
+      const f = v.field, tt = sel.cands[0].tt;
+      prompt = `${UNITS[tt].ko} 전술: ` + ({ to: '보라 점 = 이동할 칸', target: '보라 표적 = 공격 대상', unit: '보라 원 = 대상 아군' }[f] || '');
+    } else if (sel.unit) {
+      const u = S.cells[sel.unit].unit;
+      const ms = Object.values(v.marks), hasM = ms.some(m => m.type === 'move'), hasA = ms.some(m => m.type === 'atk');
+      prompt = pp || `${UNITS[u.t].ko}: ` + ([hasM && '초록 점 = 이동', hasA && '빨간 표적 = 공격'].filter(Boolean).join(' · ') || '아래에서 행동을 고르세요');
+    } else if (sel.coin) {
+      const dep = Object.values(v.marks).some(m => m.type === 'dep');
+      prompt = pp || `${cname(sel.coin)}: ` + (dep ? '파란 + 칸에 배치하거나 ' : '') + '아래에서 행동을 고르세요';
+    } else prompt = pp || '말을 누르거나 손의 코인을 고르세요';
+    btnH += v.btns.map((bt, i) => `<button class="${bt.cls}" data-b="${i}">${bt.label}</button>`).join('');
+    const canCancel = sel.mode || sel.choice || ((sel.unit || sel.coin) && !(pend && pend.k !== 'bonus'));
+    if (canCancel) btnH += `<button class="ghost" data-x="cancel">취소</button>`;
   }
   $('#prompt').textContent = prompt;
-  $('#actions').innerHTML = btns;
-  document.querySelectorAll('#actions [data-kk]').forEach(el => el.onclick = () => pickKind(el.dataset.kk));
-  document.querySelectorAll('#actions [data-rt]').forEach(el => el.onclick = () => pickField(el.dataset.rt));
-  const cc = $('#cancel'); if (cc) cc.onclick = () => { const keep = pend ? ui.coin : null; resetUI(); if (pend && pend.k !== 'bonus') ui.coin = '*'; else if (pend) ui.coin = keep; render(); };
-
+  $('#actions').innerHTML = btnH;
+  document.querySelectorAll('#actions [data-b]').forEach(el => el.onclick = () => onBtn(v.btns[+el.dataset.b]));
+  document.querySelectorAll('#actions [data-rc]').forEach(el => el.onclick = () => doAct(sel.cands[+el.dataset.rc]));
+  document.querySelectorAll('#actions [data-ch]').forEach(el => el.onclick = () => doAct(sel.choice[+el.dataset.ch]));
+  document.querySelectorAll('#actions [data-x]').forEach(el => el.onclick = () => {
+    if (el.dataset.x === 'new') return startDraft();
+    const kc = pend && pend.k === 'bonus' ? pend.coin : null; resetSel(); sel.coin = kc; render();
+  });
   $('#log').innerHTML = S.log.slice(-5).reverse().map((l, i) => `<div class="${i ? 'old' : ''}">${l}</div>`).join('');
-  if (S.phase === 'over') setTimeout(() => showEnd(), 300);
+  if (S.phase === 'over') setTimeout(showEnd, 300);
 }
 
 function panelHTML(p) {
-  const P = S.P[p], placed = ctrlCount(S, p);
-  const marks = Array.from({ length: 6 }, (_, i) => `<span class="mk ${i < placed ? 'on' : ''}" style="--c:${COL[p]}"></span>`).join('');
-  const units = P.types.map(t => `<span class="uchip" data-t="${t}">${coinHTML(t, 'sm')}<span>${UNITS[t].ko}<small>보급 ${P.supply[t]}</small></span></span>`).join('');
-  return `<div class="prow"><b style="color:${COL[p]}">${p === 0 ? '나' : 'AI'}</b>
-    <span class="marks" title="배치한 거점 표지">${marks}</span>
-    ${S.init === p ? '<span class="initb">선공</span>' : ''}
-    <span class="stat">${p === 1 ? `손 ${P.hand.length} · ` : ''}가방 ${P.bag.length} · 버림 ${P.disc.length}</span></div>
-    <div class="units">${units}</div>`;
+  const P = S.P[p], left = 6 - ctrlCount(S, p);
+  const sup = P.types.map(t => `<span class="sup" data-ut="${t}">${coinHTML(t, 32)}<b>${P.supply[t]}</b></span>`).join('');
+  const hand = p === 1 ? `<span class="ah">${Array.from({ length: P.hand.length }, () => coinHTML('royal', 20, '', 0, true)).join('')}</span>` : '';
+  return `<div class="pt"><span class="pn" style="background:${COL[p]}">${p ? 'AI' : '나'}</span>${S.init === p ? '<span class="initb">선공</span>' : ''}${S.cur === p && S.phase === 'play' ? '<span class="turn">차례</span>' : ''}${hand}</div>
+    <div class="pr"><div class="sups">${sup}</div>
+    <div class="res"><span class="rs" title="가방">${bagSVG()}<b>${P.bag.length}</b></span><span class="rs" title="버림 더미">${discSVG()}<b>${P.disc.length}</b></span>${markerHTML(p, left)}</div></div>`;
 }
+const bagSVG = () => `<svg width="22" height="24" viewBox="0 0 22 24"><path d="M7 6Q2 13 3.5 19Q11 24 18.5 19Q20 13 15 6Z" fill="#4f7a3a" stroke="#2c4a1f"/><path d="M7 6L8.5 2.5H13.5L15 6" fill="#4f7a3a" stroke="#2c4a1f"/><path d="M6.5 6.5H15.5" stroke="#c9a46a" stroke-width="1.6"/></svg>`;
+const discSVG = () => `<svg width="22" height="24" viewBox="0 0 22 24"><ellipse cx="11" cy="17" rx="8" ry="3.5" fill="#6d5a45"/><ellipse cx="11" cy="14" rx="8" ry="3.5" fill="#8a745a"/><ellipse cx="11" cy="11" rx="8" ry="3.5" fill="#a58c6c" stroke="#5a4a3a"/></svg>`;
 
 function getWorker() {
   if (worker !== null) return worker;
   try {
-    const src = $('#engine').textContent + '\nonmessage = e => { setBoard(e.data.mode); postMessage({ tok: e.data.tok, a: aiSearch(e.data.S) }); };';
+    const src = $('#engine').textContent + '\nonmessage = e => { setBoard(e.data.mode); postMessage({ a: aiSearch(e.data.S) }); };';
     worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
-    worker.onmessage = e => aiDone(e.data.tok, e.data.a);
     worker.onerror = () => { worker = false; aiBusy = false; aiTick(); };
   } catch (e) { worker = false; }
   return worker;
@@ -225,41 +346,40 @@ function aiTick() {
   if (aiBusy || !S || S.phase !== 'play' || S.cur !== 1) return;
   aiBusy = true;
   const tok = aiToken, t0 = Date.now();
-  const go = a => setTimeout(() => aiDone(tok, a), Math.max(0, 550 - (Date.now() - t0)));
+  const go = a => setTimeout(() => aiDone(tok, a), Math.max(0, 650 - (Date.now() - t0)));
   const w = getWorker();
-  if (w) { w.onmessage = e => go(e.data.a); w.postMessage({ tok, S, mode: S.mode }); }
+  if (w) { w.onmessage = e => go(e.data.a); w.postMessage({ S, mode: S.mode }); }
   else setTimeout(() => go(aiSearch(S)), 30);
 }
 
-// ---------- 모달 ----------
-function modal(html) { $('#modal').innerHTML = `<div class="mbox">${html}<button class="pri" onclick="closeModal()">닫기</button></div>`; $('#modal').classList.remove('hidden'); }
+function modal(html) { $('#modal').innerHTML = `<div class="mbox">${html}<button class="pri" data-close>닫기</button></div>`; $('#modal').classList.remove('hidden'); $('#modal [data-close]').onclick = closeModal; }
 function closeModal() { $('#modal').classList.add('hidden'); }
 function showUnit(t) {
   const u = UNITS[t];
-  modal(`<div class="ch">${coinHTML(t)}<div><b>${u.ko}</b> <small>${u.en} · 코인 ${u.n}</small></div></div>
+  modal(`<div class="ch">${coinHTML(t, 44)}<div><b>${u.ko}</b><small>${u.en} · 코인 ${u.n}</small></div></div>
     ${u.tac ? `<p><b>전술</b> ${u.tac}</p>` : '<p class="muted">전술 없음</p>'}${u.attr ? `<p><b>특성</b> ${u.attr}</p>` : ''}`);
 }
 let endShown = false;
 function showEnd() {
   if (endShown || !S || S.phase !== 'over') return; endShown = true;
   modal(`<h3>${S.winner === 0 ? '🏆 승리!' : S.winner === 1 ? '패배' : '무승부'}</h3><p>${S.round}라운드 · 거점 ${ctrlCount(S, 0)} : ${ctrlCount(S, 1)}</p>
-    <button class="pri" onclick="closeModal();startDraft()">새 게임</button>`);
+    <button class="pri" id="again">새 게임</button>`);
+  $('#again').onclick = () => { closeModal(); startDraft(); };
 }
 function showRules() {
-  modal(`<h3>규칙 요약</h3>
-  <p><b>목표</b> 거점 표지 6개를 모두 보드에 놓으면 승리. 시작할 때 2개는 이미 놓여 있어요.</p>
-  <p><b>라운드</b> 각자 가방에서 코인 3개를 뽑고, 선공부터 번갈아 코인 1개씩 사용합니다. 가방이 비면 버림 더미를 섞어 다시 채워요.</p>
-  <p><b>앞면으로 놓기</b> 배치: 내 거점 빈칸에 새 유닛(같은 종류는 1개만) · 강화: 보드 위 같은 유닛에 쌓기</p>
-  <p><b>앞면으로 버리기 (기동)</b> 이동 1칸 · 공격: 인접한 적 코인 1개 제거 · 점령: 유닛이 선 거점을 내 것으로 · 전술: 카드 능력</p>
-  <p><b>뒷면으로 버리기</b> 징집: 보급처 코인 1개를 버림 더미로 · 패스 · 선공 가져오기(라운드당 1번, 다음 라운드 먼저)</p>
-  <p><b>왕실 코인</b> 뒷면 행동이나 근위병 전술에만 쓸 수 있어요.</p>
-  <p class="muted">유닛 칩을 누르면 능력을 볼 수 있어요. 공격으로 제거된 코인은 게임에서 빠집니다.</p>`);
+  modal(`<h3>조작법</h3>
+  <p><b>말 누르기</b> 초록 점 = 이동, 빨간 표적 = 공격. 점령·강화·전술은 아래 버튼. 그 말의 코인이 손에 있어야 해요.</p>
+  <p><b>손의 코인 누르기</b> 파란 + 칸에 배치, 또는 징집·선공 가져오기·패스.</p>
+  <p><b>패널</b> 유닛 코인 옆 숫자 = 보급처 남은 수 · 가방 · 버림 더미 · 육각 표지 = 남은 거점 표지(0이 되면 승리). 유닛 코인을 누르면 능력이 나와요.</p>
+  <p><b>주황 화살표</b> AI가 방금 한 행동이에요.</p>
+  <h3>규칙 요약</h3>
+  <p>각 라운드 가방에서 3개를 뽑고, 선공부터 번갈아 1개씩 씁니다. 배치는 내 거점 빈칸에만, 같은 유닛은 1개만(보병은 2개). 공격받은 코인은 게임에서 빠지고, 마지막 코인이면 유닛이 사라져요.</p>
+  <p>징집·패스·선공 가져오기는 아무 코인이나 뒷면으로 버려서 해요. 왕실 코인은 이 세 가지와 근위병 전술에만 쓸 수 있어요. 선공은 라운드당 한 번만 넘어가요.</p>`);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
   $('#btnRules').onclick = showRules;
-  $('#btnNew').onclick = () => { aiToken++; aiBusy = false; endShown = false; startDraft(); };
+  $('#btnNew').onclick = startDraft;
   $('#modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };
   startDraft();
 });
-const _sd = startDraft; startDraft = function () { endShown = false; _sd(); };
