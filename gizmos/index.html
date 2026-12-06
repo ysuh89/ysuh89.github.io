@@ -19,7 +19,7 @@ body{background:var(--bg);background-image:linear-gradient(var(--grid) 1px,trans
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
 button:disabled{cursor:default}
 button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
-#app{max-width:560px;margin:0 auto;padding:8px 10px calc(96px + env(safe-area-inset-bottom))}
+#app{max-width:560px;margin:0 auto;padding:8px 10px calc(150px + env(safe-area-inset-bottom))}
 .mute{color:var(--mute)}
 small{font-size:11px;color:var(--mute)}
 
@@ -115,10 +115,39 @@ footer>*{max-width:540px;margin-left:auto;margin-right:auto}
 .final{display:flex;align-items:baseline;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
 .final span{font:700 18px "Chakra Petch",sans-serif;color:var(--brass)}
 .help p{margin:0 0 8px;font-size:13px;color:#cfd9e6}
+
+/* 행동별 색 */
+.a-pick{--ac:#2e9e6b}.a-draw{--ac:#8a5cd6}.a-build{--ac:#d9772b}.a-file{--ac:#1f8f9a}.a-research{--ac:#3b6fd6}
+.act{display:inline-flex;align-items:center;gap:1px;background:var(--ac);color:#fff;border-radius:6px;padding:0 4px;font-size:10px;font-weight:700;line-height:16px;white-space:nowrap;vertical-align:1px}
+.prompt .act,.log .act,.help .act,.pay .act{font-size:12px;line-height:19px;padding:0 6px}
+s .act{opacity:.6}
+.trig{display:flex;flex-direction:column;gap:3px}
+.trig small{display:block;font-size:9px;color:#8a8170;line-height:1.1}
+.when,.then{display:flex;flex-wrap:wrap;align-items:center;gap:2px}
+.when small,.then small{flex-basis:100%}
+.then{border-top:1px dashed #d8cdb4;padding-top:2px}
+.kind{font-size:10px;font-weight:700;margin-bottom:2px}
+.k-up{color:#4d5a2a}.k-cv{color:#1d5a7a}
+.kind small{display:inline;font-size:9px}
+.lines{line-height:1.6}
+.conv{font-size:13px}
+.card.big .act{font-size:13px;line-height:20px;padding:0 7px}
+.card.big .trig small,.card.big .kind small{font-size:11px}
+.card.big .kind{font-size:13px}
+.card.dim{opacity:.38}
+.card.can-build{outline-color:#f0904a}.card.can-file{outline-color:#3cc3cf}
+.fbtns{flex-wrap:nowrap}
+.abtn{flex:1;max-width:120px;display:flex;flex-direction:column;align-items:center;gap:0;padding:6px 4px;border-radius:12px;border:2px solid var(--ac);background:rgba(10,22,38,.9);font-weight:700;font-size:13px}
+.abtn .sym{font-size:18px;line-height:1.2}
+.abtn small{font-size:10px;color:var(--mute);min-height:12px}
+.abtn.on{background:var(--ac);color:#fff}.abtn.on small{color:#fff}
+.abtn:disabled{opacity:.3;border-color:var(--line)}
+.btn.tint{background:var(--ac);color:#fff}
+.btn.tint:disabled{opacity:.3}
 </style>
 </head>
 <body>
 <div id="app"></div>
-<script type="module" src="js/app.js?v=1"></script>
+<script type="module" src="js/app.js?v=2"></script>
 </body>
 </html>

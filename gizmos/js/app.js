@@ -639,6 +639,7 @@ var s;
 var sheet = null;
 var showOpp = false;
 var showHelp = false;
+var mode = null;
 var aiBusy = false;
 var log = [];
 var app = document.getElementById("app");
@@ -666,39 +667,48 @@ function newGame() {
   s = createGame(2, Math.random() * 2 ** 31 | 0);
   log = [];
   sheet = null;
+  mode = null;
   save();
   render();
 }
 var dot = (c) => `<i class="m m-${c}"></i>`;
+var ACT = {
+  pick: { ko: "\uC9D1\uAE30", sym: "\u270B" },
+  draw: { ko: "\uBF51\uAE30", sym: "\u{1F3B2}" },
+  build: { ko: "\uAC74\uC124", sym: "\u{1F527}" },
+  file: { ko: "\uBCF4\uAD00", sym: "\u{1F4E5}" },
+  research: { ko: "\uC5F0\uAD6C", sym: "\u{1F50D}" }
+};
+var pill = (k, extra = "") => `<span class="act a-${k}">${ACT[k].sym}${ACT[k].ko}${extra}</span>`;
 var dots = (cs) => cs.map(dot).join('<span class="or">/</span>');
 function effectHTML(c) {
   const e = c.effect;
   if (e.kind === "upgrade") {
     const parts = [];
-    if (e.energy) parts.push(`\uC5D0\uB108\uC9C0 +${e.energy}`);
-    if (e.archive) parts.push(`\uBCF4\uAD00 +${e.archive}`);
-    if (e.research) parts.push(`\uC5F0\uAD6C +${e.research}`);
+    if (e.energy) parts.push(`\uC5D0\uB108\uC9C0 \uD55C\uB3C4 +${e.energy}`);
+    if (e.archive) parts.push(`${pill("file")} \uD55C\uB3C4 +${e.archive}`);
+    if (e.research) parts.push(`${pill("research")} +${e.research}\uC7A5`);
     const sp = {
-      discountLevel2: "II \uAC74\uC124 \uC2DC 1 \uD560\uC778",
-      discountFromArchive: "\uBCF4\uAD00\uD568 \uAC74\uC124 1 \uD560\uC778",
-      discountFromResearch: "\uC5F0\uAD6C \uAC74\uC124 1 \uD560\uC778",
-      noResearch: "\uC774\uC81C \uC5F0\uAD6C \uBD88\uAC00",
-      noFile: "\uC774\uC81C \uBCF4\uAD00 \uBD88\uAC00",
-      scoreEnergy: "\uC885\uB8CC \uC2DC \uB0A8\uC740 \uC5D0\uB108\uC9C0\uB9CC\uD07C \uC810\uC218",
-      scoreTokens: "\uC885\uB8CC \uC2DC \uD1A0\uD070 \uC218\uB9CC\uD07C \uC810\uC218"
+      discountLevel2: `II ${pill("build")} 1 \uD560\uC778`,
+      discountFromArchive: `\uBCF4\uAD00\uD568 ${pill("build")} 1 \uD560\uC778`,
+      discountFromResearch: `\uC5F0\uAD6C ${pill("build")} 1 \uD560\uC778`,
+      noResearch: `<s>${pill("research")}</s> \uBD88\uAC00`,
+      noFile: `<s>${pill("file")}</s> \uBD88\uAC00`,
+      scoreEnergy: "\uC885\uB8CC \uC2DC \uB0A8\uC740 \uC5D0\uB108\uC9C0 = \uC810\uC218",
+      scoreTokens: "\uC885\uB8CC \uC2DC \uD1A0\uD070 \uC218 = \uC810\uC218"
     };
     if (e.special) parts.push(sp[e.special]);
-    return `<span class="tag up">\uC5C5\uADF8\uB808\uC774\uB4DC</span>${parts.join("<br>")}`;
+    return `<div class="kind k-up">\uC5C5\uADF8\uB808\uC774\uB4DC</div><div class="lines">${parts.join("<br>")}</div>`;
   }
   if (e.kind === "converter") {
     const from = e.from === "any" ? dot("any") : dots(e.from);
-    const body = e.mode === "toAny" ? `${from} \u2192 ${dot("any")}` : e.mode === "toAny2" ? `${from}${from} \u2192 ${dot("any")}${dot("any")}<small>\uCD5C\uB300 2</small>` : `${from} \u2192 ${from}${from}`;
-    return `<span class="tag cv">\uBCC0\uD658</span>${body}`;
+    const body = e.mode === "toAny" ? `${from} \u2192 ${dot("any")}` : e.mode === "toAny2" ? `${from} \u2192 ${dot("any")} <small>\xD72\uAE4C\uC9C0</small>` : `${from} \u2192 ${from}${from}`;
+    return `<div class="kind k-cv">\uBCC0\uD658 <small>\uAC74\uC124 \uB54C</small></div><div class="lines conv">${body}</div>`;
   }
-  const when = e.on === "pick" ? `${dots(e.colors ?? [])} \uC9D1\uAE30` : e.on === "file" ? "\uBCF4\uAD00" : e.fromArchive ? "\uBCF4\uAD00\uD568\uC5D0\uC11C \uAC74\uC124" : e.level ? "II \uAC74\uC124" : `${dots(e.colors ?? [])} \uAC74\uC124`;
+  const when = e.on === "pick" ? `${dots(e.colors ?? [])} ${pill("pick")}` : e.on === "file" ? pill("file") : e.fromArchive ? `\uBCF4\uAD00\uD568 ${pill("build")}` : e.level ? `II ${pill("build")}` : `${dots(e.colors ?? [])} ${pill("build")}`;
   const r = e.reward;
-  const what = r.kind === "draw" ? r.n > 1 ? `\uBF51\uAE30 \xD7${r.n}` : "\uBF51\uAE30" : r.kind === "pick" ? r.n > 1 ? `\uC9D1\uAE30 \xD7${r.n}` : "\uC9D1\uAE30" : r.kind === "vp" ? `<b class="tok">+${r.n}</b>` : r.kind === "file" ? "\uBCF4\uAD00" : r.kind === "research" ? "\uC5F0\uAD6C" : "I \uBB34\uB8CC \uAC74\uC124";
-  return `<span class="tag tr">${when}</span>\u2192 ${what}`;
+  const what = r.kind === "draw" ? pill("draw", r.n > 1 ? ` \xD7${r.n}` : "") : r.kind === "pick" ? pill("pick", r.n > 1 ? ` \xD7${r.n}` : "") : r.kind === "vp" ? `<b class="tok">\uD1A0\uD070 +${r.n}</b>` : r.kind === "file" ? pill("file") : r.kind === "research" ? pill("research") : `I ${pill("build", " \uBB34\uB8CC")}`;
+  return `<div class="trig"><div class="when"><small>\uD560 \uB54C</small>${when}</div><div class="then"><small>\uD6A8\uACFC</small>${what}</div></div>`;
 }
 function cardHTML(c, cls = "", attrs = "") {
   const cost = c.color === "multi" ? `<b class="cost cost-multi">${c.cost}</b>` : `<b class="cost">${c.cost}</b>`;
@@ -719,21 +729,25 @@ function describe(st, a) {
   switch (a.type) {
     case "pick":
     case "rewardPick":
-      return `${KO[st.row[a.index]]} \uC9D1\uAE30`;
+      return `${pill("pick")} ${dot(st.row[a.index])}`;
     case "file":
     case "rewardFile":
     case "researchFile":
-      return `${name(a.cardId)} \uBCF4\uAD00`;
+      return `${pill("file")} ${name(a.cardId)}`;
     case "build":
     case "researchBuild":
-      return `${name(a.cardId)} \uAC74\uC124`;
+      return `${pill("build")} ${name(a.cardId)}`;
     case "rewardBuildFree":
-      return `${name(a.cardId)} \uBB34\uB8CC \uAC74\uC124`;
+      return `${pill("build", " \uBB34\uB8CC")} ${name(a.cardId)}`;
     case "research":
     case "rewardResearch":
-      return `\uB808\uBCA8 ${ROMAN[a.tier]} \uC5F0\uAD6C`;
-    case "activate":
-      return `\uAE30\uC988\uBAA8 \uBC1C\uB3D9`;
+      return `${pill("research")} \uB808\uBCA8 ${ROMAN[a.tier]}`;
+    case "activate": {
+      const e = card(a.gizmoId).effect;
+      if (e.kind !== "trigger") return null;
+      const r = e.reward;
+      return `\u26A1 \uBC1C\uB3D9 \u2192 ${r.kind === "vp" ? `\uD1A0\uD070 +${r.n}` : r.kind === "buildFreeL1" ? pill("build", " \uBB34\uB8CC") : pill(r.kind)}`;
+    }
     default:
       return null;
   }
@@ -745,6 +759,7 @@ function act(a) {
   if (d) pushLog(`\uB098: ${d}`);
   s = applyAction(s, a);
   sheet = null;
+  mode = null;
   autoAdvance();
   save();
   render();
@@ -780,19 +795,19 @@ function prompt() {
   if (s.current === AI) return "AI \uCC28\uB840\u2026";
   switch (s.phase) {
     case "main":
-      return "\uC5D0\uB108\uC9C0\uB97C \uC9D1\uAC70\uB098, \uCE74\uB4DC\uB97C \uB20C\uB7EC \uAC74\uC124\xB7\uBCF4\uAD00\uD558\uAC70\uB098, \uB371\uC744 \uB20C\uB7EC \uC5F0\uAD6C\uD558\uC138\uC694";
+      return mode === "pick" ? `${pill("pick")} \uC5D0\uB108\uC9C0 \uC904\uC5D0\uC11C \uAD6C\uC2AC\uC744 \uACE0\uB974\uC138\uC694` : mode === "build" ? `${pill("build")} \uC9C0\uC744 \uCE74\uB4DC\uB97C \uACE0\uB974\uC138\uC694 (\uC9C4\uC5F4\uB300\xB7\uBCF4\uAD00\uD568)` : mode === "file" ? `${pill("file")} \uBCF4\uAD00\uD568\uC5D0 \uB123\uC744 \uCE74\uB4DC\uB97C \uACE0\uB974\uC138\uC694` : mode === "research" ? `${pill("research")} \uC5F0\uAD6C\uD560 \uB371\uC744 \uACE0\uB974\uC138\uC694` : "\uC774\uBC88 \uD134\uC5D0 \uD560 \uD589\uB3D9\uC744 \uACE0\uB974\uC138\uC694";
     case "triggers":
-      return "\uBE5B\uB098\uB294 \uAE30\uC988\uBAA8\uB97C \uB20C\uB7EC \uBC1C\uB3D9\uD558\uC138\uC694";
+      return "\u26A1 \uBE5B\uB098\uB294 \uAE30\uC988\uBAA8\uB97C \uB20C\uB7EC \uBC1C\uB3D9\uD558\uC138\uC694";
     case "rewardPick":
-      return `\uC5D0\uB108\uC9C0 \uC904\uC5D0\uC11C \uC9D1\uC73C\uC138\uC694 (\uB0A8\uC740 ${s.pendingPicks}\uBC88)`;
+      return `${pill("pick")} \uBCF4\uC0C1: \uAD6C\uC2AC\uC744 \uACE0\uB974\uC138\uC694 (\uB0A8\uC740 ${s.pendingPicks}\uBC88)`;
     case "rewardFile":
-      return "\uBCF4\uAD00\uD560 \uCE74\uB4DC\uB97C \uACE0\uB974\uC138\uC694";
+      return `${pill("file")} \uBCF4\uC0C1: \uBCF4\uAD00\uD560 \uCE74\uB4DC\uB97C \uACE0\uB974\uC138\uC694`;
     case "rewardResearch":
-      return "\uC5F0\uAD6C\uD560 \uB371\uC744 \uACE0\uB974\uC138\uC694";
+      return `${pill("research")} \uBCF4\uC0C1: \uC5F0\uAD6C\uD560 \uB371\uC744 \uACE0\uB974\uC138\uC694`;
     case "rewardBuildFree":
-      return "\uBB34\uB8CC\uB85C \uC9C0\uC744 \uB808\uBCA8 I \uCE74\uB4DC\uB97C \uACE0\uB974\uC138\uC694";
+      return `${pill("build", " \uBB34\uB8CC")} \uBCF4\uC0C1: \uB808\uBCA8 I \uCE74\uB4DC\uB97C \uACE0\uB974\uC138\uC694`;
     case "research":
-      return "\uC5F0\uAD6C\uD55C \uCE74\uB4DC \uC911 \uD558\uB098\uB97C \uAC74\uC124\uD558\uAC70\uB098 \uBCF4\uAD00\uD558\uC138\uC694";
+      return `${pill("build")} \uB610\uB294 ${pill("file")} \uD560 \uCE74\uB4DC\uB97C \uACE0\uB974\uC138\uC694`;
     default:
       return "";
   }
@@ -807,14 +822,31 @@ function render() {
     acts.filter((a) => a.type === "pick" || a.type === "rewardPick").map((a) => s.row[a.index])
   );
   const researchable = new Set(acts.filter((a) => a.type === "research" || a.type === "rewardResearch").map((a) => a.tier));
-  const marketActive = (id) => acts.some((a) => (a.type === "build" || a.type === "file" || a.type === "rewardFile" || a.type === "rewardBuildFree") && a.cardId === id);
+  const inMain = s.phase === "main";
+  const has2 = (types, id) => acts.some((a) => types.includes(a.type) && "cardId" in a && a.cardId === id);
+  const marketCls = (id) => !inMain ? has2(["rewardFile"], id) ? "can can-file" : has2(["rewardBuildFree"], id) ? "can can-build" : "" : mode === "build" ? has2(["build"], id) ? "can can-build" : "dim" : mode === "file" ? has2(["file"], id) ? "can can-file" : "dim" : mode ? "dim" : "";
+  const showPick = !inMain || mode === "pick";
+  const showResearch = !inMain || mode === "research";
+  const count = (t) => acts.filter((a) => a.type === t).length;
   const activatable = new Set(acts.filter((a) => a.type === "activate").map((a) => a.gizmoId));
   const footerBtns = [];
+  if (inMain && myTurn()) {
+    const n = {
+      pick: pickable.size,
+      build: count("build"),
+      file: count("file"),
+      research: count("research"),
+      draw: 0
+    };
+    for (const k of ["pick", "build", "file", "research"])
+      footerBtns.push(`<button class="abtn a-${k} ${mode === k ? "on" : ""}" data-mode="${k}" ${n[k] ? "" : "disabled"}>
+        <span class="sym">${ACT[k].sym}</span>${ACT[k].ko}<small>${k === "research" ? "" : n[k]}</small></button>`);
+  }
   if (acts.some((a) => a.type === "endTurn") && s.phase === "triggers") footerBtns.push('<button class="btn" data-do="endTurn">\uD134 \uC885\uB8CC</button>');
-  if (acts.some((a) => a.type === "endTurn") && s.phase === "main") footerBtns.push('<button class="btn" data-do="endTurn">\uD328\uC2A4</button>');
+  if (acts.length === 1 && acts[0].type === "endTurn" && inMain) footerBtns.push('<button class="btn" data-do="endTurn">\uD328\uC2A4</button>');
   if (acts.some((a) => a.type === "skipReward")) footerBtns.push('<button class="btn ghost" data-do="skipReward">\uAC74\uB108\uB6F0\uAE30</button>');
   const groups = [
-    ["\uBC1C\uB3D9", (c) => c.effect.kind === "trigger"],
+    ["\u26A1 \uBC1C\uB3D9", (c) => c.effect.kind === "trigger"],
     ["\uBCC0\uD658", (c) => c.effect.kind === "converter"],
     ["\uC5C5\uADF8\uB808\uC774\uB4DC", (c) => c.effect.kind === "upgrade"]
   ];
@@ -849,15 +881,15 @@ function render() {
 
   <section class="rowwrap">
     <div class="rowlabel">\uC5D0\uB108\uC9C0 \uC904 <small>\uB514\uC2A4\uD39C\uC11C ${total(s.dispenser)}</small></div>
-    <div class="erow">${s.row.map((c, i) => `<button class="marble m-${c} ${pickable.has(c) ? "can" : ""}" data-pick="${i}" ${pickable.has(c) ? "" : "disabled"} aria-label="${KO[c]}"></button>`).join("")}</div>
+    <div class="erow">${s.row.map((c, i) => `<button class="marble m-${c} ${pickable.has(c) && showPick ? "can" : ""}" data-pick="${i}" ${pickable.has(c) ? "" : "disabled"} aria-label="${KO[c]}"></button>`).join("")}</div>
   </section>
 
   <section class="market">
     ${TIERS2.map((t) => `<div class="tierrow t${t}">
-      <button class="deck ${researchable.has(t) ? "can" : ""}" data-research="${t}" ${researchable.has(t) ? "" : "disabled"}>
+      <button class="deck ${researchable.has(t) && showResearch ? "can" : ""}" data-research="${t}" ${researchable.has(t) ? "" : "disabled"}>
         <b>${ROMAN[t]}</b><small>${s.decks[t].length}\uC7A5</small><span>\uC5F0\uAD6C</span>
       </button>
-      <div class="cards">${s.display[t].map((id) => cardHTML(card(id), marketActive(id) ? "can" : "", `data-market="${id}"`)).join("")}</div>
+      <div class="cards">${s.display[t].map((id) => cardHTML(card(id), marketCls(id), `data-market="${id}"`)).join("")}</div>
     </div>`).join("")}
   </section>
 
@@ -866,7 +898,7 @@ function render() {
       <span class="mute">\uAE30\uC988\uBAA8 ${me.gizmos.length}/16 \xB7 III ${l3(me)}/4 \xB7 \uD1A0\uD070 ${me.vpTokens}</span></div>
     <div class="myenergy">${energyHTML(me.energy)} <small>${total(me.energy)}/${lm.energy}</small>
       <span class="mute">\xB7 \uBCF4\uAD00 ${me.archive.length}/${lm.archive} \xB7 \uC5F0\uAD6C ${lm.research}\uC7A5</span></div>
-    ${me.archive.length ? `<div class="glabel">\uBCF4\uAD00\uD568</div><div class="ggrid">${me.archive.map((id) => cardHTML(card(id), marketActive(id) ? "mini can" : "mini", `data-archive="${id}"`)).join("")}</div>` : ""}
+    ${me.archive.length ? `<div class="glabel">\uBCF4\uAD00\uD568</div><div class="ggrid">${me.archive.map((id) => cardHTML(card(id), `mini ${marketCls(id)}`, `data-archive="${id}"`)).join("")}</div>` : ""}
     ${gizmoGrid(me.gizmos, true)}
   </section>
 
@@ -904,8 +936,8 @@ function sheetHTML(acts) {
       ${cardHTML(c, "big")}
       ${payInfo}
       <div class="sbtns">
-        ${build ? `<button class="btn" data-do="build">\uAC74\uC124</button>` : ""}
-        ${file ? `<button class="btn ghost" data-do="file">\uBCF4\uAD00</button>` : ""}
+        ${build ? `<button class="btn tint a-build" data-do="build">${ACT.build.sym} \uAC74\uC124</button>` : ""}
+        ${file && mode !== "build" ? `<button class="btn tint a-file" data-do="file">${ACT.file.sym} \uBCF4\uAD00</button>` : ""}
         <button class="btn ghost" data-do="close">\uB2EB\uAE30</button>
       </div>
     </div>
@@ -920,8 +952,8 @@ function researchHTML(acts) {
     const f = acts.find((a) => a.type === "researchFile" && a.cardId === id);
     return `<div class="rcard">${cardHTML(card(id))}
           <div class="rbtns">
-            <button class="btn sm" data-rbuild="${id}" ${b ? "" : "disabled"}>\uAC74\uC124</button>
-            <button class="btn sm ghost" data-rfile="${id}" ${f ? "" : "disabled"}>\uBCF4\uAD00</button>
+            <button class="btn sm tint a-build" data-rbuild="${id}" ${b ? "" : "disabled"}>${ACT.build.sym}\uAC74\uC124</button>
+            <button class="btn sm tint a-file" data-rfile="${id}" ${f ? "" : "disabled"}>${ACT.file.sym}\uBCF4\uAD00</button>
           </div></div>`;
   }).join("")}</div>
       <div class="sbtns"><button class="btn ghost" data-do="researchPass">\uC544\uBB34\uAC83\uB3C4 \uC548 \uD568</button></div>
@@ -943,7 +975,13 @@ function helpHTML() {
   return `<div class="overlay" data-do="help">
     <div class="sheet wide help" data-stop>
       <div class="stitle">\uADDC\uCE59 \uC694\uC57D</div>
-      <p>\uB0B4 \uCC28\uB840\uC5D0 \uD589\uB3D9 \uD558\uB098: <b>\uC9D1\uAE30</b>(\uC5D0\uB108\uC9C0 \uC904\uC5D0\uC11C 1\uAC1C), <b>\uAC74\uC124</b>(\uCE74\uB4DC \uC0C9 \uC5D0\uB108\uC9C0\uB85C \uBE44\uC6A9 \uC9C0\uBD88), <b>\uBCF4\uAD00</b>(\uCE74\uB4DC\uB97C \uBCF4\uAD00\uD568\uC5D0 \uB450\uACE0 \uB098\uC911\uC5D0 \uAC74\uC124), <b>\uC5F0\uAD6C</b>(\uB371\uC5D0\uC11C \uBA87 \uC7A5 \uBCF4\uACE0 \uD558\uB098\uB97C \uAC74\uC124\xB7\uBCF4\uAD00).</p>
+      <p>\uB0B4 \uCC28\uB840\uC5D0 \uC544\uB798 \uBC84\uD2BC\uC73C\uB85C \uD589\uB3D9 \uD558\uB098\uB97C \uACE8\uB77C\uC694.</p>
+      <p>${pill("pick")} \uC5D0\uB108\uC9C0 \uC904\uC5D0\uC11C \uAD6C\uC2AC 1\uAC1C \uAC00\uC838\uC624\uAE30<br>
+      ${pill("draw")} \uB514\uC2A4\uD39C\uC11C\uC5D0\uC11C \uB79C\uB364\uC73C\uB85C \uAD6C\uC2AC \uAC00\uC838\uC624\uAE30 (\uAE30\uC988\uBAA8 \uD6A8\uACFC\uB85C\uB9CC)<br>
+      ${pill("build")} \uCE74\uB4DC \uC0C9 \uC5D0\uB108\uC9C0\uB85C \uBE44\uC6A9\uC744 \uB0B4\uACE0 \uAE30\uC988\uBAA8 \uC9D3\uAE30<br>
+      ${pill("file")} \uCE74\uB4DC\uB97C \uBCF4\uAD00\uD568\uC5D0 \uB450\uACE0 \uB098\uC911\uC5D0 \uC9D3\uAE30<br>
+      ${pill("research")} \uB371\uC5D0\uC11C \uBA87 \uC7A5 \uBCF4\uACE0 \uD558\uB098\uB97C \uAC74\uC124\xB7\uBCF4\uAD00</p>
+      <p>\uCE74\uB4DC\uC758 <b>\uD560 \uB54C</b>\uAC00 \uB0B4 \uD589\uB3D9\uACFC \uB9DE\uC73C\uBA74 \uAE30\uC988\uBAA8\uAC00 \u26A1\uBE5B\uB098\uC694. \uB20C\uB7EC\uC11C <b>\uD6A8\uACFC</b>\uB97C \uBC1B\uC544\uC694.</p>
       <p>\uD589\uB3D9 \uD6C4 \uC870\uAC74\uC774 \uB9DE\uC740 \uAE30\uC988\uBAA8\uAC00 \uBE5B\uB098\uC694. \uB20C\uB7EC\uC11C \uBC1C\uB3D9\uD558\uACE0, \uBC1C\uB3D9 \uACB0\uACFC\uB85C \uB610 \uB2E4\uB978 \uAE30\uC988\uBAA8\uAC00 \uC5F0\uC1C4 \uBC1C\uB3D9\uD560 \uC218 \uC788\uC5B4\uC694. \uAC01 \uAE30\uC988\uBAA8\uB294 \uD134\uB9C8\uB2E4 \uD55C \uBC88.</p>
       <p>\uBCC0\uD658\uAE30\uB294 \uAC74\uC124\uD560 \uB54C \uC790\uB3D9\uC73C\uB85C \uACC4\uC0B0\uD574\uC11C \uAC00\uC7A5 \uC801\uC740 \uC5D0\uB108\uC9C0\uB85C \uC9C0\uBD88\uD574\uC694.</p>
       <p>\uB204\uAD70\uAC00 \uAE30\uC988\uBAA8 16\uAC1C \uB610\uB294 \uB808\uBCA8 III 4\uAC1C\uB97C \uC9C0\uC73C\uBA74 \uADF8 \uB77C\uC6B4\uB4DC\uAE4C\uC9C0 \uD558\uACE0 \uC885\uB8CC. \uC810\uC218 = \uAE30\uC988\uBAA8 VP + \uD1A0\uD070.</p>
@@ -953,7 +991,7 @@ function helpHTML() {
 }
 app.addEventListener("click", (ev) => {
   const t = ev.target;
-  const el = t.closest("[data-do],[data-pick],[data-research],[data-market],[data-archive],[data-gizmo],[data-rbuild],[data-rfile]");
+  const el = t.closest("[data-do],[data-mode],[data-pick],[data-research],[data-market],[data-archive],[data-gizmo],[data-rbuild],[data-rfile]");
   if (!el) return;
   const stop = t.closest("[data-stop]");
   if (stop && el.contains(stop)) return;
@@ -996,6 +1034,13 @@ app.addEventListener("click", (ev) => {
       }
     }
   }
+  if (d.mode) {
+    const k = d.mode;
+    mode = mode === k ? null : k;
+    sheet = null;
+    render();
+    return;
+  }
   if (d.pick !== void 0) {
     const color = s.row[+d.pick];
     const a = acts.find((x) => (x.type === "pick" || x.type === "rewardPick") && s.row[x.index] === color);
@@ -1024,11 +1069,12 @@ app.addEventListener("click", (ev) => {
     }
     return;
   }
-  const direct = acts.find((x) => (x.type === "rewardFile" || x.type === "rewardBuildFree") && x.cardId === id);
+  const direct = acts.find((x) => (x.type === "rewardFile" || x.type === "rewardBuildFree" || mode === "file" && x.type === "file") && x.cardId === id);
   if (direct) {
     act(direct);
     return;
   }
+  if (s.phase === "main" && mode && mode !== "build") return;
   sheet = { cardId: id, where: d.market ? "display" : "archive" };
   render();
 });
