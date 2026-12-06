@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>워체스트</title>
+<style>
+:root { --bg:#231d17; --paper:#f4ecd9; --ink:#2a2219; --muted:#8a7d68; --gold:#c9962b; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+body { margin:0; background:radial-gradient(circle at 50% 0, #3a2f24, var(--bg) 70%); color:var(--ink); font-family:-apple-system, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif; min-height:100vh; }
+.wrap { max-width:480px; margin:0 auto; padding:8px 10px 24px; }
+header { display:flex; align-items:center; gap:8px; color:var(--paper); padding:4px 2px 8px; }
+header h1 { font-size:18px; margin:0; letter-spacing:1px; font-family:Georgia, "Nanum Myeongjo", serif; }
+header .sp { flex:1; }
+header #round { font-size:13px; opacity:.75; }
+header button { background:transparent; color:var(--paper); border:1px solid #ffffff44; border-radius:8px; padding:5px 10px; font-size:13px; }
+.panel { background:var(--paper); border-radius:12px; padding:8px 10px; box-shadow:0 2px 8px #0005; }
+.prow { display:flex; align-items:center; gap:8px; font-size:13px; }
+.marks { display:flex; gap:3px; }
+.mk { width:11px; height:11px; border-radius:50%; border:2px solid var(--c); opacity:.5; }
+.mk.on { background:var(--c); opacity:1; }
+.initb { background:var(--gold); color:#fff; font-size:11px; font-weight:700; padding:1px 7px; border-radius:10px; }
+.stat { margin-left:auto; color:var(--muted); font-size:12px; }
+.units { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
+.uchip { display:flex; align-items:center; gap:4px; background:#fff8; border:1px solid #d8ccb2; border-radius:20px; padding:2px 8px 2px 2px; font-size:12px; cursor:pointer; }
+.uchip small { display:block; font-size:10px; color:var(--muted); line-height:1; }
+.uchip > span:last-child { line-height:1.15; }
+.coin { display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:50%; color:#fff; font-weight:800; font-size:12px; box-shadow:inset 0 0 0 2px #ffffff40, 0 1px 2px #0006; flex:none; }
+.coin.sm { width:24px; height:24px; font-size:10px; }
+.coin.big { width:52px; height:52px; font-size:17px; cursor:pointer; transition:transform .15s; }
+.coin.big.sel { transform:translateY(-6px); box-shadow:0 0 0 3px #fff, 0 0 0 6px var(--gold), 0 6px 10px #0007; }
+.coin.big.dim { opacity:.45; }
+#boardWrap { margin:8px 0; }
+#board { width:100%; display:block; }
+#board polygon { cursor:pointer; }
+.hl { animation:pulse 1.1s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity:.55; } }
+#hand { display:flex; gap:12px; justify-content:center; align-items:center; min-height:64px; padding-top:6px; }
+#prompt { color:var(--paper); text-align:center; font-size:14px; min-height:20px; margin:8px 0 6px; }
+#actions { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; min-height:40px; }
+button { font-family:inherit; }
+#actions button, .mbox button { border:none; border-radius:10px; padding:10px 14px; font-size:14px; font-weight:600; background:#e6dbc3; color:var(--ink); }
+#actions button.pri, .mbox button.pri { background:var(--gold); color:#fff; }
+#actions button.init { background:#6b5631; }
+#actions button.ghost { background:transparent; color:var(--paper); border:1px solid #ffffff55; }
+#log { margin-top:12px; font-size:12px; color:var(--paper); background:#0003; border-radius:10px; padding:8px 10px; min-height:40px; }
+#log .old { opacity:.55; }
+.muted { color:var(--muted); }
+.hidden { display:none !important; }
+#draft h2 { color:var(--paper); font-size:17px; margin:4px 0; font-family:Georgia, serif; }
+#draftInfo { color:var(--paper); font-size:13px; margin-bottom:8px; line-height:1.5; }
+#draftCards { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.card { background:var(--paper); border-radius:12px; padding:8px; font-size:12px; border:3px solid transparent; cursor:pointer; position:relative; }
+.card.mine { border-color:#2f6db5; }
+.card.theirs { border-color:#b5392f; opacity:.6; }
+.card.out { opacity:.35; }
+.seg { margin-top:8px; display:flex; gap:6px; align-items:center; font-size:13px; }
+.seg button { border:1px solid #ffffff55; background:transparent; color:var(--paper); border-radius:8px; padding:6px 10px; font-size:13px; }
+.seg button.on { background:var(--gold); border-color:var(--gold); color:#fff; font-weight:700; }
+.card p { margin:6px 0 0; line-height:1.4; }
+.ch { display:flex; gap:6px; align-items:center; }
+.ch small { color:var(--muted); display:block; font-size:10px; }
+.tag { position:absolute; top:6px; right:6px; color:#fff; font-size:10px; padding:1px 6px; border-radius:8px; }
+#modal { position:fixed; inset:0; background:#000a; display:flex; align-items:center; justify-content:center; padding:20px; z-index:10; }
+.mbox { background:var(--paper); border-radius:14px; padding:16px; max-width:400px; width:100%; max-height:85vh; overflow:auto; font-size:14px; line-height:1.5; display:flex; flex-direction:column; gap:4px; }
+.mbox h3 { margin:0 0 4px; }
+.mbox p { margin:4px 0; }
+.mbox button { margin-top:8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>WAR CHEST</h1><span id="round"></span><span class="sp"></span><button id="btnRules">규칙</button><button id="btnNew">새 게임</button></header>
+  <section id="draft" class="hidden">
+    <h2>유닛 드래프트</h2>
+    <div id="draftInfo"></div>
+    <div id="draftCards"></div>
+  </section>
+  <section id="game" class="hidden">
+    <div id="opp" class="panel"></div>
+    <div id="boardWrap"><svg id="board" xmlns="http://www.w3.org/2000/svg"></svg></div>
+    <div class="panel"><div id="me"></div><div id="hand"></div></div>
+    <div id="prompt"></div>
+    <div id="actions"></div>
+    <div id="log"></div>
+  </section>
+</div>
+<div id="modal" class="hidden"></div>
+<script id="engine">
+// ===== War Chest engine (2-player, base game) =====
+const DIRS = [[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+const K = (q, r) => q + ',' + r;
+const PK = k => k.split(',').map(Number);
+// 보드: 'wide' = BGA처럼 47칸(거점 14) / 'rule' = 룰북 2인용 37칸(거점 10)
+let BOARD = 'rule';
+const inBoard = (q, r) => Math.abs(r) <= 3 && Math.abs(q + r) <= 3 && Math.abs(q) <= (BOARD === 'wide' ? 5 : 3);
+const ALLKEYS = [], NB = {}, STEP = {}, LOCS = [];
+const LOC_IN = [[1,2],[-2,3],[-1,-2],[2,-3],[2,0],[-2,0],[-1,1],[1,-1],[-3,2],[3,-2]], LOC_OUT = [[-4,1],[4,-1],[-5,3],[5,-3]];
+function setBoard(mode) {
+  BOARD = mode;
+  ALLKEYS.length = 0; LOCS.length = 0;
+  for (let q = -5; q <= 5; q++) for (let r = -3; r <= 3; r++) if (inBoard(q, r)) ALLKEYS.push(K(q, r));
+  for (const k in NB) { delete NB[k]; delete STEP[k]; }
+  for (const k of ALLKEYS) {
+    const [q, r] = PK(k);
+    STEP[k] = DIRS.map(([dq, dr]) => inBoard(q + dq, r + dr) ? K(q + dq, r + dr) : null);
+    NB[k] = STEP[k].filter(Boolean);
+  }
+  for (const [q, r] of LOC_IN.concat(mode === 'wide' ? LOC_OUT : [])) LOCS.push(K(q, r));
+}
+setBoard('rule');
+function dist(a, b) {
+  const [q1, r1] = PK(a), [q2, r2] = PK(b);
+  const dq = q1 - q2, dr = r1 - r2;
+  return (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2;
+}
+const START = [[K(1,2), K(-2,3)], [K(-1,-2), K(2,-3)]];
+
+const UNITS = {
+  archer:       { n:4, ko:'궁수',   ab:'궁수',  en:'Archer',        color:'#5f7f2a', tac:'정확히 2칸 떨어진 유닛을 공격합니다. 사이 칸에 유닛이 있어도 됩니다.', attr:'전술로만 공격할 수 있습니다.' },
+  berserker:    { n:5, ko:'광전사', ab:'광전',  en:'Berserker',     color:'#8e1b1b', attr:'기동한 뒤, 이 유닛의 코인 1개를 버리고 다시 기동할 수 있습니다. 반복 가능하지만 마지막 코인은 버릴 수 없습니다.' },
+  cavalry:      { n:4, ko:'기병',   ab:'기병',  en:'Cavalry',       color:'#c2621b', tac:'1칸 이동한 뒤 공격합니다.' },
+  crossbowman:  { n:5, ko:'석궁병', ab:'석궁',  en:'Crossbowman',   color:'#4d5e2c', tac:'직선으로 정확히 2칸 떨어진 유닛을 공격합니다. 사이 칸은 비어 있어야 합니다.' },
+  ensign:       { n:5, ko:'기수',   ab:'기수',  en:'Ensign',        color:'#c9a227', tac:'기수로부터 2칸 이내의 아군 유닛 하나를, 기수로부터 2칸 이내의 칸으로 1칸 이동시킵니다.' },
+  footman:      { n:5, ko:'보병',   ab:'보병',  en:'Footman',       color:'#6c7a89', tac:'보드 위의 보병 유닛이 각각 기동 1회씩 합니다.', attr:'보병 유닛은 2개까지 동시에 배치할 수 있습니다.' },
+  knight:       { n:4, ko:'기사',   ab:'기사',  en:'Knight',        color:'#4a2a85', attr:'강화된 유닛(코인 2개 이상)만 기사를 공격할 수 있습니다.' },
+  lancer:       { n:4, ko:'창기병', ab:'창기',  en:'Lancer',        color:'#a8791a', tac:'직선으로 1~2칸 이동한 뒤, 같은 방향으로 공격합니다.', attr:'전술로만 공격할 수 있습니다.' },
+  lightcavalry: { n:5, ko:'경기병', ab:'경기',  en:'Light Cavalry', color:'#b97a45', tac:'2칸 이동합니다.' },
+  marshall:     { n:5, ko:'원수',   ab:'원수',  en:'Marshall',      color:'#2e4a4a', tac:'원수로부터 2칸 이내의 아군 유닛 하나가 공격합니다.' },
+  mercenary:    { n:5, ko:'용병',   ab:'용병',  en:'Mercenary',     color:'#7b4420', attr:'용병 코인을 징집하면, 보드 위의 용병이 무료로 기동 1회 할 수 있습니다.' },
+  pikeman:      { n:4, ko:'창병',   ab:'창병',  en:'Pikeman',       color:'#2a7d3a', attr:'인접한 유닛이 창병을 공격하면, 공격한 유닛의 코인 1개를 제거합니다.' },
+  royalguard:   { n:5, ko:'근위병', ab:'근위',  en:'Royal Guard',   color:'#7a2a7a', tac:'왕실 코인을 버려 근위병을 1칸 이동시킵니다.', attr:'공격받을 때, 보드 대신 보급처의 근위병 코인을 제거할 수 있습니다.' },
+  scout:        { n:5, ko:'척후병', ab:'척후',  en:'Scout',         color:'#1f9a90', attr:'아군 유닛에 인접한 빈 칸에도 배치할 수 있습니다.' },
+  swordsman:    { n:5, ko:'검사',   ab:'검사',  en:'Swordsman',     color:'#3d6e9e', attr:'공격한 뒤 1칸 이동할 수 있습니다.' },
+  warriorpriest:{ n:4, ko:'전투사제', ab:'사제', en:'Warrior Priest',color:'#b0306e', attr:'공격하거나 점령한 뒤, 가방에서 코인 1개를 뽑아 즉시 아무 행동에나 사용합니다.' },
+};
+const UNIT_IDS = Object.keys(UNITS);
+const cname = c => c === 'royal' ? '왕실 코인' : UNITS[c].ko;
+const who = p => p === 0 ? '나' : 'AI';
+
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+function newGame(types0, types1, initiative, mode) {
+  if (mode) setBoard(mode);
+  const cells = {};
+  for (const k of ALLKEYS) cells[k] = { loc: false, ctrl: -1, unit: null };
+  for (const k of LOCS) cells[k].loc = true;
+  START.forEach((ks, p) => ks.forEach(k => cells[k].ctrl = p));
+  const P = [types0, types1].map(types => {
+    const bag = ['royal'], supply = {};
+    for (const t of types) { bag.push(t, t); supply[t] = UNITS[t].n - 2; }
+    return { types: types.slice(), bag, hand: [], disc: [], supply };
+  });
+  const S = { cells, P, init: initiative, initClaimed: false, cur: initiative, round: 0,
+    pending: [], phase: 'play', winner: null, log: [], nextId: 1, last: null, mode: BOARD };
+  startRound(S);
+  return S;
+}
+
+function log(S, msg) { if (S.sim) return; S.log.push(msg); if (S.log.length > 80) S.log.shift(); }
+
+function drawCoins(S, p, n) {
+  const P = S.P[p];
+  for (let i = 0; i < n; i++) {
+    if (!P.bag.length) { if (!P.disc.length) break; P.bag = P.disc; P.disc = []; }
+    P.hand.push(P.bag.splice(Math.floor(Math.random() * P.bag.length), 1)[0]);
+  }
+}
+
+function startRound(S) {
+  S.round++;
+  S.initClaimed = false;
+  drawCoins(S, 0, 3); drawCoins(S, 1, 3);
+  S.cur = S.init;
+  log(S, `— ${S.round}라운드 (${who(S.init)} 먼저) —`);
+  if (S.round > 200) { S.phase = 'over'; S.winner = -1; }
+}
+
+const ctrlCount = (S, p) => LOCS.reduce((n, k) => n + (S.cells[k].ctrl === p ? 1 : 0), 0);
+const unitKeys = (S, p, t) => ALLKEYS.filter(k => { const u = S.cells[k].unit; return u && (p == null || u.o === p) && (!t || u.t === t); });
+const findId = (S, id) => ALLKEYS.find(k => S.cells[k].unit && S.cells[k].unit.id === id) || null;
+const empty = (S, k) => k && !S.cells[k].unit;
+const canNormalAttack = t => t !== 'archer' && t !== 'lancer';
+function attackOk(S, att, tk) {
+  const tu = tk && S.cells[tk].unit;
+  return !!tu && tu.o !== att.o && !(tu.t === 'knight' && att.c < 2);
+}
+
+function deployTargets(S, p, t) {
+  return ALLKEYS.filter(k => {
+    const c = S.cells[k];
+    if (c.unit) return false;
+    if (c.loc && c.ctrl === p) return true;
+    return t === 'scout' && NB[k].some(n => S.cells[n].unit && S.cells[n].unit.o === p);
+  });
+}
+
+function maneuvers(S, k) {
+  const u = S.cells[k].unit, out = [];
+  for (const n of NB[k]) if (empty(S, n)) out.push({ kind: 'move', from: k, to: n, steps: ['from', 'to'] });
+  if (canNormalAttack(u.t)) for (const n of NB[k]) if (attackOk(S, u, n)) out.push({ kind: 'attack', from: k, target: n, steps: ['from', 'target'] });
+  if (S.cells[k].loc && S.cells[k].ctrl !== u.o) out.push({ kind: 'control', from: k, steps: ['from'] });
+  return out;
+}
+
+function tactics(S, k) {
+  const u = S.cells[k].unit, t = u.t, out = [];
+  const T = (o) => out.push(Object.assign({ kind: 'tactic', tt: t, from: k }, o));
+  if (t === 'archer') {
+    for (const x of ALLKEYS) if (dist(k, x) === 2 && attackOk(S, u, x)) T({ target: x, steps: ['from', 'target'] });
+  } else if (t === 'crossbowman') {
+    for (let d = 0; d < 6; d++) { const m = STEP[k][d]; if (!empty(S, m)) continue; const x = STEP[m][d]; if (attackOk(S, u, x)) T({ target: x, steps: ['from', 'target'] }); }
+  } else if (t === 'cavalry') {
+    for (const n of NB[k]) if (empty(S, n)) for (const x of NB[n]) if (x !== k && attackOk(S, u, x)) T({ to: n, target: x, steps: ['from', 'to', 'target'] });
+  } else if (t === 'lancer') {
+    for (let d = 0; d < 6; d++) {
+      const s1 = STEP[k][d]; if (!empty(S, s1)) continue;
+      const x1 = STEP[s1][d]; if (attackOk(S, u, x1)) T({ to: s1, target: x1, steps: ['from', 'to', 'target'] });
+      if (empty(S, x1)) { const x2 = STEP[x1][d]; if (attackOk(S, u, x2)) T({ to: x1, target: x2, steps: ['from', 'to', 'target'] }); }
+    }
+  } else if (t === 'lightcavalry') {
+    const seen = new Set();
+    for (const n1 of NB[k]) if (empty(S, n1)) for (const n2 of NB[n1]) if (n2 !== k && empty(S, n2) && !seen.has(n2)) { seen.add(n2); T({ to: n2, steps: ['from', 'to'] }); }
+  } else if (t === 'ensign') {
+    for (const f of unitKeys(S, u.o)) if (f !== k && dist(f, k) <= 2)
+      for (const n of NB[f]) if (empty(S, n) && dist(n, k) <= 2) T({ unit: f, to: n, steps: ['from', 'unit', 'to'] });
+  } else if (t === 'marshall') {
+    for (const f of unitKeys(S, u.o)) {
+      const fu = S.cells[f].unit;
+      if (f === k || dist(f, k) > 2 || !canNormalAttack(fu.t)) continue;
+      for (const x of NB[f]) if (attackOk(S, fu, x)) T({ unit: f, target: x, steps: ['from', 'unit', 'target'] });
+    }
+  } else if (t === 'footman') {
+    if (unitKeys(S, u.o, 'footman')[0] === k) T({ steps: [] });
+  }
+  return out;
+}
+
+function turnActions(S, onlyCoin) {
+  const p = S.cur, P = S.P[p], acts = [];
+  const coins = [...new Set(P.hand)].filter(c => !onlyCoin || c === onlyCoin);
+  for (const coin of coins) {
+    if (coin !== 'royal') {
+      const mine = unitKeys(S, p, coin);
+      if (mine.length < (coin === 'footman' ? 2 : 1))
+        for (const to of deployTargets(S, p, coin)) acts.push({ kind: 'deploy', coin, to, steps: ['to'] });
+      for (const k of mine) acts.push({ kind: 'bolster', coin, unit: k, steps: ['unit'] });
+      for (const k of mine) {
+        for (const m of maneuvers(S, k)) acts.push(Object.assign(m, { coin }));
+        for (const m of tactics(S, k)) acts.push(Object.assign(m, { coin }));
+      }
+    } else {
+      for (const k of unitKeys(S, p, 'royalguard'))
+        for (const n of NB[k]) if (empty(S, n)) acts.push({ kind: 'tactic', tt: 'royalguard', coin, from: k, to: n, steps: ['from', 'to'] });
+    }
+    for (const rt of P.types) if (P.supply[rt] > 0) acts.push({ kind: 'recruit', coin, rtype: rt, steps: ['rtype'] });
+    acts.push({ kind: 'pass', coin, steps: [] });
+    if (S.init !== p && !S.initClaimed) acts.push({ kind: 'initiative', coin, steps: [] });
+  }
+  return acts;
+}
+
+function pendingActions(S) {
+  const pd = S.pending[0], skip = { pend: true, kind: 'skip', steps: [] };
+  if (pd.k === 'bonus') return turnActions(S, pd.coin).map(a => Object.assign(a, { pend: true }));
+  if (pd.k === 'sword') {
+    const k = findId(S, pd.id); if (!k) return [skip];
+    return [skip, ...NB[k].filter(n => empty(S, n)).map(n => ({ pend: true, kind: 'move', from: k, to: n, steps: ['to'] }))];
+  }
+  if (pd.k === 'bers') {
+    const k = findId(S, pd.id); if (!k || S.cells[k].unit.c < 2) return [skip];
+    return [skip, ...maneuvers(S, k).map(m => Object.assign(m, { pend: true }))];
+  }
+  if (pd.k === 'free') {
+    const out = [skip];
+    for (const id of pd.ids) { const k = findId(S, id); if (k) for (const m of maneuvers(S, k)) out.push(Object.assign(m, { pend: true, id })); }
+    return out;
+  }
+  return [skip];
+}
+
+function getActions(S) {
+  if (S.phase !== 'play') return [];
+  return S.pending.length ? pendingActions(S) : turnActions(S);
+}
+
+function moveUnit(S, a, b) { S.cells[b].unit = S.cells[a].unit; S.cells[a].unit = null; }
+
+function doAttack(S, ak, tk) {
+  const att = S.cells[ak].unit, tgt = S.cells[tk].unit, Pt = S.P[tgt.o];
+  let msg = `${who(att.o)}의 ${UNITS[att.t].ko}가 ${UNITS[tgt.t].ko}를 공격`;
+  if (tgt.t === 'royalguard' && Pt.supply.royalguard > 0) { Pt.supply.royalguard--; msg += ' (근위병: 보급처 코인 제거)'; }
+  else { tgt.c--; if (tgt.c <= 0) { S.cells[tk].unit = null; msg += ' → 격파!'; } }
+  let alive = true;
+  if (tgt.t === 'pikeman' && dist(ak, tk) === 1) {
+    att.c--; msg += ' / 창병 반격';
+    if (att.c <= 0) { S.cells[ak].unit = null; alive = false; msg += ` → ${UNITS[att.t].ko} 격파`; }
+  }
+  log(S, msg);
+  return alive;
+}
+
+function post(S, id, kind) {
+  const k = findId(S, id); if (!k) return;
+  const u = S.cells[k].unit;
+  if (kind === 'attack' && u.t === 'swordsman') S.pending.push({ k: 'sword', id });
+  if ((kind === 'attack' || kind === 'control') && u.t === 'warriorpriest') {
+    const P = S.P[u.o];
+    if (P.bag.length) {
+      const c = P.bag.splice(Math.floor(Math.random() * P.bag.length), 1)[0];
+      P.hand.push(c); S.pending.push({ k: 'bonus', coin: c });
+      log(S, `전투사제: ${who(u.o)}가 코인을 하나 더 뽑음${u.o === 0 ? ` (${cname(c)})` : ''}`);
+    } else log(S, '전투사제: 가방이 비어 뽑을 코인이 없음');
+  }
+  if (u.t === 'berserker' && u.c >= 2) S.pending.push({ k: 'bers', id });
+}
+
+function doManeuver(S, a) {
+  const u = S.cells[a.from].unit, nm = `${who(u.o)}의 ${UNITS[u.t].ko}`;
+  if (a.kind === 'move') { moveUnit(S, a.from, a.to); log(S, `${nm} 이동`); post(S, u.id, 'move'); }
+  else if (a.kind === 'attack') { if (doAttack(S, a.from, a.target)) post(S, u.id, 'attack'); }
+  else if (a.kind === 'control') {
+    const prev = S.cells[a.from].ctrl; S.cells[a.from].ctrl = u.o;
+    log(S, `${nm}가 거점 점령${prev >= 0 ? ' (상대 거점 탈환)' : ''}`); post(S, u.id, 'control');
+  }
+}
+
+function doTactic(S, a) {
+  const u = S.cells[a.from].unit, p = u.o, nm = `${who(p)}의 ${UNITS[u.t].ko}`;
+  switch (a.tt) {
+    case 'archer': case 'crossbowman':
+      log(S, `${nm} 전술 사격`); if (doAttack(S, a.from, a.target)) post(S, u.id, 'attack'); break;
+    case 'cavalry': case 'lancer':
+      moveUnit(S, a.from, a.to); log(S, `${nm} 돌격`); if (doAttack(S, a.to, a.target)) post(S, u.id, 'attack'); break;
+    case 'lightcavalry': moveUnit(S, a.from, a.to); log(S, `${nm} 2칸 이동`); break;
+    case 'royalguard': moveUnit(S, a.from, a.to); log(S, `${nm} 이동 (왕실 코인)`); break;
+    case 'ensign': {
+      const m = S.cells[a.unit].unit; moveUnit(S, a.unit, a.to);
+      log(S, `${nm}의 지휘로 ${UNITS[m.t].ko} 이동`); post(S, m.id, 'move'); break;
+    }
+    case 'marshall': {
+      const m = S.cells[a.unit].unit; log(S, `${nm}의 명령`);
+      if (doAttack(S, a.unit, a.target)) post(S, m.id, 'attack'); break;
+    }
+    case 'footman': {
+      const ids = unitKeys(S, p, 'footman').map(k => S.cells[k].unit.id);
+      log(S, `${nm} 전술: 각 보병 기동`);
+      S.pending.unshift({ k: 'free', ids, src: 'footman' }); break;
+    }
+  }
+}
+
+function applyTurn(S, a) {
+  const p = S.cur, P = S.P[p];
+  P.hand.splice(P.hand.indexOf(a.coin), 1);
+  if (a.kind !== 'deploy' && a.kind !== 'bolster') P.disc.push(a.coin);
+  switch (a.kind) {
+    case 'deploy': S.cells[a.to].unit = { o: p, t: a.coin, c: 1, id: S.nextId++ }; log(S, `${who(p)}: ${UNITS[a.coin].ko} 배치`); break;
+    case 'bolster': S.cells[a.unit].unit.c++; log(S, `${who(p)}: ${UNITS[a.coin].ko} 강화`); break;
+    case 'recruit': {
+      P.supply[a.rtype]--; P.disc.push(a.rtype); log(S, `${who(p)}: ${UNITS[a.rtype].ko} 징집`);
+      if (a.rtype === 'mercenary') {
+        const ids = unitKeys(S, p, 'mercenary').map(k => S.cells[k].unit.id);
+        if (ids.length) S.pending.unshift({ k: 'free', ids, src: 'mercenary' });
+      }
+      break;
+    }
+    case 'pass': log(S, `${who(p)}: 패스`); break;
+    case 'initiative': S.init = p; S.initClaimed = true; log(S, `${who(p)}: 선공 가져오기`); break;
+    case 'tactic': doTactic(S, a); break;
+    default: doManeuver(S, a);
+  }
+}
+
+function apply(S, a) {
+  const p = S.cur;
+  S.last = { p, keys: [a.from, a.to, a.target, a.unit].filter(Boolean) };
+  if (a.pend) {
+    const pd = S.pending.shift();
+    if (a.kind !== 'skip') {
+      if (pd.k === 'bonus') applyTurn(S, a);
+      else if (pd.k === 'sword') { moveUnit(S, a.from, a.to); log(S, `${who(p)}의 검사가 공격 후 이동`); }
+      else if (pd.k === 'bers') {
+        const u = S.cells[a.from].unit; u.c--; S.P[u.o].disc.push('berserker');
+        log(S, `광전사: 코인 1개를 버리고 추가 기동`); doManeuver(S, a);
+      } else if (pd.k === 'free') {
+        doManeuver(S, a);
+        const rest = pd.ids.filter(i => i !== a.id);
+        if (rest.length) S.pending.unshift({ k: 'free', ids: rest, src: pd.src });
+      }
+    }
+  } else applyTurn(S, a);
+  for (const q of [0, 1]) if (ctrlCount(S, q) >= 6) { S.phase = 'over'; S.winner = q; S.pending = []; log(S, `${who(q)} 승리!`); return; }
+  if (S.phase === 'play' && !S.pending.length) advance(S);
+}
+
+function advance(S) {
+  const o = 1 - S.cur;
+  if (S.P[o].hand.length) S.cur = o;
+  else if (!S.P[S.cur].hand.length) startRound(S);
+}
+
+// ===== AI =====
+function threatened(S, k, enemyKeys) {
+  const u = S.cells[k].unit;
+  for (const ek of enemyKeys) {
+    const e = S.cells[ek].unit, d = dist(k, ek);
+    if (u.t === 'knight' && e.c < 2) continue;
+    if (d === 1 && canNormalAttack(e.t)) return u.t === 'pikeman' ? 0.5 : 1;
+    if (d === 2 && (e.t === 'archer' || e.t === 'cavalry' || e.t === 'crossbowman' || e.t === 'lancer')) return 1;
+    if (d === 3 && e.t === 'lancer') return 0.6;
+  }
+  return 0;
+}
+
+function evaluate(S, p) {
+  if (S.phase === 'over') return S.winner === p ? 1e7 : S.winner === 1 - p ? -1e7 : 0;
+  const units = [unitKeys(S, 0), unitKeys(S, 1)];
+  let sc = 0;
+  for (const s of [0, 1]) {
+    const P = S.P[s], sg = s === p ? 1 : -1;
+    const ctrl = ctrlCount(S, s);
+    let v = ctrl * 300 + (ctrl >= 5 ? 150 : 0);
+    const owned = P.hand.length + P.bag.length + P.disc.length - 1;
+    v += owned * 10;
+    const open = LOCS.filter(L => S.cells[L].ctrl !== s);
+    for (const k of units[s]) {
+      const u = S.cells[k].unit;
+      v += 45 + 20 * u.c;
+      let best = 9; for (const L of open) best = Math.min(best, dist(k, L));
+      if (best === 0) v += 70 + (ctrl >= 5 ? 400 : 0); else if (best < 9) v -= 14 * best;
+      const th = threatened(S, k, units[1 - s]);
+      if (th) v -= th * (u.c === 1 ? 35 : 10) * (s === p ? 1 : 0.4);
+    }
+    if (S.init === s) v += 15;
+    sc += sg * v;
+  }
+  return sc;
+}
+
+const clone = o => JSON.parse(JSON.stringify(o));
+
+function settle(S, p) {
+  for (let d = 0; d < 6 && S.phase === 'play' && S.pending.length && S.cur === p; d++) {
+    const acts = getActions(S);
+    let best = acts[0], bv = -Infinity;
+    for (const a of acts) { const T = clone(S); apply(T, a); const v = evaluate(T, p); if (v > bv) { bv = v; best = a; } }
+    apply(S, best);
+  }
+}
+
+function aiChoose(S) {
+  const p = S.cur, acts = getActions(S);
+  let best = acts[0], bv = -Infinity;
+  for (const a of acts) {
+    const T = clone(S); T.log = [];
+    apply(T, a); settle(T, p);
+    const v = evaluate(T, p) + Math.random() * 3;
+    if (v > bv) { bv = v; best = a; }
+  }
+  return best;
+}
+
+const DRAFT_W = { royalguard:9, footman:8, scout:7.5, swordsman:7.5, warriorpriest:7.5, cavalry:7, marshall:7, lightcavalry:7, knight:7, berserker:6.5, pikeman:6.5, crossbowman:6.5, archer:6, lancer:6, ensign:6, mercenary:6 };
+function aiDraftPick(pool) {
+  let best = pool[0], bv = -1;
+  for (const t of pool) { const v = DRAFT_W[t] + Math.random() * 2; if (v > bv) { bv = v; best = t; } }
+  return best;
+}
+
+// ===== Strong AI: determinized 2~3-ply search =====
+function fc(S) {
+  const cells = {};
+  for (const k in S.cells) { const c = S.cells[k]; cells[k] = { loc: c.loc, ctrl: c.ctrl, unit: c.unit ? { o: c.unit.o, t: c.unit.t, c: c.unit.c, id: c.unit.id } : null }; }
+  return { cells, P: S.P.map(P => ({ types: P.types, bag: P.bag.slice(), hand: P.hand.slice(), disc: P.disc.slice(), supply: Object.assign({}, P.supply) })),
+    init: S.init, initClaimed: S.initClaimed, cur: S.cur, round: S.round,
+    pending: S.pending.map(x => Object.assign({}, x, x.ids ? { ids: x.ids.slice() } : {})),
+    phase: S.phase, winner: S.winner, log: [], nextId: S.nextId, last: null, sim: true, mode: S.mode };
+}
+const W = { ctrl: 300, c5: 150, coin: 10, unit: 45, stack: 20, onloc: 130, dist: 20, thKill: 35, thHit: 10, thLater: 1, invade: 0, init: 15, guard: 0, race2: 0.5 };
+function evalS(S, p, w = W) {
+  if (w.race) return evalR(S, p, w);
+  if (S.phase === 'over') return S.winner === p ? 1e7 : S.winner === 1 - p ? -1e7 : 0;
+  const units = [unitKeys(S, 0), unitKeys(S, 1)], m = S.cur;
+  let sc = 0;
+  for (const s of [0, 1]) {
+    const e = 1 - s, P = S.P[s], sg = s === p ? 1 : -1;
+    const ctrl = ctrlCount(S, s);
+    let v = ctrl * w.ctrl + (ctrl >= 5 ? w.c5 : 0);
+    v += w.coin * (P.hand.length + P.bag.length + P.disc.length - 1);
+    const open = LOCS.filter(L => S.cells[L].ctrl !== s);
+    for (const k of units[s]) {
+      const u = S.cells[k].unit;
+      v += w.unit + w.stack * Math.min(u.c, 4) + 6 * Math.max(0, u.c - 4);
+      let best = 9; for (const L of open) best = Math.min(best, dist(k, L));
+      if (best === 0) v += w.onloc + (ctrl >= 5 ? 300 : 0); else if (best < 9) v -= w.dist * best;
+      if (S.cells[k].ctrl === s && S.cells[k].loc) v += w.guard;
+      const th = threatened(S, k, units[e]);
+      if (th) v -= th * (u.c === 1 ? w.thKill : w.thHit) * (m === e ? 1 : w.thLater);
+    }
+    for (const k of units[e]) if (S.cells[k].ctrl === s) v -= w.invade;
+    if (S.init === s) v += w.init;
+    sc += sg * v;
+  }
+  return sc;
+}
+// 경주 시간: 남은 거점을 차지하는 데 걸리는 '코인 뽑기 수' 추정 (유닛 행동 속도 = 그 유닛 코인 비율)
+function raceTime(S, s, need, units) {
+  if (need <= 0) return 0;
+  const P = S.P[s], all = P.hand.concat(P.bag, P.disc), tot = all.length || 1, cnt = {};
+  for (const c of all) cnt[c] = (cnt[c] || 0) + 1;
+  const rate = t => Math.max((cnt[t] || 0) / tot, 0.03);
+  const onBoard = {}; for (const k of units) { const t = S.cells[k].unit.t; onBoard[t] = (onBoard[t] || 0) + 1; }
+  const homes = LOCS.filter(L => S.cells[L].ctrl === s && !S.cells[L].unit);
+  const times = [];
+  for (const L of LOCS) {
+    if (S.cells[L].ctrl === s) continue;
+    let best = 1e3;
+    for (const k of units) { const u = S.cells[k].unit; const occ = S.cells[L].unit && S.cells[L].unit.o !== s ? 2 : 0; best = Math.min(best, (dist(k, L) + 1 + occ) / rate(u.t)); }
+    for (const t of P.types) if ((onBoard[t] || 0) < (t === 'footman' ? 2 : 1) && cnt[t])
+      for (const D of homes) best = Math.min(best, (dist(D, L) + 2) / rate(t));
+    times.push(best);
+  }
+  times.sort((a, b) => a - b);
+  let sum = 0; for (let i = 0; i < need; i++) sum += i < times.length ? times[i] : 200;
+  return sum;
+}
+function evalR(S, p, w = W) {
+  if (S.phase === 'over') return S.winner === p ? 1e7 : S.winner === 1 - p ? -1e7 : 0;
+  const units = [unitKeys(S, 0), unitKeys(S, 1)], m = S.cur;
+  let sc = 0;
+  for (const s of [0, 1]) {
+    const e = 1 - s, P = S.P[s], sg = s === p ? 1 : -1, ctrl = ctrlCount(S, s);
+    let v = ctrl * w.ctrl - w.race * raceTime(S, s, 6 - ctrl, units[s]);
+    v += w.coin * (P.hand.length + P.bag.length + P.disc.length - 1);
+    for (const k of units[s]) {
+      const u = S.cells[k].unit;
+      v += w.unit + w.stack * Math.min(u.c, 4);
+      const th = threatened(S, k, units[e]);
+      if (th) v -= th * (u.c === 1 ? w.thKill : w.thHit) * (m === e ? 1 : w.thLater);
+    }
+    if (S.init === s) v += w.init;
+    if (w.race2) v -= w.race2 * raceTime(S, s, 6 - ctrl, units[s]);
+    sc += sg * v;
+  }
+  return sc;
+}
+function settleW(S, p, w) {
+  for (let d = 0; d < 6 && S.phase === 'play' && S.pending.length && S.cur === p; d++) {
+    const acts = getActions(S); let best = acts[0], bv = -Infinity;
+    for (const a of acts) { const T = fc(S); apply(T, a); const v = evalS(T, p, w); if (v > bv) { bv = v; best = a; } }
+    apply(S, best);
+  }
+}
+function rng(seed) { return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
+function determinize(T, o, r) {
+  const P = T.P[o], h = P.hand.length, pool = P.hand.concat(P.bag);
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  P.hand = pool.slice(0, h); P.bag = pool.slice(h);
+}
+function expand(S, p, w) {
+  return getActions(S).map(a => { const T = fc(S); apply(T, a); settleW(T, p, w); return { a, T, v: evalS(T, p, w) }; });
+}
+function aiSearch(S, cfg = {}) {
+  const w = cfg.w || W, rootK = cfg.rootK || 20, K = cfg.samples || 8, deep = cfg.deep !== false, oppK = cfg.oppK || 8;
+  const p = S.cur, o = 1 - p;
+  const root = expand(S, p, w);
+  if (root.length === 1) return root[0].a;
+  root.sort((x, y) => y.v - x.v);
+  const cand = root.slice(0, rootK);
+  const seeds = Array.from({ length: K }, (_, i) => 1000 + i * 7919);
+  let best = cand[0], bv = -Infinity;
+  for (const c of cand) {
+    let val;
+    if (c.T.phase !== 'play' || c.T.cur === p) val = c.v;
+    else {
+      let tot = 0;
+      for (const sd of seeds) {
+        const T2 = fc(c.T); determinize(T2, o, rng(sd));
+        const rep = expand(T2, o, w);
+        let worst;
+        if (!deep) worst = -Math.max(...rep.map(r => r.v));
+        else {
+          // 상대의 유력한 응수 몇 개에 대해 AI의 재응수까지 본다
+          rep.sort((x, y) => y.v - x.v);
+          worst = Infinity;
+          for (const r of rep.slice(0, oppK)) {
+            let v = -r.v;
+            if (r.T.phase === 'play' && r.T.cur === p) {
+              let mx = -Infinity;
+              for (const a of getActions(r.T)) { const T4 = fc(r.T); apply(T4, a); settleW(T4, p, w); const x = evalS(T4, p, w); if (x > mx) mx = x; }
+              v = mx;
+            }
+            if (v < worst) worst = v;
+          }
+        }
+        tot += worst;
+      }
+      val = tot / K;
+    }
+    if (val > bv) { bv = val; best = c; }
+  }
+  return best.a;
+}
+
+if (typeof module !== 'undefined' && typeof window === 'undefined') module.exports = { setBoard, aiSearch, evalS, W, fc, newGame, getActions, apply, aiChoose, aiDraftPick, UNIT_IDS, UNITS, ctrlCount, ALLKEYS, shuffle };
+
+</script>
+<script>
+// ===== UI =====
+const R = 30;
+const $ = s => document.querySelector(s);
+const COL = ['#2f6db5', '#b5392f'];
+let S = null, ui = null, aiBusy = false, draft = null, boardMode = 'rule', aiToken = 0, worker = null;
+
+const KIND_LABEL = { deploy:'배치', bolster:'강화', move:'이동', attack:'공격', control:'점령', recruit:'징집', pass:'패스', initiative:'선공 가져오기', skip:'건너뛰기' };
+const FIELD_LABEL = { from:'행동할 유닛을 고르세요', to:'이동할 칸을 고르세요', target:'공격할 대상을 고르세요', unit:'대상 아군 유닛을 고르세요' };
+const kindKey = a => a.kind === 'tactic' ? 'tactic:' + a.tt : a.kind;
+const kindLabel = kk => kk.startsWith('tactic:') ? `전술 (${UNITS[kk.slice(7)].ko})` : KIND_LABEL[kk];
+
+function px(k) { const [q, r] = PK(k); return [R * 1.5 * q, R * Math.sqrt(3) * (r + q / 2)]; }
+function hexPts(cx, cy, s) { let o = []; for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i; o.push((cx + s * Math.cos(a)).toFixed(1) + ',' + (cy + s * Math.sin(a)).toFixed(1)); } return o.join(' '); }
+
+function coinSVG(t, x, y, rad, ring, count) {
+  const c = t === 'royal' ? '#d4a73a' : UNITS[t].color, lab = t === 'royal' ? '왕' : UNITS[t].ab;
+  let s = `<circle cx="${x}" cy="${y}" r="${rad}" fill="${c}" stroke="${ring || '#00000055'}" stroke-width="${ring ? 3.5 : 1.5}"/>`;
+  s += `<circle cx="${x}" cy="${y}" r="${rad - 5}" fill="none" stroke="#ffffff55" stroke-width="1"/>`;
+  s += `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="${rad * 0.58}" font-weight="700" fill="#fff">${lab}</text>`;
+  if (count > 1) s += `<circle cx="${x + rad * 0.72}" cy="${y - rad * 0.72}" r="8" fill="#fff" stroke="${ring}" stroke-width="2"/><text x="${x + rad * 0.72}" y="${y - rad * 0.72 + 4}" text-anchor="middle" font-size="11" font-weight="800" fill="#222">${count}</text>`;
+  return s;
+}
+function coinHTML(t, cls = '', extra = '') {
+  const c = t === 'royal' ? '#d4a73a' : UNITS[t].color, lab = t === 'royal' ? '왕' : UNITS[t].ab;
+  return `<span class="coin ${cls}" style="background:${c}" ${extra}>${lab}</span>`;
+}
+
+// ---------- 드래프트 ----------
+function startDraft() {
+  const pool = UNIT_IDS.slice();
+  const first = Math.random() < 0.5 ? 0 : 1;
+  const order = [first, 1 - first, 1 - first, first, first, 1 - first, 1 - first, first];
+  draft = { pool, order, i: 0, picks: [[], []], first, owner: {} };
+  S = null; $('#game').classList.add('hidden'); $('#draft').classList.remove('hidden');
+  renderDraft(); draftTick();
+}
+function renderDraft() {
+  const d = draft, turn = d.order[d.i];
+  const left = d.i < 8 ? d.order.slice(d.i).findIndex(x => x !== turn) : 0;
+  const nLeft = left === -1 ? 8 - d.i : left;
+  $('#draftInfo').innerHTML = (d.i >= 8 ? '<b>드래프트 완료!</b>' :
+    `16종 중 각자 4종 · ${d.first === 0 ? '내가 먼저' : 'AI가 먼저'} (1-2-2-2-1) · 나중에 고른 쪽이 첫 선공<br><b>${turn === 0 ? `내 차례: ${nLeft}장 고르세요` : 'AI가 고르는 중…'}</b>`)
+;
+  $('#draftCards').innerHTML = d.pool.map(t => {
+    const u = UNITS[t], o = d.owner[t];
+    return `<div class="card ${o === 0 ? 'mine' : o === 1 ? 'theirs' : d.i >= 8 ? 'out' : ''}" data-t="${t}">
+      <div class="ch">${coinHTML(t)}<div><b>${u.ko}</b> <small>${u.en} · 코인 ${u.n}</small></div>${o != null ? `<span class="tag" style="background:${COL[o]}">${o === 0 ? '나' : 'AI'}</span>` : ''}</div>
+      ${u.tac ? `<p><b>전술</b> ${u.tac}</p>` : ''}${u.attr ? `<p><b>특성</b> ${u.attr}</p>` : ''}</div>`;
+  }).join('');
+  document.querySelectorAll('#draftCards .card').forEach(el => el.onclick = () => {
+    const t = el.dataset.t; if (d.i >= 8 || d.order[d.i] !== 0 || d.owner[t] != null) return;
+    takeDraft(t);
+  });
+}
+function takeDraft(t) { const d = draft; d.owner[t] = d.order[d.i]; d.picks[d.order[d.i]].push(t); d.i++; renderDraft(); draftTick(); }
+function draftTick() {
+  const d = draft;
+  if (d.i >= 8) { setTimeout(() => beginGame(d.picks[0], d.picks[1], 1 - d.first), 900); return; }
+  if (d.order[d.i] === 1) setTimeout(() => takeDraft(aiDraftPick(d.pool.filter(t => d.owner[t] == null))), 650);
+}
+
+// ---------- 게임 ----------
+function beginGame(mine, theirs, init) {
+  aiToken++; S = newGame(mine, theirs, init, boardMode);
+  $('#draft').classList.add('hidden'); $('#game').classList.remove('hidden');
+  resetUI(); render(); aiTick();
+}
+function resetUI() { ui = { coin: null, kind: null, cands: [], picks: 0 }; }
+
+function options() { return S && S.phase === 'play' && S.cur === 0 ? getActions(S) : []; }
+
+function curStep() {
+  if (!ui.kind) return null;
+  const steps = ui.cands[0].steps;
+  return ui.picks < steps.length ? steps[ui.picks] : null;
+}
+function resolve() {
+  while (true) {
+    const f = curStep();
+    if (!f) { const a = ui.cands[0]; resetUI(); apply(S, a); render(); aiTick(); return; }
+    const vals = [...new Set(ui.cands.map(a => a[f]))];
+    if (vals.length === 1) { ui.picks++; continue; }
+    break;
+  }
+  render();
+}
+function pickKind(kk) {
+  const opts = options().filter(a => (ui.coin === '*' || a.coin === ui.coin) && kindKey(a) === kk);
+  ui.kind = kk; ui.cands = opts; ui.picks = 0; resolve();
+}
+function pickField(val) {
+  const f = curStep(); if (!f) return;
+  const c = ui.cands.filter(a => a[f] === val); if (!c.length) return;
+  ui.cands = c; ui.picks++; resolve();
+}
+function onHex(k) {
+  if (!S || S.cur !== 0 || S.phase !== 'play') return;
+  const f = curStep();
+  if (f && f !== 'rtype') pickField(k);
+}
+
+function pendingPrompt() {
+  const pd = S.pending[0]; if (!pd) return '';
+  if (pd.k === 'sword') return '검사: 공격 후 1칸 이동할 수 있어요.';
+  if (pd.k === 'bers') return '광전사: 코인 1개를 버리고 한 번 더 기동할 수 있어요.';
+  if (pd.k === 'free') return pd.src === 'mercenary' ? '용병: 무료로 기동 1회 할 수 있어요.' : '보병: 각 보병이 기동 1회씩 합니다.';
+  if (pd.k === 'bonus') return `전투사제: 뽑은 ${cname(pd.coin)}을(를) 바로 사용하세요.`;
+  return '';
+}
+
+function render() {
+  if (!S) return;
+  const opts = options();
+  const pend = S.pending.length && S.cur === 0 ? S.pending[0] : null;
+  if (S.cur === 0 && S.phase === 'play' && !ui.coin) {
+    if (pend && pend.k !== 'bonus') ui.coin = '*';
+    else if (pend && pend.k === 'bonus') ui.coin = pend.coin;
+  }
+  // board
+  const f = curStep();
+  const hl = new Set(f && f !== 'rtype' ? ui.cands.map(a => a[f]) : []);
+  const picked = new Set();
+  if (ui.kind) ui.cands[0].steps.slice(0, ui.picks).forEach(st => st !== 'rtype' && picked.add(ui.cands[0][st]));
+  const lastK = new Set(S.last && S.last.p === 1 ? S.last.keys : []);
+  let svg = '';
+  for (const k of ALLKEYS) {
+    const [x, y] = px(k), c = S.cells[k];
+    const fill = c.ctrl === 0 ? '#bcd4f0' : c.ctrl === 1 ? '#f0c2bc' : '#f1e4c4';
+    svg += `<polygon points="${hexPts(x, y, R - 1)}" fill="${fill}" stroke="#8a7a5c" stroke-width="1.2" data-k="${k}"/>`;
+    if (c.loc) {
+      svg += `<polygon points="${hexPts(x, y, R - 6)}" fill="none" stroke="${c.ctrl === 0 ? COL[0] : c.ctrl === 1 ? COL[1] : '#3f7a3a'}" stroke-width="2.5" stroke-dasharray="${c.ctrl === -1 ? '4 3' : ''}" pointer-events="none"/>`;
+      if (!c.unit) svg += `<text x="${x}" y="${y + 5}" text-anchor="middle" font-size="15" pointer-events="none" fill="${c.ctrl === 0 ? COL[0] : c.ctrl === 1 ? COL[1] : '#3f7a3a'}">${c.ctrl === -1 ? '◇' : '⚑'}</text>`;
+    }
+    if (lastK.has(k)) svg += `<polygon points="${hexPts(x, y, R - 2)}" fill="#ff9f1c33" stroke="#ff9f1c" stroke-width="2.5" pointer-events="none"/>`;
+    if (c.unit) svg += `<g pointer-events="none">${coinSVG(c.unit.t, x, y, R * 0.68, COL[c.unit.o], c.unit.c)}</g>`;
+    if (picked.has(k)) svg += `<polygon points="${hexPts(x, y, R - 2)}" fill="none" stroke="#111" stroke-width="3" pointer-events="none"/>`;
+    if (hl.has(k)) svg += `<polygon class="hl" points="${hexPts(x, y, R - 2)}" fill="#ffe06688" stroke="#e0a800" stroke-width="3" data-k="${k}"/>`;
+  }
+  const b = $('#board');
+  const xs = ALLKEYS.map(k => px(k)[0]), ys = ALLKEYS.map(k => px(k)[1]);
+  const x0 = Math.min(...xs) - R - 10, y0 = Math.min(...ys) - R - 10, bw = Math.max(...xs) - x0 + R + 10, bh = Math.max(...ys) - y0 + R + 10;
+  b.setAttribute('viewBox', `${x0} ${y0} ${bw} ${bh}`);
+  b.innerHTML = `<rect x="${x0}" y="${y0}" width="${bw}" height="${bh}" rx="14" fill="#7a4f2a"/><rect x="${x0 + 5}" y="${y0 + 5}" width="${bw - 10}" height="${bh - 10}" rx="11" fill="none" stroke="#c9a46a" stroke-width="1.5"/>` + svg;
+  b.querySelectorAll('[data-k]').forEach(el => el.onclick = () => onHex(el.dataset.k));
+
+  // panels
+  $('#round').textContent = `${S.round}라운드`;
+  $('#opp').innerHTML = panelHTML(1);
+  $('#me').innerHTML = panelHTML(0);
+  document.querySelectorAll('.uchip').forEach(el => el.onclick = () => showUnit(el.dataset.t));
+
+  // hand
+  const usable = new Set(opts.map(a => a.coin));
+  const hand = S.P[0].hand;
+  $('#hand').innerHTML = hand.map((c, i) => coinHTML(c, `big ${ui.coin === c ? 'sel' : ''} ${S.cur === 0 && usable.has(c) && (!pend || pend.k === 'bonus') ? '' : 'dim'}`, `data-c="${c}"`)).join('') || '<span class="muted">손에 코인 없음</span>';
+  document.querySelectorAll('#hand .coin').forEach(el => el.onclick = () => {
+    if (S.cur !== 0 || (pend && pend.k !== 'bonus')) return;
+    const c = el.dataset.c; if (!usable.has(c)) return;
+    if (pend && pend.k === 'bonus' && c !== pend.coin) return;
+    ui = { coin: c, kind: null, cands: [], picks: 0 }; render();
+  });
+
+  // prompt & actions
+  let prompt = '', btns = '';
+  if (S.phase === 'over') {
+    prompt = S.winner === 0 ? '🏆 승리! 거점 6곳을 모두 차지했어요.' : S.winner === 1 ? 'AI가 이겼어요.' : '무승부';
+    btns = `<button class="pri" onclick="startDraft()">새 게임</button>`;
+  } else if (S.cur !== 0) {
+    prompt = 'AI가 생각하는 중…';
+  } else {
+    const pp = pendingPrompt();
+    if (!ui.coin) prompt = '사용할 코인을 고르세요.';
+    else if (!ui.kind) {
+      prompt = pp || `${cname(ui.coin)}: 행동을 고르세요.`;
+      const kinds = [...new Set(opts.filter(a => ui.coin === '*' || a.coin === ui.coin).map(kindKey))];
+      const order = ['deploy','bolster','move','attack','control','tactic','recruit','initiative','pass','skip'];
+      kinds.sort((a, b) => order.indexOf(a.split(':')[0]) - order.indexOf(b.split(':')[0]));
+      btns = kinds.map(kk => `<button class="${['pass','skip'].includes(kk) ? '' : 'pri'} ${kk === 'initiative' ? 'init' : ''}" data-kk="${kk}">${kindLabel(kk)}</button>`).join('');
+    } else {
+      const fs = curStep();
+      if (fs === 'rtype') {
+        prompt = '징집할 유닛을 고르세요. (버림 더미로 들어갑니다)';
+        btns = [...new Set(ui.cands.map(a => a.rtype))].map(t => `<button class="pri" data-rt="${t}">${UNITS[t].ko} <small>(보급 ${S.P[0].supply[t]})</small></button>`).join('');
+      } else prompt = (pp ? pp + ' ' : '') + (ui.kind === 'deploy' ? '배치할 칸을 고르세요' : ui.kind === 'bolster' ? '강화할 유닛을 고르세요' : (FIELD_LABEL[fs] || ''));
+    }
+    if (ui.kind || (ui.coin && ui.coin !== '*' && !(pend && pend.k === 'bonus'))) btns += `<button class="ghost" id="cancel">취소</button>`;
+  }
+  $('#prompt').textContent = prompt;
+  $('#actions').innerHTML = btns;
+  document.querySelectorAll('#actions [data-kk]').forEach(el => el.onclick = () => pickKind(el.dataset.kk));
+  document.querySelectorAll('#actions [data-rt]').forEach(el => el.onclick = () => pickField(el.dataset.rt));
+  const cc = $('#cancel'); if (cc) cc.onclick = () => { const keep = pend ? ui.coin : null; resetUI(); if (pend && pend.k !== 'bonus') ui.coin = '*'; else if (pend) ui.coin = keep; render(); };
+
+  $('#log').innerHTML = S.log.slice(-5).reverse().map((l, i) => `<div class="${i ? 'old' : ''}">${l}</div>`).join('');
+  if (S.phase === 'over') setTimeout(() => showEnd(), 300);
+}
+
+function panelHTML(p) {
+  const P = S.P[p], placed = ctrlCount(S, p);
+  const marks = Array.from({ length: 6 }, (_, i) => `<span class="mk ${i < placed ? 'on' : ''}" style="--c:${COL[p]}"></span>`).join('');
+  const units = P.types.map(t => `<span class="uchip" data-t="${t}">${coinHTML(t, 'sm')}<span>${UNITS[t].ko}<small>보급 ${P.supply[t]}</small></span></span>`).join('');
+  return `<div class="prow"><b style="color:${COL[p]}">${p === 0 ? '나' : 'AI'}</b>
+    <span class="marks" title="배치한 거점 표지">${marks}</span>
+    ${S.init === p ? '<span class="initb">선공</span>' : ''}
+    <span class="stat">${p === 1 ? `손 ${P.hand.length} · ` : ''}가방 ${P.bag.length} · 버림 ${P.disc.length}</span></div>
+    <div class="units">${units}</div>`;
+}
+
+function getWorker() {
+  if (worker !== null) return worker;
+  try {
+    const src = $('#engine').textContent + '\nonmessage = e => { setBoard(e.data.mode); postMessage({ tok: e.data.tok, a: aiSearch(e.data.S) }); };';
+    worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    worker.onmessage = e => aiDone(e.data.tok, e.data.a);
+    worker.onerror = () => { worker = false; aiBusy = false; aiTick(); };
+  } catch (e) { worker = false; }
+  return worker;
+}
+function aiDone(tok, a) {
+  aiBusy = false;
+  if (tok !== aiToken || !S || S.phase !== 'play' || S.cur !== 1) return;
+  apply(S, a); render(); aiTick();
+}
+function aiTick() {
+  if (aiBusy || !S || S.phase !== 'play' || S.cur !== 1) return;
+  aiBusy = true;
+  const tok = aiToken, t0 = Date.now();
+  const go = a => setTimeout(() => aiDone(tok, a), Math.max(0, 550 - (Date.now() - t0)));
+  const w = getWorker();
+  if (w) { w.onmessage = e => go(e.data.a); w.postMessage({ tok, S, mode: S.mode }); }
+  else setTimeout(() => go(aiSearch(S)), 30);
+}
+
+// ---------- 모달 ----------
+function modal(html) { $('#modal').innerHTML = `<div class="mbox">${html}<button class="pri" onclick="closeModal()">닫기</button></div>`; $('#modal').classList.remove('hidden'); }
+function closeModal() { $('#modal').classList.add('hidden'); }
+function showUnit(t) {
+  const u = UNITS[t];
+  modal(`<div class="ch">${coinHTML(t)}<div><b>${u.ko}</b> <small>${u.en} · 코인 ${u.n}</small></div></div>
+    ${u.tac ? `<p><b>전술</b> ${u.tac}</p>` : '<p class="muted">전술 없음</p>'}${u.attr ? `<p><b>특성</b> ${u.attr}</p>` : ''}`);
+}
+let endShown = false;
+function showEnd() {
+  if (endShown || !S || S.phase !== 'over') return; endShown = true;
+  modal(`<h3>${S.winner === 0 ? '🏆 승리!' : S.winner === 1 ? '패배' : '무승부'}</h3><p>${S.round}라운드 · 거점 ${ctrlCount(S, 0)} : ${ctrlCount(S, 1)}</p>
+    <button class="pri" onclick="closeModal();startDraft()">새 게임</button>`);
+}
+function showRules() {
+  modal(`<h3>규칙 요약</h3>
+  <p><b>목표</b> 거점 표지 6개를 모두 보드에 놓으면 승리. 시작할 때 2개는 이미 놓여 있어요.</p>
+  <p><b>라운드</b> 각자 가방에서 코인 3개를 뽑고, 선공부터 번갈아 코인 1개씩 사용합니다. 가방이 비면 버림 더미를 섞어 다시 채워요.</p>
+  <p><b>앞면으로 놓기</b> 배치: 내 거점 빈칸에 새 유닛(같은 종류는 1개만) · 강화: 보드 위 같은 유닛에 쌓기</p>
+  <p><b>앞면으로 버리기 (기동)</b> 이동 1칸 · 공격: 인접한 적 코인 1개 제거 · 점령: 유닛이 선 거점을 내 것으로 · 전술: 카드 능력</p>
+  <p><b>뒷면으로 버리기</b> 징집: 보급처 코인 1개를 버림 더미로 · 패스 · 선공 가져오기(라운드당 1번, 다음 라운드 먼저)</p>
+  <p><b>왕실 코인</b> 뒷면 행동이나 근위병 전술에만 쓸 수 있어요.</p>
+  <p class="muted">유닛 칩을 누르면 능력을 볼 수 있어요. 공격으로 제거된 코인은 게임에서 빠집니다.</p>`);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  $('#btnRules').onclick = showRules;
+  $('#btnNew').onclick = () => { aiToken++; aiBusy = false; endShown = false; startDraft(); };
+  $('#modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };
+  startDraft();
+});
+const _sd = startDraft; startDraft = function () { endShown = false; _sd(); };
+
+</script>
+</body>
+</html>
