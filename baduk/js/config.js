@@ -12,9 +12,11 @@ export const MODEL_CANDIDATES = [
   { label: 'CPU(WASM, 75MB)', ep: 'wasm', url: HF + '.uint8.onnx', bytes: 75176896 },
 ];
 
-// 컴퓨터 강도: visits=1 이면 직관(신경망 1회), 그 이상이면 수읽기(MCTS)
+// 컴퓨터 강도
+// time: 한 수에 생각하는 시간(ms). 내 차례 동안 미리 읽어둔 것도 이어서 씀(폰더링)
+// maxVisits: 수읽기 상한. 1이면 신경망 직관만 사용
 export const LEVELS = {
-  practice: { label: '보통', visits: 1, temperature: 1.0 },
-  strong: { label: '강함', visits: 1, temperature: 0 },
-  max: { label: '최강', visits: 16, temperature: 0 },
+  practice: { label: '보통', maxVisits: 1, temperature: 1.0 },
+  strong: { label: '강함', time: { gpu: 1500, cpu: 2500 }, maxVisits: 300, temperature: 0 },
+  max: { label: '최강', time: { gpu: 5000, cpu: 9000 }, maxVisits: 6000, temperature: 0 },
 };

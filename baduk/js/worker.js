@@ -1,4 +1,4 @@
-// KataGo(ONNX) 추론 + 간단한 MCTS. 모듈 워커로 실행.
+// KataGo(ONNX) 추론 + MCTS(시간 기반, 배치 평가, 트리 재사용, 폰더링). 모듈 워커로 실행.
 import * as ort from 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/ort.webgpu.min.mjs';
 import { Game, PASS, BLACK, WHITE } from './go.js';
 import { encode } from './features.js';
@@ -60,7 +60,7 @@ async function init(candidates) {
       });
       backend = c.label;
       // 워밍업
-      await evaluate(new Game(9, 6.5));
+      await runBatch([prepare(new Game(9, 6.5))]);
       post({ type: 'ready', backend });
       return;
     } catch (e) {
@@ -71,170 +71,298 @@ async function init(candidates) {
   post({ type: 'error', msg: 'AI를 불러오지 못했어요.\n' + errors.join('\n') });
 }
 
-const softmax = (arr) => {
-  let m = -Infinity;
-  for (const v of arr) if (v > m) m = v;
-  let s = 0;
-  const out = arr.map((v) => { const e = Math.exp(v - m); s += e; return e; });
-  return out.map((v) => v / s);
-};
+// ---------- 신경망 평가 (배치) ----------
+const isGPU = () => backend.startsWith('GPU');
+let batchOK = null; // 모델이 배치(>1)를 지원하는지. null = 아직 모름
 
-// 신경망 1회 평가. 반환값은 "둘 차례인 쪽" 관점
-async function evaluate(game) {
+function prepare(game) {
   const N = game.N, A = N * N;
   const { bin, glob } = encode(game);
-  const feeds = {
-    bin_input: new ort.Tensor('float32', bin, [1, 22, N, N]),
-    global_input: new ort.Tensor('float32', glob, [1, 19]),
-  };
-  const out = await session.run(feeds);
-  const pol = out.policy.data; // [1,2,A+1] 첫 채널 사용
-  const logits = new Float32Array(A + 1);
   const legal = new Uint8Array(A + 1);
-  let maxL = -Infinity;
-  for (let i = 0; i <= A; i++) {
-    const ok = i === A ? true : game.legal(i);
-    legal[i] = ok ? 1 : 0;
-    logits[i] = pol[i];
-    if (ok && pol[i] > maxL) maxL = pol[i];
+  for (let i = 0; i < A; i++) legal[i] = game.legal(i) ? 1 : 0;
+  legal[A] = 1;
+  return { N, bin, glob, legal };
+}
+
+async function runBatch(items) {
+  if (items.length > 1 && batchOK === false) {
+    const out = [];
+    for (const it of items) out.push(...(await runBatch([it])));
+    return out;
   }
-  const prior = new Float32Array(A + 1);
-  let s = 0;
-  for (let i = 0; i <= A; i++) if (legal[i]) { prior[i] = Math.exp(logits[i] - maxL); s += prior[i]; }
-  for (let i = 0; i <= A; i++) prior[i] /= s;
-
-  const v = softmax(Array.from(out.value.data.slice(0, 3)));
-  const misc = out.miscvalue.data;
-  const lead = misc.length > 2 ? misc[2] * 20 : misc[0] * 20;
-  const own = out.ownership.data;
-  const ownership = new Float32Array(A);
-  for (let i = 0; i < A; i++) ownership[i] = Math.tanh(own[i]);
-  const win = v[0], loss = v[1];
-  return { prior, win, loss, lead, ownership };
-}
-
-// ---------- MCTS ----------
-class Node {
-  constructor(prior) { this.P = prior; this.N = 0; this.W = 0; this.WR = 0; this.LD = 0; this.children = null; this.ev = null; }
-}
-const utility = (ev, A) => (ev.win - ev.loss) + 0.15 * (2 / Math.PI) * Math.atan(ev.lead / (0.4 * Math.sqrt(A)));
-
-function expand(node, ev) {
-  node.ev = ev;
-  node.children = new Map();
-  const A = ev.prior.length - 1;
-  for (let i = 0; i <= A; i++) if (ev.prior[i] > 0) node.children.set(i === A ? PASS : i, new Node(ev.prior[i]));
-}
-
-async function mcts(game, visits) {
-  const A = game.N * game.N;
-  const root = new Node(1);
-  expand(root, await evaluate(game));
-  root.N = 1;
-  const cpuct = 1.1;
-  for (let v = 1; v < visits; v++) {
-    const path = [root];
-    let node = root, played = 0, terminal = false;
-    while (node.children && node.children.size) {
-      const parentQ = node.N > 0 && node !== root ? node.W / node.N : 0;
-      const sq = Math.sqrt(node.N);
-      let best = null, bestS = -Infinity, bestM = 0;
-      for (const [m, ch] of node.children) {
-        const q = ch.N ? ch.W / ch.N : -parentQ - 0.25;
-        const s = q + cpuct * ch.P * sq / (1 + ch.N);
-        if (s > bestS) { bestS = s; best = ch; bestM = m; }
-      }
-      game.play(bestM);
-      played++;
-      node = best;
-      path.push(node);
-      if (game.twoPasses()) { terminal = true; break; }
-      if (!node.children) break;
-    }
-    let u, wr, ld;
-    if (terminal) {
-      // 연속 패스: 직전 평가의 집 차이 부호로 판정(둘 차례 관점)
-      const parentEv = path[path.length - 2].ev;
-      const leadMover = parentEv ? parentEv.lead : 0; // path[-2] 의 둘 차례 = 이 노드로 둔 사람
-      const leadToMove = -leadMover;
-      u = leadToMove > 0 ? 1 : -1; wr = u > 0 ? 1 : 0; ld = leadToMove;
-    } else {
-      const ev = await evaluate(game);
-      expand(node, ev);
-      u = utility(ev, A); wr = ev.win; ld = ev.lead;
-    }
-    // 역전파: 각 노드는 "그 노드로 둔 사람" 관점
-    let sign = -1;
-    for (let k = path.length - 1; k >= 0; k--) {
-      const n = path[k];
-      n.N += 1;
-      n.W += sign * u;
-      n.WR += sign > 0 ? wr : 1 - wr;
-      n.LD += sign * ld;
-      sign = -sign;
-    }
-    game.undo(played);
-  }
-  return root;
-}
-
-function toBlack(game, r) {
-  const pla = game.toMove;
-  const flip = pla === WHITE;
-  const A = game.N * game.N;
-  const ownB = new Float32Array(A);
-  for (let i = 0; i < A; i++) ownB[i] = flip ? -r.ownership[i] : r.ownership[i];
-  return {
-    winrateBlack: flip ? r.loss / Math.max(1e-9, r.win + r.loss) : r.win / Math.max(1e-9, r.win + r.loss),
-    leadBlack: flip ? -r.lead : r.lead,
-    ownershipBlack: ownB,
-  };
-}
-
-async function analyze(msg) {
-  const t0 = performance.now();
-  const game = Game.fromMoves(msg.size, msg.komi, msg.moves);
-  if (msg.moves.length) game.toMove = 3 - msg.moves[msg.moves.length - 1].p;
-  const A = game.N * game.N;
-  const visits = Math.max(1, msg.visits | 0);
-  let rootEv, candidates = [], best;
-  if (visits > 1) {
-    const root = await mcts(game, visits);
-    rootEv = root.ev;
-    for (const [m, ch] of root.children) {
-      if (ch.N > 0 || ch.P > 0.02) candidates.push({ loc: m, prior: ch.P, visits: ch.N, winrate: ch.N ? ch.WR / ch.N : null });
-    }
-    candidates.sort((a, b) => b.visits - a.visits || b.prior - a.prior);
-    best = candidates[0].loc;
-  } else {
-    rootEv = await evaluate(game);
-    for (let i = 0; i <= A; i++) if (rootEv.prior[i] > 0.005) candidates.push({ loc: i === A ? PASS : i, prior: rootEv.prior[i], visits: 0, winrate: null });
-    candidates.sort((a, b) => b.prior - a.prior);
-    best = candidates.length ? candidates[0].loc : PASS;
-  }
-  // 후보 승률은 둘 차례 관점 → 흑 관점으로
-  const pla = game.toMove;
-  for (const c of candidates) if (c.winrate != null) c.winrateBlack = pla === BLACK ? c.winrate : 1 - c.winrate;
-  const policy = new Float32Array(A + 1);
-  policy.set(rootEv.prior);
-  return {
-    type: 'result', id: msg.id,
-    toMove: pla,
-    policy, candidates: candidates.slice(0, 12), best,
-    ...toBlack(game, rootEv),
-    ms: Math.round(performance.now() - t0), backend,
-  };
-}
-
-let chain = Promise.resolve();
-self.onmessage = (e) => {
-  const msg = e.data;
-  if (msg.type === 'init') { chain = chain.then(() => init(msg.candidates)); return; }
-  if (msg.type === 'analyze') {
-    chain = chain.then(async () => {
-      if (!session) { post({ type: 'result', id: msg.id, error: 'AI가 준비되지 않았어요' }); return; }
-      try { post(await analyze(msg)); }
-      catch (err) { post({ type: 'result', id: msg.id, error: String(err.message || err) }); }
+  const B = items.length, N = items[0].N, A = N * N;
+  const bin = new Float32Array(B * 22 * A), glob = new Float32Array(B * 19);
+  items.forEach((it, k) => { bin.set(it.bin, k * 22 * A); glob.set(it.glob, k * 19); });
+  let out;
+  try {
+    out = await session.run({
+      bin_input: new ort.Tensor('float32', bin, [B, 22, N, N]),
+      global_input: new ort.Tensor('float32', glob, [B, 19]),
     });
+    // 배치 차원이 고정된 모델이면 출력 크기가 맞지 않음 → 1개씩 평가로 전환
+    if (out.policy.data.length !== B * (out.policy.data.length / B | 0) || out.value.data.length < 3 * B || out.ownership.data.length !== B * A) {
+      throw new Error('배치 출력 크기 불일치');
+    }
+    if (B > 1) batchOK = true;
+  } catch (e) {
+    if (B > 1 && batchOK !== true) {
+      batchOK = false;
+      post({ type: 'log', msg: '배치 평가 미지원 → 1개씩 평가: ' + (e.message || e) });
+      return runBatch(items);
+    }
+    throw e;
+  }
+  const pol = out.policy.data, ps = pol.length / B;
+  const val = out.value.data, vs = val.length / B;
+  const misc = out.miscvalue.data, ms = misc.length / B;
+  const own = out.ownership.data, os = own.length / B;
+  return items.map((it, k) => {
+    const prior = new Float32Array(A + 1);
+    let mx = -Infinity;
+    for (let i = 0; i <= A; i++) if (it.legal[i] && pol[k * ps + i] > mx) mx = pol[k * ps + i];
+    let s = 0;
+    for (let i = 0; i <= A; i++) if (it.legal[i]) { prior[i] = Math.exp(pol[k * ps + i] - mx); s += prior[i]; }
+    for (let i = 0; i <= A; i++) prior[i] /= s;
+    const v0 = val[k * vs], v1 = val[k * vs + 1], v2 = val[k * vs + 2];
+    const vm = Math.max(v0, v1, v2);
+    const e0 = Math.exp(v0 - vm), e1 = Math.exp(v1 - vm), e2 = Math.exp(v2 - vm);
+    const z = e0 + e1 + e2;
+    const lead = ms > 2 ? misc[k * ms + 2] * 20 : misc[k * ms] * 20;
+    const ownership = new Float32Array(A);
+    for (let i = 0; i < A; i++) ownership[i] = Math.tanh(own[k * os + i]);
+    return { prior, win: e0 / z, loss: e1 / z, lead, ownership };
+  });
+}
+
+// ---------- 탐색 트리 ----------
+// 각 노드의 N/W/WR/LD 는 "그 노드로 둔 사람" 관점의 누적값
+class Node {
+  constructor() { this.N = 0; this.W = 0; this.WR = 0; this.LD = 0; this.VL = 0; this.ev = null; this.kids = null; this.pending = false; this.terminal = false; }
+}
+let tree = null; // { N, komi, moves, game, root }
+const CPUCT = 1.1;
+const moveIdx = (loc, A) => (loc === PASS ? A : loc);
+const utility = (ev, A) => (ev.win - ev.loss) + 0.15 * (2 / Math.PI) * Math.atan(ev.lead / (0.4 * Math.sqrt(A)));
+const winProb = (ev) => ev.win / Math.max(1e-9, ev.win + ev.loss);
+
+function sameMoves(a, b, n) {
+  for (let i = 0; i < n; i++) if (a[i].loc !== b[i].loc || a[i].p !== b[i].p) return false;
+  return true;
+}
+
+// 새 국면으로 이동. 이전 트리의 해당 가지가 있으면 그대로 이어서 씀
+function setRoot(size, komi, moves) {
+  if (tree && tree.N === size && tree.komi === komi && moves.length >= tree.moves.length && sameMoves(moves, tree.moves, tree.moves.length)) {
+    const A = size * size;
+    let node = tree.root, ok = true;
+    for (let k = tree.moves.length; k < moves.length; k++) {
+      const ch = node.kids && node.kids.get(moveIdx(moves[k].loc, A));
+      if (!ch || ch.pending) { ok = false; break; }
+      node = ch;
+    }
+    if (ok) {
+      for (let k = tree.moves.length; k < moves.length; k++) tree.game.play(moves[k].loc);
+      tree.moves = moves.map((m) => ({ p: m.p, loc: m.loc }));
+      tree.root = node;
+      return;
+    }
+  }
+  tree = { N: size, komi, moves: moves.map((m) => ({ p: m.p, loc: m.loc })), game: Game.fromMoves(size, komi, moves), root: new Node() };
+}
+
+function backprop(path, u, wr, ld) {
+  let sign = -1;
+  for (let k = path.length - 1; k >= 0; k--) {
+    const n = path[k];
+    n.N += 1;
+    n.W += sign * u;
+    n.WR += sign > 0 ? wr : 1 - wr;
+    n.LD += sign * ld;
+    sign = -sign;
+  }
+}
+
+function selectLeaf() {
+  const g = tree.game, A = g.N * g.N;
+  let node = tree.root, played = 0;
+  const path = [node];
+  while (node.ev && !node.terminal) {
+    const P = node.ev.prior;
+    const sq = Math.sqrt(Math.max(1, node.N + node.VL));
+    const fpu = (node.N > 0 ? -node.W / node.N : 0) - 0.2;
+    let best = -1, bestS = -Infinity;
+    for (let i = 0; i <= A; i++) {
+      if (!(P[i] > 0)) continue;
+      const ch = node.kids.get(i);
+      const n = ch ? ch.N + ch.VL : 0;
+      const q = n > 0 ? (ch.W - ch.VL) / n : fpu;
+      const s = q + CPUCT * P[i] * sq / (1 + n);
+      if (s > bestS) { bestS = s; best = i; }
+    }
+    if (best < 0) break;
+    let ch = node.kids.get(best);
+    if (!ch) { ch = new Node(); node.kids.set(best, ch); }
+    g.play(best === A ? PASS : best);
+    played++;
+    path.push(ch);
+    node = ch;
+    if (g.twoPasses()) { node.terminal = true; break; }
+  }
+  return { path, played, node };
+}
+
+async function expandRoot() {
+  const r = (await runBatch([prepare(tree.game)]))[0];
+  const root = tree.root;
+  root.ev = r; root.kids = new Map();
+  backprop([root], utility(r, tree.game.N * tree.game.N), winProb(r), r.lead);
+}
+
+async function searchBatch(B) {
+  if (!tree.root.ev) { await expandRoot(); return; }
+  const g = tree.game, A = g.N * g.N;
+  const leaves = [];
+  for (let b = 0; b < B; b++) {
+    const sel = selectLeaf();
+    if (sel.node.terminal) {
+      // 연속 패스: 직전 국면의 집 차이로 승패 판정
+      const parent = sel.path[sel.path.length - 2];
+      const leadToMove = parent && parent.ev ? -parent.ev.lead : 0;
+      const u = leadToMove > 0 ? 1 : -1;
+      g.undo(sel.played);
+      backprop(sel.path, u, u > 0 ? 1 : 0, leadToMove);
+      continue;
+    }
+    if (sel.node.pending || sel.node.ev) { g.undo(sel.played); break; }
+    sel.node.pending = true;
+    for (const n of sel.path) n.VL += 1;
+    const inp = prepare(g);
+    g.undo(sel.played);
+    leaves.push({ sel, inp });
+  }
+  if (!leaves.length) return;
+  let outs;
+  try { outs = await runBatch(leaves.map((l) => l.inp)); }
+  finally {
+    for (const l of leaves) { l.sel.node.pending = false; for (const n of l.sel.path) n.VL -= 1; }
+  }
+  leaves.forEach((l, k) => {
+    const r = outs[k];
+    l.sel.node.ev = r;
+    l.sel.node.kids = new Map();
+    backprop(l.sel.path, utility(r, A), winProb(r), r.lead);
+  });
+}
+
+function buildResult(type, id, t0) {
+  const g = tree.game, A = g.N * g.N, root = tree.root, ev = root.ev;
+  const pla = g.toMove;
+  const cands = [];
+  for (let i = 0; i <= A; i++) {
+    if (!(ev.prior[i] > 0)) continue;
+    const ch = root.kids.get(i);
+    const n = ch ? ch.N : 0;
+    if (n > 0 || ev.prior[i] > 0.01) {
+      cands.push({ loc: i === A ? PASS : i, prior: ev.prior[i], visits: n, winrate: n ? ch.WR / n : null, lead: n ? ch.LD / n : null });
+    }
+  }
+  cands.sort((a, b) => b.visits - a.visits || b.prior - a.prior);
+  const flip = pla === WHITE;
+  for (const c of cands) {
+    c.winrateBlack = c.winrate == null ? null : flip ? 1 - c.winrate : c.winrate;
+    c.leadBlack = c.lead == null ? null : flip ? -c.lead : c.lead;
+  }
+  const wrToMove = root.N > 0 ? 1 - root.WR / root.N : winProb(ev);
+  const leadToMove = root.N > 0 ? -root.LD / root.N : ev.lead;
+  const ownB = new Float32Array(A);
+  for (let i = 0; i < A; i++) ownB[i] = flip ? -ev.ownership[i] : ev.ownership[i];
+  const policy = new Float32Array(A + 1);
+  policy.set(ev.prior);
+  return {
+    type, id,
+    key: tree.moves.map((m) => m.loc).join(','),
+    toMove: pla,
+    policy, candidates: cands.slice(0, 12),
+    best: cands.length ? cands[0].loc : PASS,
+    winrateBlack: flip ? 1 - wrToMove : wrToMove,
+    leadBlack: flip ? -leadToMove : leadToMove,
+    ownershipBlack: ownB,
+    visits: root.N,
+    ms: t0 ? Math.round(performance.now() - t0) : 0,
+    backend,
+  };
+}
+
+// ---------- 작업 루프 ----------
+// analyze: 시간/횟수 조건까지 읽고 결과 반환. ponder: 다음 요청이 올 때까지(또는 상한까지) 계속 읽음
+let pendingJob = null, job = null, running = false;
+const yieldTask = () => new Promise((r) => setTimeout(r, 0));
+const cancel = (j) => { if (j && j.kind === 'analyze') post({ type: 'result', id: j.id, error: 'cancelled' }); };
+
+function submit(j) {
+  cancel(pendingJob);
+  pendingJob = j;
+  if (!running) loop();
+}
+
+async function loop() {
+  running = true;
+  try {
+    for (;;) {
+      if (pendingJob) {
+        if (job && job !== pendingJob) cancel(job);
+        job = pendingJob; pendingJob = null;
+        if (job.kind !== 'stop') setRoot(job.size, job.komi, job.moves);
+        job.t0 = performance.now(); job.lastInfo = job.t0;
+      }
+      if (!job) break;
+      if (job.kind === 'stop') { job = null; continue; }
+      if (!session) { if (job.kind === 'analyze') post({ type: 'result', id: job.id, error: 'AI가 준비되지 않았어요' }); job = null; continue; }
+      const root = tree.root;
+      if (root.ev) {
+        if (job.kind === 'analyze') {
+          const el = performance.now() - job.t0;
+          if (root.N >= job.maxVisits || (el >= job.timeMs && root.N >= job.minVisits)) {
+            post(buildResult('result', job.id, job.t0));
+            job = null;
+            continue;
+          }
+        } else if (root.N >= job.cap) {
+          post(buildResult('info', 0, job.t0));
+          job = null;
+          continue;
+        }
+      }
+      try {
+        await searchBatch(isGPU() ? 8 : 1);
+      } catch (e) {
+        if (job && job.kind === 'analyze') post({ type: 'result', id: job.id, error: String(e.message || e) });
+        else post({ type: 'log', msg: '탐색 오류: ' + (e.message || e) });
+        job = null;
+        tree = null;
+        continue;
+      }
+      const now = performance.now();
+      if (job && now - job.lastInfo > 500) { job.lastInfo = now; post(buildResult('info', job.id || 0, job.t0)); }
+      await yieldTask(); // 새 메시지(다음 요청)를 받을 수 있게
+    }
+  } finally {
+    running = false;
+  }
+}
+
+let initChain = Promise.resolve();
+self.onmessage = (e) => {
+  const m = e.data;
+  if (m.type === 'init') { initChain = initChain.then(() => init(m.candidates)); return; }
+  if (m.type === 'analyze') {
+    initChain.then(() => submit({
+      kind: 'analyze', id: m.id, size: m.size, komi: m.komi, moves: m.moves,
+      timeMs: m.timeMs || 0, maxVisits: Math.max(1, m.maxVisits || 1), minVisits: Math.max(1, m.minVisits || 1),
+    }));
+  } else if (m.type === 'ponder') {
+    initChain.then(() => submit({ kind: 'ponder', size: m.size, komi: m.komi, moves: m.moves, cap: m.cap || (isGPU() ? 4000 : 300) }));
+  } else if (m.type === 'stop') {
+    submit({ kind: 'stop' });
   }
 };

@@ -9,7 +9,7 @@ export class Engine {
     this.backend = '';
     this.pending = new Map();
     this.seq = 0;
-    this.listeners = { progress: [], status: [], ready: [], error: [] };
+    this.listeners = { progress: [], status: [], ready: [], error: [], info: [] };
   }
   on(ev, fn) { this.listeners[ev].push(fn); }
   emit(ev, d) { for (const f of this.listeners[ev]) f(d); }
@@ -31,6 +31,7 @@ export class Engine {
     if (m.type === 'progress') this.emit('progress', m);
     else if (m.type === 'status') this.emit('status', m.msg);
     else if (m.type === 'log') console.log('[AI]', m.msg);
+    else if (m.type === 'info') this.emit('info', m);
     else if (m.type === 'ready') { this.ready = true; this.loading = false; this.backend = m.backend; this.emit('ready', m.backend); }
     else if (m.type === 'error') { this.loading = false; this.emit('error', m.msg); }
     else if (m.type === 'result') {
@@ -41,12 +42,20 @@ export class Engine {
     }
   }
 
-  // game: go.js Game
-  analyze(game, visits = 1) {
+  // game: go.js Game. opts: {timeMs, maxVisits, minVisits}
+  analyze(game, opts = {}) {
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
-      this.worker.postMessage({ type: 'analyze', id, size: game.N, komi: game.komi, moves: game.moves, visits });
+      this.worker.postMessage({ type: 'analyze', id, size: game.N, komi: game.komi, moves: game.moves, ...opts });
     });
+  }
+  // 다음 요청이 올 때까지 이 국면을 계속 읽음 (진행 상황은 'info' 이벤트)
+  ponder(game, cap) {
+    if (!this.ready) return;
+    this.worker.postMessage({ type: 'ponder', size: game.N, komi: game.komi, moves: game.moves, cap });
+  }
+  stop() {
+    if (this.ready) this.worker.postMessage({ type: 'stop' });
   }
 }

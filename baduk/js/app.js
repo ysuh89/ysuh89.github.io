@@ -30,7 +30,7 @@ const S = {
   myColor: BLACK,
   level: 'strong',
   hints: false, own: false, evalOn: true,
-  analyses: new Map(), pending: new Map(),
+  analyses: new Map(),
   wrHist: [],
   busy: false,
   ghost: -1,
@@ -82,6 +82,7 @@ function ensureEngine() {
       if (p.phase === 'download') $('mTitle').textContent = `AI 다운로드 ${pct}% (${(p.loaded / 1048576).toFixed(0)}MB)`;
     });
     engine.on('ready', (b) => { closeModal(); $('aiStatus').textContent = `AI 준비됨 · ${b}`; resolve(); });
+    engine.on('info', onInfo);
     engine.on('error', (msg) => {
       engineReady = null;
       try { engine.worker && engine.worker.terminate(); } catch (e) {}
@@ -94,25 +95,35 @@ function ensureEngine() {
   return engineReady;
 }
 
-function analyzeAt(visits = 1) {
+// opts: {timeMs, maxVisits, minVisits}. maxVisits 1 이고 이미 결과가 있으면 바로 반환
+function analyze(opts = { maxVisits: 1 }) {
   const g = S.game, key = keyOf(g);
   const have = S.analyses.get(key);
-  if (have && (visits <= 1 || have.visits >= visits)) return Promise.resolve(have);
-  const pk = key + '|' + visits;
-  if (S.pending.has(pk)) return S.pending.get(pk);
+  if (have && (opts.maxVisits || 1) <= 1) return Promise.resolve(have);
   const moveNo = g.moves.length;
   const analyses = S.analyses;
-  const p = engine.analyze(g, visits).then((r) => {
-    r.visits = visits;
+  return engine.analyze(g, opts).then((r) => {
     analyses.set(key, r);
-    S.pending.delete(pk);
-    if (analyses === S.analyses && keyOf(S.game).startsWith(key)) S.wrHist[moveNo] = r.winrateBlack;
-    render(); updateEval();
+    if (analyses === S.analyses && keyOf(S.game) === key) { S.wrHist[moveNo] = r.winrateBlack; render(); updateEval(); }
     return r;
-  }, (e) => { S.pending.delete(pk); throw e; });
-  S.pending.set(pk, p);
-  return p;
+  });
 }
+// 진행 중 탐색 결과(폰더링·AI 생각 중)를 받아 화면 갱신
+let infoTimer = 0;
+function onInfo(r) {
+  if (!S.game || S.mode !== 'ai') return;
+  const key = keyOf(S.game);
+  if (r.key !== key) return;
+  S.analyses.set(key, r);
+  S.wrHist[S.game.moves.length] = r.winrateBlack;
+  if (S.busy) $('thinking').textContent = `AI 생각 중… 수읽기 ${r.visits}회`;
+  if (!infoTimer) infoTimer = setTimeout(() => { infoTimer = 0; render(); updateEval(); }, 120);
+}
+function startPonder() {
+  if (S.mode !== 'ai' || S.finished || S.scoring || !engine.ready) return;
+  engine.ponder(S.game);
+}
+const thinkTime = (lv) => (lv.time ? (engine.backend.startsWith('GPU') ? lv.time.gpu : lv.time.cpu) : 0);
 const currentAnalysis = () => (S.game ? S.analyses.get(keyOf(S.game)) : null);
 
 // ---------- 화면 전환 ----------
@@ -123,6 +134,7 @@ function showGame() {
 }
 function showMenu() {
   if (S.online) { S.online.leave(); S.online = null; }
+  engine.stop();
   S.mode = null;
   $('game').classList.add('hidden');
   $('menu').classList.remove('hidden');
@@ -131,7 +143,6 @@ function showMenu() {
 function resetGame(size) {
   S.game = new Game(size, KOMI);
   S.analyses = new Map();
-  S.pending = new Map();
   S.wrHist = [];
   S.ghost = -1;
   S.scoring = null;
@@ -160,20 +171,18 @@ $('startAi').onclick = async () => {
   syncToggles();
   showGame();
   if (S.game.toMove !== S.myColor) aiTurn(null);
-  else analyzeAt(1);
+  else startPonder();
 };
 
 async function aiTurn(fb) {
   const g = S.game;
   S.busy = true;
+  $('thinking').textContent = 'AI 생각 중…';
   $('thinking').classList.remove('hidden');
   const t0 = performance.now();
   try {
-    if (fb && fb.before) await fb.before.catch(() => null);
     const lv = LEVELS[S.level];
-    // CPU에서는 수읽기 횟수를 줄여 너무 오래 걸리지 않게
-    const visits = lv.visits > 1 && !engine.backend.startsWith('GPU') ? Math.max(2, Math.round(lv.visits / 4)) : lv.visits;
-    const res = await analyzeAt(visits);
+    const res = await analyze({ timeMs: thinkTime(lv), maxVisits: lv.maxVisits, minVisits: lv.maxVisits > 1 ? 2 : 1 });
     if (S.game !== g || S.mode !== 'ai') return;
     if (fb) moveFeedback(fb, res);
     const aiWr = g.toMove === BLACK ? res.winrateBlack : 1 - res.winrateBlack;
@@ -189,9 +198,10 @@ async function aiTurn(fb) {
     if (mv === PASS) toast(g.twoPasses() ? '연속 패스 — 계가할게요' : 'AI가 패스했어요. 끝내려면 패스하세요.');
     render();
     if (g.twoPasses()) { enterScoring(); return; }
-    analyzeAt(1).then(() => { render(); updateEval(); }).catch(() => {});
+    S.busy = false;
+    startPonder();
   } catch (e) {
-    toast('AI 오류: ' + e.message, 'bad', 4000);
+    if (e.message !== 'cancelled') toast('AI 오류: ' + e.message, 'bad', 4000);
   } finally {
     S.busy = false;
     $('thinking').classList.add('hidden');
@@ -200,7 +210,7 @@ async function aiTurn(fb) {
 }
 
 function chooseMove(res, lv) {
-  if (lv.visits > 1 || !lv.temperature) return res.best;
+  if (lv.maxVisits > 1 || !lv.temperature) return res.best;
   const top = res.candidates[0];
   const pool = res.candidates.filter((c, i) => c.loc !== PASS && (i === 0 || c.prior >= 0.03)).slice(0, 8);
   if (!pool.length) return res.best;
@@ -242,11 +252,7 @@ function playerMove(loc) {
   if (!myTurn() || S.busy) return;
   if (loc !== PASS && !g.legal(loc)) { toast(g.ko === loc ? '패: 바로 따낼 수 없어요' : '둘 수 없는 자리예요'); return; }
   const beforeKey = keyOf(g);
-  const fb = { player: g.toMove, loc, beforeRes: S.analyses.get(beforeKey) || null, before: null };
-  if (!fb.beforeRes && S.mode === 'ai') {
-    const pend = [...S.pending.entries()].find(([k]) => k.startsWith(beforeKey + '|'));
-    if (pend) fb.before = pend[1].then((r) => { fb.beforeRes = r; return r; });
-  }
+  const fb = { player: g.toMove, loc, beforeRes: S.analyses.get(beforeKey) || null };
   g.play(loc);
   S.ghost = -1;
   if (S.mode === 'online') S.online.send('move', { n: g.moves.length, loc });
@@ -288,7 +294,7 @@ $('aUndo').onclick = () => {
   S.ghost = -1;
   S.wrHist.length = g.moves.length + 1;
   render(); updateEval();
-  analyzeAt(1).catch(() => {});
+  startPonder();
 };
 $('aResign').onclick = () => {
   if (S.finished) return;
@@ -339,7 +345,7 @@ async function enterScoring() {
   const canEstimate = engine.ready && (S.mode === 'ai' || S.myColor === BLACK);
   if (canEstimate) {
     try {
-      const r = await analyzeAt(1);
+      const r = await analyze({ maxVisits: 1 });
       if (!S.scoring) return;
       S.scoring.dead = estimateDead(g.board, g.N, r.ownershipBlack);
     } catch (e) {}
@@ -381,7 +387,7 @@ function updateScorebar(msg) {
   }
   bar.innerHTML = line + tail + btns;
   const ok = $('sOk'), cont = $('sCont'), ai = $('sAi');
-  if (cont) cont.onclick = () => { S.scoring = null; bar.classList.add('hidden'); render(); if (S.game.toMove !== S.myColor) aiTurn(null); };
+  if (cont) cont.onclick = () => { S.scoring = null; bar.classList.add('hidden'); render(); if (S.game.toMove !== S.myColor) aiTurn(null); else startPonder(); };
   if (ok) ok.onclick = () => {
     if (S.mode === 'ai') { finish(resultText(scoreNow()), null); return; }
     S.scoring.agreeMe = S.scoring.version;
@@ -391,7 +397,7 @@ function updateScorebar(msg) {
   };
   if (ai) ai.onclick = async () => {
     try { await ensureEngine(); } catch (e) { return; }
-    const r = await analyzeAt(1);
+    const r = await analyze({ maxVisits: 1 });
     S.scoring.dead = estimateDead(S.game.board, S.game.N, r.ownershipBlack);
     bumpDead();
   };
@@ -417,6 +423,7 @@ function checkAgree() {
 
 function finish(text, iWon) {
   S.finished = true;
+  engine.stop();
   S.busy = false;
   if (S.game) S.game.over = true;
   if (iWon === null && S.scoring) {
@@ -612,7 +619,10 @@ function render() {
   }
   // 추천수
   if (S.hints && an && myTurn() && S.mode === 'ai' && !S.busy) {
-    const cands = an.candidates.filter((c) => c.loc !== PASS).slice(0, 5).filter((c, k) => k === 0 || c.prior >= 0.02);
+    const searched = an.visits >= 8;
+    let cands = an.candidates.filter((c) => c.loc !== PASS);
+    cands = searched ? cands.filter((c, k) => k === 0 || c.visits >= Math.max(2, an.visits * 0.02)).slice(0, 5)
+                     : cands.slice(0, 5).filter((c, k) => k === 0 || c.prior >= 0.02);
     cands.forEach((c, k) => {
       const x = px(c.loc), y = py(c.loc);
       ctx.beginPath(); ctx.arc(x, y, cell * 0.46, 0, Math.PI * 2);
@@ -621,7 +631,9 @@ function render() {
       ctx.fillStyle = '#fff';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.font = `700 ${Math.max(9, cell * 0.36)}px system-ui, sans-serif`;
-      const pct = Math.round(c.prior * 100);
+      // 수읽기가 충분하면 '이 수를 둘 때 내 승률', 아니면 신경망 선호도(%)
+      const v = searched && c.winrateBlack != null ? (S.myColor === BLACK ? c.winrateBlack : 1 - c.winrateBlack) : c.prior;
+      const pct = Math.round(v * 100);
       ctx.fillText(pct >= 1 ? String(pct) : '<1', x, y + 0.5);
     });
     const pass = an.candidates.find((c) => c.loc === PASS);
@@ -640,6 +652,11 @@ function render() {
   $('capB').textContent = `사석 ${g.caps[BLACK]}`;
   $('capW').textContent = `사석 ${g.caps[WHITE]}`;
   $('moveNo').textContent = `${g.moves.length}수`;
+  const hi = $('hintInfo');
+  if (S.hints && an && S.mode === 'ai') {
+    hi.classList.remove('hidden');
+    hi.textContent = an.visits >= 8 ? `추천수 숫자 = 그 수를 둘 때 내 승률 · 수읽기 ${an.visits}회` : `추천수 숫자 = AI 선호도(%) · 수읽기 중…`;
+  } else hi.classList.add('hidden');
   $('gInfo').textContent = S.scoring ? '계가 중' : S.finished ? '종료' : (myTurn() ? '내 차례' : (S.mode === 'online' ? '상대 차례' : ''));
   drawGraph();
 }

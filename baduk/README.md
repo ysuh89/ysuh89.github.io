@@ -22,7 +22,9 @@
 - 모델: KataGo `kata1-b28c512nbt-s12043015936` ONNX 변환본 ([kaya-go/kaya](https://huggingface.co/kaya-go/kaya), MIT)
 - WebGPU 되면 fp16(147MB), 아니면 uint8(75MB)을 Hugging Face에서 받아 브라우저 Cache에 저장
 - 규칙 입력: 집 계산 + 세키 집 불인정 + 단순 패, 덤 6.5
-- 강도: 보통(정책 확률로 샘플링) / 강함(신경망 1위 수) / 최강(MCTS 16회, CPU면 4회)
+- 탐색: MCTS를 시간 기준으로 실행 (GPU는 국면 8개씩 배치 평가, 모델이 배치를 지원 안 하면 자동으로 1개씩)
+- 트리 재사용 + 폰더링: 내 차례 동안에도 AI가 계속 읽고, 내가 둔 수의 가지를 이어서 씀. 추천수·승률도 이 결과로 실시간 갱신
+- 강도: 보통(정책 확률로 샘플링) / 강함(1.5초, CPU 2.5초) / 최강(5초, CPU 9초) — `js/config.js` 의 `LEVELS`
 
 ## 라이선스 표기
 KataGo © David J. Wu (lightvector), MIT. 메뉴 하단에 표기되어 있어요.
