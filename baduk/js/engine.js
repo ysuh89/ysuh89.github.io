@@ -17,7 +17,7 @@ export class Engine {
   load() {
     if (this.ready || this.loading) return;
     this.loading = true;
-    this.worker = new Worker(new URL('./worker.js?v=20261207c', import.meta.url), { type: 'module' });
+    this.worker = new Worker(new URL('./worker.js?v=20261207d', import.meta.url), { type: 'module' });
     this.worker.onmessage = (e) => this.onMessage(e.data);
     this.worker.onerror = (e) => { this.loading = false; this.emit('error', '워커 오류: ' + (e.message || '')); };
     let cands = MODEL_CANDIDATES;

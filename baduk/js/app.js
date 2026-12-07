@@ -1,5 +1,5 @@
 import { Game, BLACK, WHITE, EMPTY, PASS, opp, scoreTerritory, estimateDead, chainAt, coordName } from './go.js';
-import { Engine } from './engine.js?v=20261207c';
+import { Engine } from './engine.js?v=20261207d';
 import { KOMI, LEVELS } from './config.js';
 
 const $ = (id) => document.getElementById(id);
@@ -7,17 +7,21 @@ const canvas = $('board'), ctx = canvas.getContext('2d');
 const graph = $('graph'), gctx = graph.getContext('2d');
 
 // ---------- 설정 ----------
-const opts = { aiSize: '19', aiColor: '1', aiLevel: 'strong', onSize: '19', backend: 'auto', confirm: 'auto' };
+const opts = { aiSize: '19', aiColor: '1', aiLevel: 'strong', onSize: '19', backend: 'auto', confirm: 'auto', think: 'auto' };
 try { Object.assign(opts, JSON.parse(localStorage.getItem('baduk-opts') || '{}')); } catch (e) {}
 const saveOpts = () => { try { localStorage.setItem('baduk-opts', JSON.stringify(opts)); localStorage.setItem('baduk-backend', opts.backend); } catch (e) {} };
+const segSyncs = [];
 document.querySelectorAll('.seg').forEach((seg) => {
   const key = seg.dataset.key;
   const sync = () => seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === opts[key]));
+  segSyncs.push(sync);
   seg.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
     opts[key] = b.dataset.v;
-    saveOpts(); sync();
+    saveOpts();
+    segSyncs.forEach((f) => f());
+    onOptChange(key);
   });
   sync();
 });
@@ -128,7 +132,33 @@ function startPonder() {
   if (S.mode !== 'ai' || S.finished || S.scoring || !engine.ready) return;
   engine.ponder(S.game);
 }
-const thinkTime = (lv) => (lv.time ? (engine.backend.startsWith('GPU') ? lv.time.gpu : lv.time.cpu) : 0);
+const thinkTime = (lv) => {
+  if (lv.maxVisits <= 1) return 0;
+  if (opts.think !== 'auto') return +opts.think * 1000;
+  return engine.backend.startsWith('GPU') ? lv.time.gpu : lv.time.cpu;
+};
+// 생각 시간을 직접 정하면 수읽기 상한은 넉넉하게
+const visitCap = (lv) => (lv.maxVisits <= 1 ? 1 : opts.think !== 'auto' ? Math.max(lv.maxVisits, 20000) : lv.maxVisits);
+const aiName = () => `KataGo (${LEVELS[S.level].label})`;
+function updateThinkRow() {
+  const lv = LEVELS[S.level];
+  $('thinkRow').style.opacity = lv.maxVisits <= 1 ? 0.4 : 1;
+  const b = $('thinkRow').querySelector('[data-v="auto"]');
+  if (b && engine.ready && lv.time) b.textContent = `기본 ${Math.round((engine.backend.startsWith('GPU') ? lv.time.gpu : lv.time.cpu) / 1000)}초`;
+  else if (b) b.textContent = '기본';
+}
+// 대국 중에 강도·생각 시간 변경 → 다음 AI 수부터 적용
+function onOptChange(key) {
+  if (S.mode !== 'ai') return;
+  if (key === 'aiLevel') {
+    S.level = opts.aiLevel;
+    if (S.myColor === BLACK) $('nameW').textContent = aiName(); else $('nameB').textContent = aiName();
+    toast(`강도: ${LEVELS[S.level].label} (다음 수부터)`);
+  } else if (key === 'think') {
+    toast(LEVELS[S.level].maxVisits <= 1 ? '보통 강도는 수읽기 없이 둬요 (생각 시간 미적용)' : `AI 생각 시간: ${opts.think === 'auto' ? '기본' : opts.think + '초'}`);
+  }
+  updateThinkRow();
+}
 const currentAnalysis = () => (S.game ? S.analyses.get(keyOf(S.game)) : null);
 
 // ---------- 화면 전환 ----------
@@ -167,8 +197,9 @@ $('startAi').onclick = async () => {
   let c = +opts.aiColor;
   if (c === 0) c = Math.random() < 0.5 ? BLACK : WHITE;
   S.myColor = c;
-  $('nameB').textContent = c === BLACK ? '나' : `KataGo (${LEVELS[S.level].label})`;
-  $('nameW').textContent = c === WHITE ? '나' : `KataGo (${LEVELS[S.level].label})`;
+  $('nameB').textContent = c === BLACK ? '나' : aiName();
+  $('nameW').textContent = c === WHITE ? '나' : aiName();
+  updateThinkRow();
   $('gTitle').textContent = `컴퓨터 대국 · ${size}줄`;
   $('practice').classList.remove('hidden');
   $('aUndo').classList.remove('hidden');
@@ -187,7 +218,7 @@ async function aiTurn(fb) {
   const t0 = performance.now();
   try {
     const lv = LEVELS[S.level];
-    const res = await analyze({ timeMs: thinkTime(lv), maxVisits: lv.maxVisits, minVisits: lv.maxVisits > 1 ? 2 : 1 });
+    const res = await analyze({ timeMs: thinkTime(lv), maxVisits: visitCap(lv), minVisits: lv.maxVisits > 1 ? 2 : 1 });
     if (S.game !== g || S.mode !== 'ai') return;
     if (fb) moveFeedback(fb, res);
     const aiWr = g.toMove === BLACK ? res.winrateBlack : 1 - res.winrateBlack;
