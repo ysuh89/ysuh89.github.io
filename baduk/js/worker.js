@@ -81,6 +81,43 @@ async function init(candidates) {
 // ---------- 신경망 평가 (배치) ----------
 const isGPU = () => backend.startsWith('GPU');
 let batchOK = null; // 모델이 배치(>1)를 지원하는지. null = 아직 모름
+let halfIO = false; // 모델 입출력이 float16 인지 (GPU용 fp16 모델)
+
+// float32 ↔ float16 변환
+const f32buf = new Float32Array(1), u32buf = new Uint32Array(f32buf.buffer);
+function toHalf(v) {
+  f32buf[0] = v;
+  const x = u32buf[0];
+  const sign = (x >>> 16) & 0x8000;
+  let e = ((x >>> 23) & 0xff) - 127 + 15;
+  let m = x & 0x7fffff;
+  if (e >= 31) return sign | 0x7c00;
+  if (e <= 0) {
+    if (e < -10) return sign;
+    m = (m | 0x800000) >>> (1 - e);
+    return sign | ((m + 0x1000) >>> 13);
+  }
+  return (sign | (e << 10) | (m >>> 13)) + ((m >>> 12) & 1);
+}
+function fromHalf(h) {
+  const s = h & 0x8000 ? -1 : 1, e = (h >>> 10) & 0x1f, m = h & 0x3ff;
+  if (e === 0) return s * m * 5.960464477539063e-8;
+  if (e === 31) return m ? NaN : s * Infinity;
+  return s * (1 + m / 1024) * Math.pow(2, e - 15);
+}
+function makeTensor(arr, dims) {
+  if (!halfIO) return new ort.Tensor('float32', arr, dims);
+  const h = new Uint16Array(arr.length);
+  for (let i = 0; i < arr.length; i++) h[i] = toHalf(arr[i]);
+  return new ort.Tensor('float16', h, dims);
+}
+function readF32(t) {
+  const d = t.data;
+  if (t.type !== 'float16' || !(d instanceof Uint16Array)) return d;
+  const o = new Float32Array(d.length);
+  for (let i = 0; i < d.length; i++) o[i] = fromHalf(d[i]);
+  return o;
+}
 
 function prepare(game) {
   const N = game.N, A = N * N;
@@ -102,10 +139,15 @@ async function runBatch(items) {
   items.forEach((it, k) => { bin.set(it.bin, k * 22 * A); glob.set(it.glob, k * 19); });
   let out;
   try {
-    out = await session.run({
-      bin_input: new ort.Tensor('float32', bin, [B, 22, N, N]),
-      global_input: new ort.Tensor('float32', glob, [B, 19]),
-    });
+    try {
+      out = await session.run({ bin_input: makeTensor(bin, [B, 22, N, N]), global_input: makeTensor(glob, [B, 19]) });
+    } catch (e) {
+      // fp16 모델이면 입력 형식을 float16 으로 바꿔 재시도
+      if (!halfIO && /float16/.test(String(e.message || e))) {
+        halfIO = true;
+        out = await session.run({ bin_input: makeTensor(bin, [B, 22, N, N]), global_input: makeTensor(glob, [B, 19]) });
+      } else throw e;
+    }
     // 배치 차원이 고정된 모델이면 출력 크기가 맞지 않음 → 1개씩 평가로 전환
     if (out.policy.data.length !== B * (out.policy.data.length / B | 0) || out.value.data.length < 3 * B || out.ownership.data.length !== B * A) {
       throw new Error('배치 출력 크기 불일치');
@@ -119,10 +161,10 @@ async function runBatch(items) {
     }
     throw e;
   }
-  const pol = out.policy.data, ps = pol.length / B;
-  const val = out.value.data, vs = val.length / B;
-  const misc = out.miscvalue.data, ms = misc.length / B;
-  const own = out.ownership.data, os = own.length / B;
+  const pol = readF32(out.policy), ps = pol.length / B;
+  const val = readF32(out.value), vs = val.length / B;
+  const misc = readF32(out.miscvalue), ms = misc.length / B;
+  const own = readF32(out.ownership), os = own.length / B;
   return items.map((it, k) => {
     const prior = new Float32Array(A + 1);
     let mx = -Infinity;
