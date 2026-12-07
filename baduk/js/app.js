@@ -1,5 +1,5 @@
 import { Game, BLACK, WHITE, EMPTY, PASS, opp, scoreTerritory, estimateDead, chainAt, coordName } from './go.js';
-import { Engine } from './engine.js';
+import { Engine } from './engine.js?v=20261207b';
 import { KOMI, LEVELS } from './config.js';
 
 const $ = (id) => document.getElementById(id);
