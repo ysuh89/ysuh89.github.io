@@ -1,5 +1,5 @@
 import { Game, BLACK, WHITE, EMPTY, PASS, opp, scoreTerritory, estimateDead, chainAt, coordName } from './go.js';
-import { Engine } from './engine.js?v=20261207b';
+import { Engine } from './engine.js?v=20261207c';
 import { KOMI, LEVELS } from './config.js';
 
 const $ = (id) => document.getElementById(id);
@@ -121,7 +121,7 @@ function onInfo(r) {
   if (r.key !== key) return;
   S.analyses.set(key, r);
   S.wrHist[S.game.moves.length] = r.winrateBlack;
-  if (S.busy) $('thinking').textContent = `AI 생각 중… 수읽기 ${r.visits}회`;
+  if (S.busy) $('thinking').textContent = `AI 생각 중… 수읽기 ${r.visits}회 · ${r.diag || ''}`;
   if (!infoTimer) infoTimer = setTimeout(() => { infoTimer = 0; render(); updateEval(); }, 120);
 }
 function startPonder() {
@@ -660,7 +660,7 @@ function render() {
   const hi = $('hintInfo');
   if (S.hints && an && S.mode === 'ai') {
     hi.classList.remove('hidden');
-    hi.textContent = an.visits >= 8 ? `추천수 숫자 = 그 수를 둘 때 내 승률 · 수읽기 ${an.visits}회` : `추천수 숫자 = AI 선호도(%) · 수읽기 중…`;
+    hi.textContent = (an.visits >= 8 ? `추천수 숫자 = 그 수를 둘 때 내 승률 · 수읽기 ${an.visits}회` : `추천수 숫자 = AI 선호도(%) · 수읽기 ${an.visits}회`) + (an.diag ? `\n${an.diag}` : '');
   } else hi.classList.add('hidden');
   $('gInfo').textContent = S.scoring ? '계가 중' : S.finished ? '종료' : (myTurn() ? '내 차례' : (S.mode === 'online' ? '상대 차례' : ''));
   drawGraph();

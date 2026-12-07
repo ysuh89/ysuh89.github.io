@@ -57,7 +57,7 @@
   .toggles { display: flex; gap: 8px; margin-top: 10px; }
   .chip { flex: 1; border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 10px; padding: 9px 0; font-size: 14px; font-weight: 600; }
   .chip.on { border-color: var(--accent); color: var(--accent); }
-  .hintinfo { font-size: 12px; color: var(--muted); margin-top: 6px; text-align: center; }
+  .hintinfo { font-size: 12px; color: var(--muted); margin-top: 6px; text-align: center; white-space: pre-line; word-break: break-all; }
   .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
   .actions .btn { padding: 11px 0; font-size: 14px; }
   .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px); transform: translateX(-50%); background: #111; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: 90%; text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,.4); z-index: 30; transition: opacity .3s; }
@@ -151,6 +151,6 @@
 </div></div>
 <div class="toast hidden" id="toast"></div>
 
-<script type="module" src="js/app.js?v=20261207b"></script>
+<script type="module" src="js/app.js?v=20261207c"></script>
 </body>
 </html>

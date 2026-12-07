@@ -82,6 +82,8 @@ async function init(candidates) {
 const isGPU = () => backend.startsWith('GPU');
 let batchOK = null; // 모델이 배치(>1)를 지원하는지. null = 아직 모름
 let halfIO = false; // 모델 입출력이 float16 인지 (GPU용 fp16 모델)
+const stat = { ms: 0, batch: 0, err: '' }; // 진단용: 마지막 평가 시간, 배치 크기, 마지막 오류
+const diagText = () => `${stat.batch > 1 ? '배치' + stat.batch : '단일'} 평가 ${Math.round(stat.ms)}ms` + (stat.err ? ` · 오류: ${stat.err.slice(0, 120)}` : '');
 
 // float32 ↔ float16 변환
 const f32buf = new Float32Array(1), u32buf = new Uint32Array(f32buf.buffer);
@@ -138,6 +140,7 @@ async function runBatch(items) {
   const bin = new Float32Array(B * 22 * A), glob = new Float32Array(B * 19);
   items.forEach((it, k) => { bin.set(it.bin, k * 22 * A); glob.set(it.glob, k * 19); });
   let out;
+  const tRun = performance.now();
   try {
     try {
       out = await session.run({ bin_input: makeTensor(bin, [B, 22, N, N]), global_input: makeTensor(glob, [B, 19]) });
@@ -153,6 +156,7 @@ async function runBatch(items) {
       throw new Error('배치 출력 크기 불일치');
     }
     if (B > 1) batchOK = true;
+    stat.ms = performance.now() - tRun; stat.batch = B;
   } catch (e) {
     if (B > 1 && batchOK !== true) {
       batchOK = false;
@@ -337,6 +341,7 @@ function buildResult(type, id, t0) {
     leadBlack: flip ? -leadToMove : leadToMove,
     ownershipBlack: ownB,
     visits: root.N,
+    diag: diagText(),
     ms: t0 ? Math.round(performance.now() - t0) : 0,
     backend,
   };
@@ -383,10 +388,13 @@ async function loop() {
         }
       }
       try {
-        await searchBatch(isGPU() ? 8 : 1);
+        await searchBatch(isGPU() && batchOK !== false ? 8 : 1);
       } catch (e) {
-        if (job && job.kind === 'analyze') post({ type: 'result', id: job.id, error: String(e.message || e) });
-        else post({ type: 'log', msg: '탐색 오류: ' + (e.message || e) });
+        stat.err = String(e.message || e);
+        post({ type: 'log', msg: '탐색 오류: ' + stat.err });
+        // 배치에서 난 오류면 1개씩 평가로 바꿔 계속 진행
+        if (batchOK !== false && isGPU()) { batchOK = false; tree = null; if (job) setRoot(job.size, job.komi, job.moves); continue; }
+        if (job && job.kind === 'analyze') post({ type: 'result', id: job.id, error: stat.err });
         job = null;
         tree = null;
         continue;
