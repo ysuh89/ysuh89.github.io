@@ -98,7 +98,7 @@ const PK = k => k.split(',').map(Number);
 // 보드: 'wide' = BGA처럼 47칸(거점 14) / 'rule' = 룰북 2인용 37칸(거점 10)
 let BOARD = 'rule';
 const inBoard = (q, r) => Math.abs(r) <= 3 && Math.abs(q + r) <= 3 && Math.abs(q) <= (BOARD === 'wide' ? 5 : 3);
-const ALLKEYS = [], NB = {}, STEP = {}, LOCS = [];
+const ALLKEYS = [], NB = {}, STEP = {}, LOCS = [], DT = {};
 const LOC_IN = [[1,2],[-2,3],[-1,-2],[2,-3],[2,0],[-2,0],[-1,1],[1,-1],[-3,2],[3,-2]], LOC_OUT = [[-4,1],[4,-1],[-5,3],[5,-3]];
 function setBoard(mode) {
   BOARD = mode;
@@ -111,13 +111,11 @@ function setBoard(mode) {
     NB[k] = STEP[k].filter(Boolean);
   }
   for (const [q, r] of LOC_IN.concat(mode === 'wide' ? LOC_OUT : [])) LOCS.push(K(q, r));
+  for (const k in DT) delete DT[k];
+  for (const a of ALLKEYS) { const [q1, r1] = PK(a); DT[a] = {}; for (const b of ALLKEYS) { const [q2, r2] = PK(b); const dq = q1 - q2, dr = r1 - r2; DT[a][b] = (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2; } }
 }
 setBoard('rule');
-function dist(a, b) {
-  const [q1, r1] = PK(a), [q2, r2] = PK(b);
-  const dq = q1 - q2, dr = r1 - r2;
-  return (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2;
-}
+function dist(a, b) { return DT[a][b]; }
 const START = [[K(1,2), K(-2,3)], [K(-1,-2), K(2,-3)]];
 
 const UNITS = {
@@ -474,8 +472,8 @@ function aiDraftPick(pool) {
 
 // ===== Strong AI: determinized 2~3-ply search =====
 function fc(S) {
-  const cells = {};
-  for (const k in S.cells) { const c = S.cells[k]; cells[k] = { loc: c.loc, ctrl: c.ctrl, unit: c.unit ? { o: c.unit.o, t: c.unit.t, c: c.unit.c, id: c.unit.id } : null }; }
+  const cells = {}, sc = S.cells;
+  for (let i = 0; i < ALLKEYS.length; i++) { const k = ALLKEYS[i], c = sc[k], u = c.unit; cells[k] = { loc: c.loc, ctrl: c.ctrl, unit: u ? { o: u.o, t: u.t, c: u.c, id: u.id } : null }; }
   return { cells, P: S.P.map(P => ({ types: P.types, bag: P.bag.slice(), hand: P.hand.slice(), disc: P.disc.slice(), supply: Object.assign({}, P.supply) })),
     init: S.init, initClaimed: S.initClaimed, cur: S.cur, round: S.round,
     pending: S.pending.map(x => Object.assign({}, x, x.ids ? { ids: x.ids.slice() } : {})),
@@ -483,6 +481,7 @@ function fc(S) {
 }
 const W = { ctrl: 300, c5: 150, coin: 10, unit: 45, stack: 20, onloc: 130, dist: 20, thKill: 35, thHit: 10, thLater: 1, invade: 0, init: 15, guard: 0, race2: 0.5 };
 function evalS(S, p, w = W) {
+  if (w.learned && LW) return evalL(S, p);
   if (w.race) return evalR(S, p, w);
   if (S.phase === 'over') return S.winner === p ? 1e7 : S.winner === 1 - p ? -1e7 : 0;
   const units = [unitKeys(S, 0), unitKeys(S, 1)], m = S.cur;
@@ -607,7 +606,78 @@ function aiSearch(S, cfg = {}) {
   return best.a;
 }
 
-if (typeof module !== 'undefined' && typeof window === 'undefined') module.exports = { setBoard, aiSearch, evalS, W, fc, newGame, getActions, apply, aiChoose, aiDraftPick, UNIT_IDS, UNITS, ctrlCount, ALLKEYS, shuffle };
+// ===== 학습된 평가 함수 =====
+// 각 진영의 특징값 (두 진영의 차이를 선형 결합 → 승률 로짓)
+function feats(S, s, units) {
+  const e = 1 - s, P = S.P[s], ctrl = ctrlCount(S, s);
+  const all = P.hand.concat(P.bag, P.disc), tot = all.length || 1;
+  const onB = {}; let boardCoins = 0, onOpen = 0, th1 = 0, th2 = 0, dsum = 0;
+  const open = LOCS.filter(L => S.cells[L].ctrl !== s);
+  for (const k of units[s]) {
+    const u = S.cells[k].unit; onB[u.t] = 1; boardCoins += u.c;
+    let best = 9; for (const L of open) { const d = DT[k][L]; if (d < best) best = d; }
+    if (best === 0) onOpen++; else if (best < 9) dsum += best;
+    const th = threatened(S, k, units[e]);
+    if (th) { if (u.c === 1) th1 += th; else th2 += th; }
+  }
+  let active = 0; for (const c of all) if (onB[c]) active++;
+  let deployable = 0; for (const t of P.types) if (!onB[t] && all.includes(t)) deployable++;
+  const race = Math.min(raceTime(S, s, 6 - ctrl, units[s]), 400);
+  return [ctrl, ctrl >= 5 ? 1 : 0, race / 10, (tot - 1), units[s].length, boardCoins, onOpen, th1, th2, dsum, active / tot, deployable, S.init === s ? 1 : 0];
+}
+const FEAT_N = 13;
+let LW = [0.86143, 0.28026, -0.06332, -0.01791, 0.36602, -0.01557, 0.28491, -0.03515, 0.05862, -0.1166, 0.67437, 0.02604, -0.09315, 0.0, 0.11461]; // 학습 가중치 (자가대국 약 8,000판으로 학습) (FEAT_N + 2: 특징 차이 + 차례 상호작용)
+function evalL(S, p) {
+  if (S.phase === 'over') return S.winner === p ? 1e7 : S.winner === 1 - p ? -1e7 : 0;
+  const units = [unitKeys(S, 0), unitKeys(S, 1)];
+  const a = feats(S, p, units), b = feats(S, 1 - p, units);
+  let z = 0; for (let i = 0; i < FEAT_N; i++) z += LW[i] * (a[i] - b[i]);
+  // 차례인 쪽은 위협을 실행할 수 있음
+  const tm = S.cur === p ? 1 : -1;
+  z += LW[FEAT_N] * tm * ((b[7] + b[8]) - (a[7] + a[8])) + LW[FEAT_N + 1] * tm;
+  return z * 100;
+}
+
+// ===== 최강 AI: 결정화 + 빔 탐색 (paranoid alpha-beta) =====
+function pvs(T, p, depth, beams, w, alpha, beta) {
+  if (T.phase !== 'play' || depth === 0) return evalS(T, p, w);
+  const mover = T.cur, ch = expand(T, mover, w);
+  if (depth === 1) { let b = -Infinity; for (const c of ch) if (c.v > b) b = c.v; return mover === p ? b : -b; }
+  ch.sort((x, y) => y.v - x.v);
+  const n = Math.min(ch.length, beams[depth] || 4);
+  if (mover === p) {
+    let v = -Infinity;
+    for (let i = 0; i < n; i++) { v = Math.max(v, pvs(ch[i].T, p, depth - 1, beams, w, alpha, beta)); alpha = Math.max(alpha, v); if (alpha >= beta) break; }
+    return v;
+  } else {
+    let v = Infinity;
+    for (let i = 0; i < n; i++) { v = Math.min(v, pvs(ch[i].T, p, depth - 1, beams, w, alpha, beta)); beta = Math.min(beta, v); if (alpha >= beta) break; }
+    return v;
+  }
+}
+const STRONG = { learned: true };
+function aiDeep(S, cfg = {}) {
+  const w = cfg.w || STRONG, K = cfg.samples || 6, depth = cfg.depth || 4, rootK = cfg.rootK || 14;
+  const beams = cfg.beams || { 2: 6, 3: 5, 4: 6, 5: 4 };
+  const p = S.cur, o = 1 - p;
+  const root = expand(S, p, w);
+  if (root.length === 1) return root[0].a;
+  root.sort((x, y) => y.v - x.v);
+  const cand = root.slice(0, rootK);
+  let best = cand[0], bv = -Infinity;
+  for (const c of cand) {
+    let tot = 0;
+    for (let k = 0; k < K; k++) {
+      const T = fc(c.T); determinize(T, o, rng(1000 + k * 7919));
+      tot += pvs(T, p, depth - 1, beams, w, -Infinity, Infinity);
+    }
+    const val = tot / K;
+    if (val > bv) { bv = val; best = c; }
+  }
+  return best.a;
+}
+
+if (typeof module !== 'undefined' && typeof window === 'undefined') module.exports = { feats, setLW: x => { LW = x; }, aiDeep, setBoard, aiSearch, evalS, W, fc, newGame, getActions, apply, aiChoose, aiDraftPick, UNIT_IDS, UNITS, ctrlCount, ALLKEYS, shuffle };
 
 </script>
 <script>
@@ -944,7 +1014,7 @@ const discSVG = () => `<svg width="22" height="24" viewBox="0 0 22 24"><ellipse 
 function getWorker() {
   if (worker !== null) return worker;
   try {
-    const src = $('#engine').textContent + '\nonmessage = e => { setBoard(e.data.mode); postMessage({ a: aiSearch(e.data.S) }); };';
+    const src = $('#engine').textContent + '\nonmessage = e => { setBoard(e.data.mode); postMessage({ a: aiDeep(e.data.S) }); };';
     worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
     worker.onerror = () => { worker = false; aiBusy = false; aiTick(); };
   } catch (e) { worker = false; }
@@ -962,7 +1032,7 @@ function aiTick() {
   const go = a => setTimeout(() => aiDone(tok, a), Math.max(0, 650 - (Date.now() - t0)));
   const w = getWorker();
   if (w) { w.onmessage = e => go(e.data.a); w.postMessage({ S, mode: S.mode }); }
-  else setTimeout(() => go(aiSearch(S)), 30);
+  else setTimeout(() => go(aiDeep(S)), 30);
 }
 
 function modal(html) { $('#modal').innerHTML = `<div class="mbox">${html}<button class="pri" data-close>닫기</button></div>`; $('#modal').classList.remove('hidden'); $('#modal [data-close]').onclick = closeModal; }

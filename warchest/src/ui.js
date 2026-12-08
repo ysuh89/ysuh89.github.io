@@ -331,7 +331,7 @@ const discSVG = () => `<svg width="22" height="24" viewBox="0 0 22 24"><ellipse 
 function getWorker() {
   if (worker !== null) return worker;
   try {
-    const src = $('#engine').textContent + '\nonmessage = e => { setBoard(e.data.mode); postMessage({ a: aiSearch(e.data.S) }); };';
+    const src = $('#engine').textContent + '\nonmessage = e => { setBoard(e.data.mode); postMessage({ a: aiDeep(e.data.S) }); };';
     worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
     worker.onerror = () => { worker = false; aiBusy = false; aiTick(); };
   } catch (e) { worker = false; }
@@ -349,7 +349,7 @@ function aiTick() {
   const go = a => setTimeout(() => aiDone(tok, a), Math.max(0, 650 - (Date.now() - t0)));
   const w = getWorker();
   if (w) { w.onmessage = e => go(e.data.a); w.postMessage({ S, mode: S.mode }); }
-  else setTimeout(() => go(aiSearch(S)), 30);
+  else setTimeout(() => go(aiDeep(S)), 30);
 }
 
 function modal(html) { $('#modal').innerHTML = `<div class="mbox">${html}<button class="pri" data-close>닫기</button></div>`; $('#modal').classList.remove('hidden'); $('#modal [data-close]').onclick = closeModal; }
