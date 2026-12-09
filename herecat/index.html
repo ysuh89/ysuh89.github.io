@@ -291,7 +291,7 @@ const boot=d=>{let rr=d&&d.rec;try{rr=okRec(rr)?rr:JSON.parse(localStorage.getIt
  let s=d&&(d.v||d.cats)?d:null;try{s=s||JSON.parse(localStorage.getItem(KEY))}catch(e){}
  if(s&&typeof s.auto==='boolean')auto=s.auto;
  if(s&&s.v===2){saved=s.g||{};K=s.k===2?2:1;resume()}
- else start(good(s)?s.level:1)}; // first version's boards differ: keep the level, start it afresh
+ else start(good(s)?s.level:maxOpen())}; // first version's boards differ: keep the level, start it afresh
 window.claude?.hot?.snapshot?.(pack);
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 }
