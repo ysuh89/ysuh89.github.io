@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>여기냥</title>
 <meta name="claude:search" content="한국어 고양이 논리 퍼즐 게임. 조각보 이불 위에 색깔마다, 행과 열마다 고양이를 한 마리씩 또는 두 마리씩 서로 닿지 않게 놓는다. 점점 어려워지는 5×5부터 12×12까지 레벨, 설명해 주는 힌트. 뮤도쿠, Queens, Star Battle 같은 색깔 구역 스도쿠.">
-<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#123f46">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="build" content="1796818818"><meta name="theme-color" content="#123f46">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <style>
 /* VOICE occasion, a cosy game
@@ -188,7 +188,7 @@ const uname=u=>u.t==='g'?`${cname(u.i)} 구역`:`${u.i+1}번째 ${u.t==='r'?'가
 const catOk=i=>G.sol.has(i);
 let shut=[];const dead=i=>shut[i];
 const reshut=()=>shut=closed(G.n,K,G.reg,U,S.cats);
-function start(level,st){level=Math.max(1,Math.min(maxOpen(),level));if(st&&st.level!==level)st=null;G=make(level,K);U=unitsOf(G.n,G.reg);S=st||{level,cats:[],x:[],lives:3,t:0,done:false};hl=[];pend=null;bad=fresh=-1;armed=false;reshut();
+function start(level,st){if(!st&&newOk())return;level=Math.max(1,Math.min(maxOpen(),level));if(st&&st.level!==level)st=null;G=make(level,K);U=unitsOf(G.n,G.reg);S=st||{level,cats:[],x:[],lives:3,t:0,done:false};hl=[];pend=null;bad=fresh=-1;armed=false;reshut();
  $('board').style.gridTemplate=`repeat(${G.n},minmax(0,1fr))/repeat(${G.n},minmax(0,1fr))`;
  $('board').innerHTML=G.reg.map((r,i)=>{const n=G.n,w=[i>=n&&G.reg[i-n]!==r,i%n<n-1&&G.reg[i+1]!==r,i<n*n-n&&G.reg[i+n]!==r,i%n&&G.reg[i-1]!==r];
   return`<button class="c" data-i="${i}" style="--k:${COL[G.pal[r]][0]};border-width:${w.map(b=>b?'2px':'0').join(' ')}"></button>`}).join('');
@@ -219,7 +219,7 @@ function party(){[...B.children].filter(c=>c.dataset.k==='c').forEach((c,i)=>c.s
   if(k<2.4)requestAnimationFrame(f);else x.clearRect(0,0,W,H)})(t0)}
 function putCat(i){clearHint();if(S.done||S.cats.includes(i))return;
  if(catOk(i)){S.cats.push(i);reshut();S.x=S.x.filter(x=>x!==i);fresh=i;
-  if(S.cats.length===G.n*K){S.done=true;const R1=record(),lv=S.level,k0=K;save();draw();say('모두 찾았어요!');party();return finish(()=>win(R1,lv,k0,S.level<last()?'다음 레벨로':'처음 레벨부터',()=>start(S.level<last()?S.level+1:1)),calm?500:1300)}
+  if(S.cats.length===G.n*K){S.done=true;const R1=record(),lv=S.level,k0=K;save();draw();say('모두 찾았어요!');party();checkNew();return finish(()=>win(R1,lv,k0,S.level<last()?'다음 레벨로':'처음 레벨부터',()=>start(S.level<last()?S.level+1:1)),calm?500:1300)}
   say(`맞았어요! ${G.n*K-S.cats.length}마리 남았어요.`)}
  else{S.lives--;bad=i;if(!S.x.includes(i))S.x.push(i);say('여기는 아니에요. 털실 하나를 잃었어요.');
   if(S.lives<=0){S.done=true;save();draw();const l=S.level;return finish(()=>box('털실이 다 떨어졌어요','같은 레벨을 다시 풀어 볼까요?','다시 하기',()=>start(l)))}}
@@ -290,6 +290,11 @@ async function drawTab(){document.querySelectorAll('#tabs button').forEach(b=>b.
  catch(e){el.innerHTML='<p class="muted">전체 순위를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>'}}
 $('recb').onclick=()=>{drawStats();$('std').showModal()};$('stx').onclick=()=>$('std').close();
 $('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b){tabNow=b.dataset.t;drawTab()}};
+const BUILD=document.querySelector('meta[name=build]')?.content;let fresh2=null;
+async function checkNew(){if(!BUILD||!/^https?:$/.test(location.protocol)||location.hostname.endsWith('claude.ai'))return;
+ try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/<meta name="build" content="(\d+)"/);if(m&&m[1]!==BUILD)fresh2=m[1]}catch(e){}}
+checkNew();setInterval(checkNew,5*60*1000);
+const newOk=()=>{if(fresh2&&(!S||S.done||!S.cats.length)){try{save()}catch(e){}location.replace(location.pathname+'?v='+fresh2);return true}return false};
 setInterval(()=>{tick(1);if(S.t%5===0)save()},1000);
 const good=s=>s&&Number.isInteger(s.level)&&Array.isArray(s.cats)&&Array.isArray(s.x);
 const resume=()=>{const s=saved[K];!good(s)?start(maxOpen()):s.done?start(s.lives>0?s.level+1:s.level):start(s.level,s)};
