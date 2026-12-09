@@ -120,12 +120,12 @@ function tactics(S, k) {
   } else if (t === 'crossbowman') {
     for (let d = 0; d < 6; d++) { const m = STEP[k][d]; if (!empty(S, m)) continue; const x = STEP[m][d]; if (attackOk(S, u, x)) T({ target: x, steps: ['from', 'target'] }); }
   } else if (t === 'cavalry') {
-    for (const n of NB[k]) if (empty(S, n)) for (const x of NB[n]) if (x !== k && attackOk(S, u, x)) T({ to: n, target: x, steps: ['from', 'to', 'target'] });
+    for (const n of NB[k]) if (empty(S, n)) for (const x of NB[n]) if (x !== k && attackOk(S, u, x)) T({ to: n, target: x, steps: ['from', 'target', 'to'] });
   } else if (t === 'lancer') {
     for (let d = 0; d < 6; d++) {
       const s1 = STEP[k][d]; if (!empty(S, s1)) continue;
-      const x1 = STEP[s1][d]; if (attackOk(S, u, x1)) T({ to: s1, target: x1, steps: ['from', 'to', 'target'] });
-      if (empty(S, x1)) { const x2 = STEP[x1][d]; if (attackOk(S, u, x2)) T({ to: x1, target: x2, steps: ['from', 'to', 'target'] }); }
+      const x1 = STEP[s1][d]; if (attackOk(S, u, x1)) T({ to: s1, target: x1, steps: ['from', 'target', 'to'] });
+      if (empty(S, x1)) { const x2 = STEP[x1][d]; if (attackOk(S, u, x2)) T({ to: x1, target: x2, steps: ['from', 'target', 'to'] }); }
     }
   } else if (t === 'lightcavalry') {
     const seen = new Set();

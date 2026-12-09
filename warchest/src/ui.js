@@ -187,7 +187,7 @@ function onHex(k) {
   render();
 }
 function pickActs(acts) {
-  if (acts[0].kind === 'tactic' && acts[0].steps.length > 2) { sel.mode = 'tactic'; sel.cands = acts; sel.picks = 2; sel.choice = null; render(); return; }
+  if (acts[0].kind === 'tactic' && acts[0].steps.length > 2) { sel.mode = 'tactic'; sel.cands = acts; sel.picks = 2; sel.choice = null; advanceSteps(); return; }
   doAct(acts[0]);
 }
 function advanceSteps() {
@@ -195,7 +195,7 @@ function advanceSteps() {
     const steps = sel.cands[0].steps;
     if (sel.picks >= steps.length) { doAct(sel.cands[0]); return; }
     const f = steps[sel.picks], vals = [...new Set(sel.cands.map(a => a[f]))];
-    if (vals.length === 1 && f === 'from') { sel.picks++; continue; }
+    if (vals.length === 1 && (f === 'from' || sel.picks >= 2)) { sel.picks++; continue; }
     break;
   }
   render();
@@ -310,7 +310,7 @@ function render() {
       btnH = sel.cands.map((a, i) => `<button class="rc" data-rc="${i}">${coinHTML(a.rtype, 28)}<span>${UNITS[a.rtype].ko}<small>보급 ${S.P[0].supply[a.rtype]}</small></span></button>`).join('');
     } else if (sel.mode === 'tactic') {
       const f = v.field, tt = sel.cands[0].tt;
-      prompt = `${UNITS[tt].ko} 전술: ` + ({ to: '이동할 칸을 고르세요', target: '공격할 상대를 고르세요', unit: '대상 아군을 고르세요' }[f] || '');
+      prompt = `${UNITS[tt].ko} 전술: ` + ({ to: '공격 전에 도착할 칸을 고르세요', target: '공격할 상대를 고르세요', unit: '대상 아군을 고르세요' }[f] || '');
     } else if (sel.unit) {
       const u = S.cells[sel.unit].unit;
       const ms = Object.values(v.marks), hasM = ms.some(m => m.type === 'move'), hasA = ms.some(m => m.type === 'atk'), hasT = ms.some(m => m.type === 'tatk' || m.type === 'tmove' || m.type === 'pick');
