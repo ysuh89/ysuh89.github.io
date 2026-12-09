@@ -130,7 +130,9 @@ function computeView(opts) {
     const bol = opts.find(a => a.kind === 'bolster' && a.unit === sel.unit && (!sel.coin || a.coin === sel.coin));
     if (bol) btns.push({ label: '강화', cls: 'bol', act: bol });
     const tac = opts.filter(a => a.kind === 'tactic' && a.from === sel.unit);
-    if (tac.length) btns.push({ label: `전술${tac[0].coin === 'royal' ? ' (왕실 코인)' : ''}`, cls: 'tac', tactic: tac });
+    for (const a of tac) { const f = a.steps[1]; if (f) add(a[f], f === 'target' ? 'tatk' : f === 'unit' ? 'pick' : 'tmove', a); }
+    const noMap = tac.filter(a => !a.steps[1]); // 보병 전술처럼 고를 칸이 없는 전술만 버튼으로
+    if (noMap.length) btns.push({ label: '전술', cls: 'tac', tactic: noMap });
   }
   if (sel.coin) {
     for (const a of opts) if (a.coin === sel.coin && a.kind === 'deploy') add(a.to, 'dep', a);
@@ -163,7 +165,7 @@ function onHex(k) {
     if (v.field) { sel.cands = sel.cands.filter(a => a[v.field] === k); sel.picks++; advanceSteps(); return; }
     const kinds = [...new Set(m.acts.map(a => a.kind))];
     if (kinds.length > 1) { sel.choice = m.acts; render(); return; }
-    doAct(m.acts[0]); return;
+    pickActs(m.acts); return;
   }
   if (sel.mode) return;
   const pend = S.pending[0];
@@ -184,12 +186,16 @@ function onHex(k) {
   }
   render();
 }
+function pickActs(acts) {
+  if (acts[0].kind === 'tactic' && acts[0].steps.length > 2) { sel.mode = 'tactic'; sel.cands = acts; sel.picks = 2; sel.choice = null; render(); return; }
+  doAct(acts[0]);
+}
 function advanceSteps() {
   while (true) {
     const steps = sel.cands[0].steps;
     if (sel.picks >= steps.length) { doAct(sel.cands[0]); return; }
     const f = steps[sel.picks], vals = [...new Set(sel.cands.map(a => a[f]))];
-    if (vals.length === 1) { sel.picks++; continue; }
+    if (vals.length === 1 && f === 'from') { sel.picks++; continue; }
     break;
   }
   render();
@@ -297,17 +303,18 @@ function render() {
     const pp = pendingPrompt();
     if (sel.choice) {
       prompt = '어떤 행동을 할까요?';
-      btnH = sel.choice.map((a, i) => `<button class="pri" data-ch="${i}">${{ deploy: '배치', move: '이동', attack: '공격' }[a.kind] || a.kind}</button>`).join('');
+      const ks = [...new Set(sel.choice.map(a => a.kind))];
+      btnH = ks.map(k => `<button class="${k === 'tactic' ? 'tac' : 'pri'}" data-ch="${k}">${k === 'tactic' ? `전술 (${UNITS[sel.choice.find(a => a.kind === k).tt].ko})` : { deploy: '배치', move: '이동', attack: '공격' }[k]}</button>`).join('');
     } else if (sel.mode === 'recruit') {
       prompt = '징집할 유닛을 고르세요 (버림 더미로 들어가요)';
       btnH = sel.cands.map((a, i) => `<button class="rc" data-rc="${i}">${coinHTML(a.rtype, 28)}<span>${UNITS[a.rtype].ko}<small>보급 ${S.P[0].supply[a.rtype]}</small></span></button>`).join('');
     } else if (sel.mode === 'tactic') {
       const f = v.field, tt = sel.cands[0].tt;
-      prompt = `${UNITS[tt].ko} 전술: ` + ({ to: '보라 점 = 이동할 칸', target: '보라 표적 = 공격 대상', unit: '보라 원 = 대상 아군' }[f] || '');
+      prompt = `${UNITS[tt].ko} 전술: ` + ({ to: '이동할 칸을 고르세요', target: '공격할 상대를 고르세요', unit: '대상 아군을 고르세요' }[f] || '');
     } else if (sel.unit) {
       const u = S.cells[sel.unit].unit;
-      const ms = Object.values(v.marks), hasM = ms.some(m => m.type === 'move'), hasA = ms.some(m => m.type === 'atk');
-      prompt = pp || `${UNITS[u.t].ko}: ` + ([hasM && '초록 점 = 이동', hasA && '빨간 표적 = 공격'].filter(Boolean).join(' · ') || '아래에서 행동을 고르세요');
+      const ms = Object.values(v.marks), hasM = ms.some(m => m.type === 'move'), hasA = ms.some(m => m.type === 'atk'), hasT = ms.some(m => m.type === 'tatk' || m.type === 'tmove' || m.type === 'pick');
+      prompt = pp || `${UNITS[u.t].ko}: ` + ([hasM && '초록 = 이동', hasA && '빨강 = 공격', hasT && '보라 = 전술'].filter(Boolean).join(' · ') || '아래에서 행동을 고르세요');
     } else if (sel.coin) {
       const dep = Object.values(v.marks).some(m => m.type === 'dep');
       prompt = pp || `${cname(sel.coin)}: ` + (dep ? '파란 + 칸에 배치하거나 ' : '') + '아래에서 행동을 고르세요';
@@ -320,7 +327,7 @@ function render() {
   $('#actions').innerHTML = btnH;
   document.querySelectorAll('#actions [data-b]').forEach(el => el.onclick = () => onBtn(v.btns[+el.dataset.b]));
   document.querySelectorAll('#actions [data-rc]').forEach(el => el.onclick = () => doAct(sel.cands[+el.dataset.rc]));
-  document.querySelectorAll('#actions [data-ch]').forEach(el => el.onclick = () => doAct(sel.choice[+el.dataset.ch]));
+  document.querySelectorAll('#actions [data-ch]').forEach(el => el.onclick = () => pickActs(sel.choice.filter(a => a.kind === el.dataset.ch)));
   document.querySelectorAll('#actions [data-x]').forEach(el => el.onclick = () => {
     if (el.dataset.x === 'new') return goHome();
     const kc = pend && pend.k === 'bonus' ? pend.coin : null; resetSel(); sel.coin = kc; render();
