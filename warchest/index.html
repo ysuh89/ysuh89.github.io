@@ -857,19 +857,19 @@ function computeView(opts) {
       if (a.kind === 'attack') add(a.target, 'atk', a);
     }
     const ctl = opts.find(a => a.from === sel.unit && a.kind === 'control' && (!sel.coin || !a.coin || a.coin === sel.coin));
-    if (ctl) btns.push({ label: '점령', cls: 'ctl', act: ctl });
-    const bol = opts.find(a => a.kind === 'bolster' && a.unit === sel.unit && (!sel.coin || a.coin === sel.coin));
-    if (bol) btns.push({ label: '강화', cls: 'bol', act: bol });
+    if (ctl) add(sel.unit, 'ctl', ctl); // 자기 칸을 누르면 점령
     const tac = opts.filter(a => a.kind === 'tactic' && a.from === sel.unit);
     for (const a of tac) {
       if (a.tt === 'cavalry' || a.tt === 'lancer') { add(a.to, 'move', a); continue; } // 이동 칸(하양)에 합쳐서 표시
-      const f = a.steps[1]; if (f) add(a[f], f === 'target' ? 'tatk' : f === 'unit' ? 'pick' : 'tmove', a);
+      const f = a.steps[1]; if (f && f !== 'unit') add(a[f], f === 'target' ? 'tatk' : 'tmove', a);
     }
-    const noMap = tac.filter(a => !a.steps[1]); // 보병 전술처럼 고를 칸이 없는 전술만 버튼으로
+    // 고를 칸이 없는 전술(보병)과 아군을 고르는 전술(사령관·기수)은 버튼으로: 아군 말을 누르면 그 말을 선택하도록
+    const noMap = tac.filter(a => !a.steps[1] || a.steps[1] === 'unit');
     if (noMap.length) btns.push({ label: '전술', cls: 'tac', tactic: noMap });
   }
   if (sel.coin) {
     for (const a of opts) if (a.coin === sel.coin && a.kind === 'deploy') add(a.to, 'dep', a);
+    if (!sel.unit) for (const a of opts) if (a.coin === sel.coin && a.kind === 'bolster') add(a.unit, 'bol', a);
     const rec = opts.filter(a => a.coin === sel.coin && a.kind === 'recruit');
     if (rec.length) btns.push({ label: '징집', cls: 'fd', recruit: rec });
     const ini = opts.find(a => a.coin === sel.coin && a.kind === 'initiative');
@@ -887,7 +887,6 @@ function selectableUnits(opts) {
   for (const a of opts) {
     if (sel.coin && a.coin && a.coin !== sel.coin && !(a.kind === 'tactic' && a.coin === 'royal')) continue;
     if (a.from && (MAN[a.kind] || a.kind === 'tactic')) set.add(a.from);
-    if (a.kind === 'bolster') set.add(a.unit);
   }
   return set;
 }
@@ -944,8 +943,7 @@ function onCoin(c) {
   if (pend && c !== pend.coin) return;
   const opts = options(); if (!opts.some(a => a.coin === c)) return;
   if (sel.coin === c && !pend) { resetSel(); render(); return; }
-  const units = [...new Set(opts.filter(a => a.coin === c && a.from && (MAN[a.kind] || a.kind === 'tactic')).map(a => a.from))];
-  sel = { coin: c, unit: units.length === 1 ? units[0] : null, mode: null, cands: [], picks: 0, choice: null };
+  resetSel(); sel.coin = c; // 코인 선택 = 배치·강화·뒷면 행동, 말 이동/공격은 보드에서 말을 눌러서
   render();
 }
 function onBtn(b) {
@@ -1015,6 +1013,10 @@ function render() {
     else if (t === 'atk' || t === 'tatk') {
       const col = t === 'atk' ? '#e53935' : '#8e5bd6';
       g += `<g class="pulse"><circle cx="${x}" cy="${y}" r="${R * 0.84}" fill="${col}33" stroke="${col}" stroke-width="3.5"/><path d="M${x - R} ${y}H${x - R * 0.62}M${x + R} ${y}H${x + R * 0.62}M${x} ${y - R}V${y - R * 0.62}M${x} ${y + R}V${y + R * 0.62}" stroke="${col}" stroke-width="3.5" stroke-linecap="round"/></g>`;
+    } else if (t === 'ctl') {
+      g += `<g class="pulse"><circle cx="${x + R * 0.55}" cy="${y - R * 0.55}" r="10" fill="#3a8a46" stroke="#fff" stroke-width="2"/><path d="M${x + R * 0.55 - 3.5} ${y - R * 0.55 + 6}V${y - R * 0.55 - 6}L${x + R * 0.55 + 5} ${y - R * 0.55 - 3}L${x + R * 0.55 - 3.5} ${y - R * 0.55}" fill="#fff" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></g>`;
+    } else if (t === 'bol') {
+      g += `<circle class="pulse" cx="${x}" cy="${y}" r="${R * 0.86}" fill="none" stroke="#2f6fc4" stroke-width="3.5"/><circle cx="${x + R * 0.55}" cy="${y - R * 0.55}" r="10" fill="#2f6fc4" stroke="#fff" stroke-width="2"/><path d="M${x + R * 0.55 - 5} ${y - R * 0.55}H${x + R * 0.55 + 5}M${x + R * 0.55} ${y - R * 0.55 - 5}V${y - R * 0.55 + 5}" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>`;
     } else if (t === 'pick') g += `<circle class="pulse" cx="${x}" cy="${y}" r="${R * 0.86}" fill="#8e5bd633" stroke="#8e5bd6" stroke-width="3.5"/>`;
   }
   for (const k of ALLKEYS) { const [x, y] = px(k); g += `<polygon points="${hexPts(x, y, R - 1)}" fill="transparent" data-k="${k}"/>`; }
@@ -1058,11 +1060,11 @@ function render() {
       prompt = `${UNITS[tt].ko} 전술: ` + ({ to: '공격 전에 도착할 칸을 고르세요', target: '공격할 상대를 고르세요', unit: '대상 아군을 고르세요' }[f] || '');
     } else if (sel.unit) {
       const u = S.cells[sel.unit].unit;
-      const ms = Object.values(v.marks), hasM = ms.some(m => m.type === 'move'), hasA = ms.some(m => m.type === 'atk'), hasT = ms.some(m => m.type === 'tatk' || m.type === 'tmove' || m.type === 'pick');
-      prompt = pp || `${UNITS[u.t].ko}: ` + ([hasM && '하양 = 이동', hasA && '빨강 = 공격', hasT && '보라 = 전술'].filter(Boolean).join(' · ') || '아래에서 행동을 고르세요');
+      const ms = Object.values(v.marks), hasM = ms.some(m => m.type === 'move'), hasA = ms.some(m => m.type === 'atk'), hasT = ms.some(m => m.type === 'tatk' || m.type === 'tmove' || m.type === 'pick'), hasC = ms.some(m => m.type === 'ctl');
+      prompt = pp || `${UNITS[u.t].ko}: ` + ([hasM && '하양 = 이동', hasA && '빨강 = 공격', hasT && '보라 = 전술', hasC && '자기 칸 = 점령'].filter(Boolean).join(' · ') || '아래에서 행동을 고르세요');
     } else if (sel.coin) {
-      const dep = Object.values(v.marks).some(m => m.type === 'dep');
-      prompt = pp || `${cname(sel.coin)}: ` + (dep ? '파란 + 칸에 배치하거나 ' : '') + '아래에서 행동을 고르세요';
+      const ms = Object.values(v.marks), dep = ms.some(m => m.type === 'dep'), bol = ms.some(m => m.type === 'bol');
+      prompt = pp || `${cname(sel.coin)}: ` + [dep && '+ 칸에 배치', bol && '+ 붙은 말에 강화'].filter(Boolean).join(' · ') + ((dep || bol) ? ', 또는 ' : '') + '아래 버튼';
     } else prompt = pp || '말을 누르거나 손의 코인을 고르세요';
     btnH += v.btns.map((bt, i) => `<button class="${bt.cls}" data-b="${i}">${bt.label}</button>`).join('');
     const canCancel = sel.mode || sel.choice || ((sel.unit || sel.coin) && !(pend && pend.k !== 'bonus'));
@@ -1132,8 +1134,8 @@ function showEnd() {
 }
 function showRules() {
   modal(`<h3>조작법</h3>
-  <p><b>말 누르기</b> 하얀 점 = 이동, 빨간 표적 = 공격, 보라 = 전술. 기병·창기병은 하얀 점으로 이동한 뒤 칠 상대를 고르거나 "공격 안 함". 점령·강화·전술은 아래 버튼. 그 말의 코인이 손에 있어야 해요.</p>
-  <p><b>손의 코인 누르기</b> 파란 + 칸에 배치, 또는 징집·선공 가져오기·패스.</p>
+  <p><b>말 누르기</b> 하얀 점 = 이동, 빨간 표적 = 공격, 보라 = 전술. 기병·창기병은 하얀 점으로 이동한 뒤 칠 상대를 고르거나 "공격 안 함". 사령관·기수·보병 전술은 아래 버튼. 그 말의 코인이 손에 있어야 해요.</p>
+  <p><b>손의 코인 누르기</b> 파란 + 칸에 배치, + 붙은 내 말을 누르면 강화, 또는 징집·선공 가져오기·패스.</p><p><b>점령</b> 거점 위의 내 말을 누른 뒤, 깃발이 뜬 그 말(자기 칸)을 한 번 더 누르면 점령.</p>
   <p><b>패널</b> 유닛 코인 옆 숫자 = 보급처 남은 수 · 가방 · 버림 더미 · 육각 표지 = 남은 거점 표지(0이 되면 승리). 유닛 코인을 누르면 능력이 나와요.</p>
   <p><b>주황 화살표</b> 상대(AI)가 방금 한 행동이에요.</p>
   <h3>규칙 요약</h3>
