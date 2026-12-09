@@ -49,15 +49,32 @@ h1{font-size:30px}
 .tools button{min-height:46px;border-radius:12px;background:var(--deep);line-height:1.15}
 .tools button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
 #hint{background:var(--hot)!important;color:var(--ink)!important}
-dialog{border:0;border-radius:20px;background:var(--paper);color:var(--ink);padding:24px;width:min(360px,calc(100vw - 32px));text-align:center}
+#recb{min-height:44px;padding:0 12px;border-radius:12px;background:var(--deep);font-size:16px}
+dialog{max-height:calc(100svh - 24px);overflow:auto;border-radius:20px;background:var(--paper);color:var(--ink);padding:24px;width:min(360px,calc(100vw - 32px));text-align:center}
 dialog::backdrop{background:#061a1ecc}
 dialog h2{font-size:34px;margin:6px 0}dialog svg{width:120px}
 dialog button{min-height:48px;border-radius:12px;background:var(--bg);color:var(--paper);width:100%;margin-top:8px}
 .go{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.go button{margin:0}
+.sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.sum div{background:#f3e7cf;border-radius:12px;padding:8px 6px;line-height:1.2}.sum b{display:block;font-size:24px;font-weight:400}.sum span{font-size:13px}
+.res{background:#f3e7cf;border-radius:12px;padding:10px;margin:10px 0;line-height:1.5}
+.res .big{font-size:22px}
+table.rk{width:100%;border-collapse:collapse;font-size:15px;margin:6px 0;text-align:left}
+table.rk td,table.rk th{padding:5px 4px;border-bottom:1px solid #26201c22;white-space:nowrap}table.rk th{font-size:13px;font-weight:400;color:#6b5f55}
+table.rk td:last-child,table.rk th:last-child,table.rk td.n{text-align:right;font-variant-numeric:tabular-nums}
+table.rk tr.me td{background:#ffe6a8}
+.tabs2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:12px}.tabs2 button{margin:0;min-height:40px}
+.tabs2 button[aria-pressed=true]{background:var(--hot);color:var(--ink)}
+.muted{color:#6b5f55;font-size:14px}
+#lg{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:5px;max-height:34svh;overflow:auto;margin:10px 0;padding:2px}
+#lg button{margin:0;min-height:40px;border-radius:9px;background:#e8dcc4;color:var(--ink);font-size:15px}
+#lg button.ok{background:#63c97b}#lg button.cur{outline:3px solid var(--hot);outline-offset:-3px}
+.go button[aria-pressed=true]{background:var(--hot);color:var(--ink)}
+.go button small{display:block;font-size:12px;opacity:.8}
 dialog label{display:flex;gap:8px;margin-top:14px;align-items:center;justify-content:center}
 dialog input{width:100px;font:inherit;padding:8px;border:2px solid var(--bg);border-radius:10px;background:#fff;color:var(--ink)}
 </style></head><body><main>
-<header><h1>여기냥</h1><span id="time">0:00</span><div id="lives"></div></header>
+<header><h1>여기냥</h1><span id="time">0:00</span><div id="lives"></div><button id="recb">기록</button></header>
 <div class="mode"><button id="k1">한 마리씩</button><button id="k2">두 마리씩</button></div>
 <div class="lv"><button id="prev" aria-label="이전 레벨">◀</button><button id="pick"></button><button id="next" aria-label="다음 레벨">▶</button></div>
 <p class="rules">색깔·행·열마다 <span class="kn"></span>, 대각선도 붙으면 안 돼요</p>
@@ -65,8 +82,11 @@ dialog input{width:100px;font:inherit;padding:8px;border:2px solid var(--bg);bor
 <div class="tools"><button id="hint">힌트</button><button id="auto">자동 ✕</button><button id="clr">✕ 지우기</button><button id="re">다시</button></div>
 <div id="say" aria-live="polite"></div>
 </main>
-<dialog id="dlg"><div id="df"></div><h2 id="dt"></h2><p id="dp"></p><button id="d1"></button><button id="d2">닫기</button></dialog>
-<dialog id="lvd"><h2>레벨 선택</h2><p>크기를 고르면 그 구간의 첫 레벨로 가요.</p><div class="go" id="go"></div><label>레벨 <input id="lin" type="number" inputmode="numeric" min="1"></label><button id="lgo">이 레벨로</button><button id="lx">닫기</button></dialog>
+<dialog id="dlg"><div id="df"></div><h2 id="dt"></h2><p id="dp"></p><div id="ds"></div><button id="d1"></button><button id="d2">닫기</button></dialog>
+<dialog id="lvd"><h2>레벨 선택</h2><p class="muted">초록색은 깬 레벨이에요.</p><div class="go" id="go"></div><div id="lg"></div><label>레벨 <input id="lin" type="number" inputmode="numeric" min="1"></label><button id="lgo">이 레벨로</button><button id="lx">닫기</button></dialog>
+<dialog id="std"><h2 id="sth">내 기록</h2><div class="sum" id="sum"></div><table class="rk" id="bys"></table>
+<div class="tabs2" id="tabs"><button data-t="lv">이 레벨 순위</button><button data-t="all">전체 순위</button><button data-t="me">닉네임</button></div>
+<div id="tab"></div><button id="stx">닫기</button></dialog>
 <script>
 {
 /*ENGINE*/
@@ -122,8 +142,34 @@ const COL=[['#ff7d73','빨강'],['#ffd04a','노랑'],['#63c97b','초록'],['#5aa
 const CAT='<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 25L8 5q1-2 3-.5L19 11h10l8-6.500q2-1.500 3 .5l1 20q0 18-17 18T7 25z" fill="#f08a2e" stroke="#26201c" stroke-width="2.500" stroke-linejoin="round"/><path d="M24 11v8M18.500 12l1 5M29.500 12l-1 5M8 28h6M40 28h-6M9 33l5-1M39 33l-5-1" stroke="#a84e0c" stroke-width="2.500" stroke-linecap="round"/><ellipse cx="24" cy="34" rx="9" ry="7" fill="#fff3df"/><path d="M13 25q3 3.500 6 0M29 25q3 3.500 6 0" stroke="#26201c" stroke-width="2.500" fill="none" stroke-linecap="round"/><path d="M22 30h4l-2 2.500z" fill="#26201c"/><path d="M24 32v2q-2 3-4 1M24 34q2 3 4 1" stroke="#26201c" stroke-width="1.600" fill="none" stroke-linecap="round"/></svg>';
 const YARN='<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="#ff7d73"/><path d="M5 12q10-6 21 2M4 18q12-6 24 1M8 25q8-8 18-3M12 4q10 8 8 24M18 3q8 10 5 23" stroke="#b93a3a" stroke-width="1.800" fill="none"/></svg>';
 let G,U,S,hl=[],pend=null,bad=-1,fresh=-1,auto=true,K=1,saved={},drag=null,lastTap={i:-1,t:0},armed=false,db={};
-const KEY='nyangibul1';
-const pack=()=>({v:2,k:K,auto,g:{...saved,[K]:S}});
+const KEY='nyangibul1',RKEY='herecat_rec1';
+const SB='https://jftjdzrhuxvqbxsnuxky.supabase.co',SBK='sb_publishable_nvYsR8i-ONL2Mhdk9sbF-w_iziMiSvd';
+const newId=()=>{try{return crypto.randomUUID()}catch(e){return'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>(Math.random()*16|0).toString(16))}};
+let REC={uid:newId(),nick:'',r:{},q:[]};
+const okRec=r=>r&&typeof r.uid==='string'&&r.r&&typeof r.r==='object';
+const saveRec=()=>{try{localStorage.setItem(RKEY,JSON.stringify(REC))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const mmss=s=>`${s/60|0}:${String(s%60).padStart(2,'0')}`;
+const rk=(k,l)=>k+':'+l;
+const sizeAt=(k,l)=>STEPS[k].filter(s=>l>=s[1]).pop()[0];
+async function api(fn,body,method='POST'){const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),8000);
+ try{const r=await fetch(`${SB}/rest/v1/${fn}`,{method,signal:ctl.signal,headers:{apikey:SBK,Authorization:'Bearer '+SBK,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(body)});
+  if(!r.ok)throw Error(r.status);const t=await r.text();return t?JSON.parse(t):null}finally{clearTimeout(to)}}
+async function flush(){if(!REC.q.length)return;const q=REC.q.slice();try{await api('herecat_clears',q);REC.q=REC.q.slice(q.length);saveRec()}catch(e){}}
+function record(){const key=rk(K,S.level),old=REC.r[key],m=3-S.lives,h=S.h||0,t=Math.max(1,S.t);
+ const best=!old||t<old[0]||(t===old[0]&&h<old[1]);
+ REC.r[key]=best?[t,h,m,(old?old[3]:0)+1]:[old[0],old[1],old[2],old[3]+1];
+ REC.q.push({uid:REC.uid,nick:REC.nick,mode:K,level:S.level,secs:Math.min(t,86400),hints:Math.min(h,999),mistakes:m});
+ if(REC.q.length>200)REC.q=REC.q.slice(-200);saveRec();return{t,h,m,best:!!old&&best,first:!old,prev:old&&old[0]}}
+async function levelStats(el,k,l,mine){el.innerHTML='<p class="muted">전체 기록을 불러오는 중…</p>';
+ try{await flush();const d=await api('rpc/herecat_level',{p_mode:k,p_level:l,p_secs:mine??null,p_uid:REC.uid});return d}
+ catch(e){el.innerHTML='<p class="muted">전체 기록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>';return null}}
+function rankTable(top,cols){return top.length?`<table class="rk"><tr>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr>${top.map((r,i)=>`<tr class="${r.me?'me':''}">${cols.map(c=>`<td class="${c[2]||''}">${c[1](r,i)}</td>`).join('')}</tr>`).join('')}</table>`:'<p class="muted">아직 기록이 없어요. 첫 번째가 되어 보세요!</p>'}
+const who=r=>esc(r.nick||'익명 고양이')+(r.me?' (나)':'');
+async function showLevelRank(el,k,l){const mine=REC.r[rk(k,l)],d=await levelStats(el,k,l,mine&&mine[0]);if(!d)return;
+ el.innerHTML=`<p class="muted">레벨 ${l} · ${d.players}명 · 평균 ${d.avg_secs!=null?mmss(d.avg_secs):'-'} · 힌트 평균 ${d.avg_hints??'-'}</p>`+rankTable(d.top,[['순위',(r,i)=>i+1],['이름',who],['힌트',r=>r.hints,'n'],['시간',r=>mmss(r.secs)]])}
+
+const pack=()=>({v:2,k:K,auto,g:{...saved,[K]:S},rec:REC});
 const save=()=>{saved[K]=S;try{localStorage.setItem(KEY,JSON.stringify(pack()))}catch(e){}};
 const last=()=>LV[K].length;
 const say=t=>$('say').textContent=t;
@@ -147,17 +193,22 @@ function draw(){const n=G.n;
  $('pick').textContent=`레벨 ${S.level} / ${last()} (${n}×${n}) ▾`;$('prev').disabled=S.level<2;$('next').disabled=S.level>=last();
  [1,2].forEach(k=>$('k'+k).setAttribute('aria-pressed',k===K));document.querySelectorAll('.kn').forEach(e=>e.textContent=K===1?'한 마리':'두 마리');
  $('auto').setAttribute('aria-pressed',auto);tick(0)}
-function tick(d){if(S&&!S.done&&!document.hidden&&!$('dlg').open&&!$('lvd').open)S.t+=d;$('time').textContent=`${S.t/60|0}:${String(S.t%60).padStart(2,'0')}`}
+function tick(d){if(S&&!S.done&&!document.hidden&&!$('dlg').open&&!$('lvd').open&&!$('std').open)S.t+=d;$('time').textContent=`${S.t/60|0}:${String(S.t%60).padStart(2,'0')}`}
 function clearHint(){hl=[];pend=null;bad=fresh=-1;armed=false}
 function finish(f){const s=S;db.end=()=>{if(S===s)f()};setTimeout(()=>{if(!$('dlg').open)db.end()},500)}
 function putCat(i){clearHint();if(S.done||S.cats.includes(i))return;
  if(catOk(i)){S.cats.push(i);reshut();S.x=S.x.filter(x=>x!==i);fresh=i;
-  if(S.cats.length===G.n*K){S.done=true;save();draw();say('모두 찾았어요!');return finish(()=>box(S.level+'단계 성공!',`${$('time').textContent} 걸렸고, 털실이 ${S.lives}개 남았어요.`,S.level<last()?'다음 레벨':'처음 레벨부터',()=>start(S.level<last()?S.level+1:1)))}
+  if(S.cats.length===G.n*K){S.done=true;const R1=record(),lv=S.level,k0=K;save();draw();say('모두 찾았어요!');return finish(()=>win(R1,lv,k0,S.level<last()?'다음 레벨':'처음 레벨부터',()=>start(S.level<last()?S.level+1:1)))}
   say(`맞았어요! ${G.n*K-S.cats.length}마리 남았어요.`)}
  else{S.lives--;bad=i;if(!S.x.includes(i))S.x.push(i);say('여기는 아니에요. 털실 하나를 잃었어요.');
   if(S.lives<=0){S.done=true;save();draw();const l=S.level;return finish(()=>box('털실이 다 떨어졌어요','같은 레벨을 다시 풀어 볼까요?','다시 하기',()=>start(l)))}}
  save();draw()}
-function box(t,p,b,f){$('df').innerHTML=CAT;$('dt').textContent=t;$('dp').textContent=p;$('d1').textContent=b;db.f=f;try{$('dlg').showModal()}catch(e){$('dlg').setAttribute('open','')}}
+function win(R1,lv,k0,b,f){box(lv+'단계 성공!',`${mmss(R1.t)} · 힌트 ${R1.h}개 · 실수 ${R1.m}번`,b,f);
+ const ds=$('ds'),me=R1.first?'처음 깬 레벨이에요.':R1.best?`새 최고 기록이에요! (이전 ${mmss(R1.prev)})`:`내 최고 기록은 ${mmss(REC.r[rk(k0,lv)][0])}이에요.`;
+ ds.innerHTML=`<p>${me}</p><div class="res" id="dsg"></div>`;const g=$('dsg');
+ levelStats(g,k0,lv,REC.r[rk(k0,lv)][0]).then(d=>{if(!d)return;if(!d.players){g.innerHTML='<p class="muted">전체 기록에 아직 반영되지 않았어요.</p>';return}const n=Math.max(1,d.players),pos=d.faster+1;
+  g.innerHTML=`<div class="big">${d.players}명 중 ${pos}등${d.players>1?` (상위 ${Math.max(1,Math.ceil(pos/n*100))}%)`:''}</div>전체 평균 ${mmss(d.avg_secs)} · 힌트 평균 ${d.avg_hints}개`})}
+function box(t,p,b,f){$('ds').innerHTML='';$('df').innerHTML=CAT;$('dt').textContent=t;$('dp').textContent=p;$('d1').textContent=b;db.f=f;try{$('dlg').showModal()}catch(e){$('dlg').setAttribute('open','')}}
 $('d1').onclick=()=>{$('dlg').close();db.f()};$('d2').onclick=()=>{$('dlg').close();say(S.lives>0?'모두 찾았어요! 판을 누르면 다음 레벨로 갈 수 있어요.':'판을 누르면 다시 할 수 있어요.')};
 const mark=(i,on)=>{if(S.cats.includes(i)||(auto&&dead(i)))return;S.x=S.x.filter(x=>x!==i);if(on)S.x.push(i)};
 const B=$('board');
@@ -172,6 +223,7 @@ $('hint').onclick=()=>{if(S.done)return db.end&&!$('dlg').open&&db.end();
  if(pend){const p=pend;if(p.cat!==undefined)return putCat(p.cat);if(p.un)S.x=S.x.filter(x=>!p.un.includes(x));else p.kill.forEach(x=>{if(!S.x.includes(x))S.x.push(x)});clearHint();save();draw();return say('표시했어요. 이어서 풀어 보세요.')}
  clearHint();
  const wrong=S.x.filter(catOk);
+ S.h=(S.h||0)+1;
  if(wrong.length){pend={un:wrong};hl=wrong;draw();return say('흰 테두리의 ✕가 잘못됐어요. 힌트를 한 번 더 누르면 지워요.')}
  const ok=G.reg.map((_,i)=>!dead(i)&&!S.x.includes(i));
  let s=step(G.n,K,G.reg,U,S.cats,ok);
@@ -187,14 +239,40 @@ $('auto').onclick=()=>{auto=!auto;clearHint();save();draw()};
 $('clr').onclick=()=>{if(S.done)return;S.x=[];clearHint();save();draw()};
 $('re').onclick=()=>{if(!armed&&!S.done){clearHint();armed=true;draw();return say('한 번 더 누르면 이 레벨을 처음부터 시작해요.')}start(S.level)};
 $('prev').onclick=()=>S.level>1&&start(S.level-1);$('next').onclick=()=>start(S.level+1);
-$('pick').onclick=()=>{$('go').innerHTML=STEPS[K].map(([n,l])=>`<button data-l="${l}">${n}×${n}</button>`).join('');$('lin').max=last();$('lin').value=S.level;$('lvd').showModal()};
-$('go').onclick=e=>{const b=e.target.closest('[data-l]');if(b){$('lvd').close();start(+b.dataset.l)}};
+let pickSize=0;
+function drawPick(){const st=STEPS[K],cur=sizeAt(K,S.level);if(!pickSize)pickSize=cur;
+ $('go').innerHTML=st.map(([n,l],i)=>{const e=(st[i+1]?st[i+1][1]:last()+1)-1;let c=0;for(let x=l;x<=e;x++)if(REC.r[rk(K,x)])c++;
+  return`<button data-n="${n}" aria-pressed="${n===pickSize}">${n}×${n}<small>${c}/${e-l+1}</small></button>`}).join('');
+ const i=st.findIndex(s=>s[0]===pickSize),a=st[i][1],e=(st[i+1]?st[i+1][1]:last()+1)-1;let s='';
+ for(let x=a;x<=e;x++)s+=`<button data-l="${x}" class="${REC.r[rk(K,x)]?'ok':''}${x===S.level?' cur':''}" aria-label="레벨 ${x}${REC.r[rk(K,x)]?' 깸':''}">${x}</button>`;
+ $('lg').innerHTML=s}
+$('pick').onclick=()=>{pickSize=0;drawPick();$('lin').max=last();$('lin').value=S.level;$('lvd').showModal();const c=$('lg').querySelector('.cur');if(c)c.scrollIntoView({block:'center'})};
+$('lg').onclick=e=>{const b=e.target.closest('[data-l]');if(b){$('lvd').close();start(+b.dataset.l)}};
+$('go').onclick=e=>{const b=e.target.closest('[data-n]');if(b){pickSize=+b.dataset.n;drawPick();$('lg').scrollTop=0}};
 $('lgo').onclick=()=>{const l=parseInt($('lin').value)||1;$('lvd').close();start(l)};$('lx').onclick=()=>$('lvd').close();
+let tabNow='lv';
+function drawStats(){const ks=Object.keys(REC.r).filter(x=>x.startsWith(K+':')),v=ks.map(x=>REC.r[x]),n=v.length,avg=a=>n?a/n:0;
+ $('sth').textContent=`내 기록 (${K===1?'한 마리씩':'두 마리씩'})`;
+ $('sum').innerHTML=[[`${n}<small>/${last()}</small>`,'깬 레벨'],[n?mmss(Math.round(avg(v.reduce((s,x)=>s+x[0],0)))):'-','평균 시간'],[n?avg(v.reduce((s,x)=>s+x[1],0)).toFixed(1):'-','평균 힌트'],[v.filter(x=>!x[1]&&!x[2]).length,'힌트·실수 없이']].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('');
+ const rows=STEPS[K].map(([sz])=>{const w=ks.filter(x=>sizeAt(K,+x.split(':')[1])===sz).map(x=>REC.r[x]);return[sz,w]}).filter(r=>r[1].length);
+ $('bys').innerHTML=rows.length?'<tr><th>크기</th><th>깬 레벨</th><th>평균 힌트</th><th>평균 시간</th></tr>'+rows.map(([sz,w])=>`<tr><td>${sz}×${sz}</td><td class="n">${w.length}</td><td class="n">${(w.reduce((s,x)=>s+x[1],0)/w.length).toFixed(1)}</td><td>${mmss(Math.round(w.reduce((s,x)=>s+x[0],0)/w.length))}</td></tr>`).join(''):'';
+ drawTab()}
+async function drawTab(){document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===tabNow));const el=$('tab');
+ if(tabNow==='me'){el.innerHTML=`<label>닉네임 <input id="nick" maxlength="12" autocomplete="nickname" placeholder="익명 고양이"></label><button id="nks">저장</button><p class="muted">순위표에 보이는 이름이에요. 12자까지 쓸 수 있어요.</p>`;$('nick').value=REC.nick;
+  $('nks').onclick=()=>{REC.nick=$('nick').value.trim().slice(0,12);saveRec();el.querySelector('.muted').textContent='저장했어요. 다음 클리어부터 이 이름으로 보여요.'};return}
+ if(tabNow==='lv')return showLevelRank(el,K,S.level);
+ el.innerHTML='<p class="muted">전체 순위를 불러오는 중…</p>';
+ try{await flush();const d=await api('rpc/herecat_board',{p_mode:K,p_uid:REC.uid});
+  el.innerHTML=`<p class="muted">깬 레벨 수 순위 · ${d.players}명${d.me?` · 나는 ${d.me.rank}등`:''}</p>`+rankTable(d.top,[['순위',r=>r.rank],['이름',who],['최고 레벨',r=>r.top_level,'n'],['깬 레벨',r=>r.cleared]])}
+ catch(e){el.innerHTML='<p class="muted">전체 순위를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>'}}
+$('recb').onclick=()=>{drawStats();$('std').showModal()};$('stx').onclick=()=>$('std').close();
+$('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b){tabNow=b.dataset.t;drawTab()}};
 setInterval(()=>{tick(1);if(S.t%5===0)save()},1000);
 const good=s=>s&&Number.isInteger(s.level)&&Array.isArray(s.cats)&&Array.isArray(s.x);
 const resume=()=>{const s=saved[K];!good(s)?start(1):s.done?start(s.lives>0?s.level+1:s.level):start(s.level,s)};
 [1,2].forEach(k=>$('k'+k).onclick=()=>{if(K===k)return;save();K=k;resume()});
-const boot=d=>{let s=d&&(d.v||d.cats)?d:null;try{s=s||JSON.parse(localStorage.getItem(KEY))}catch(e){}
+const boot=d=>{let rr=d&&d.rec;try{rr=okRec(rr)?rr:JSON.parse(localStorage.getItem(RKEY))}catch(e){}if(okRec(rr))REC={q:[],nick:'',...rr};saveRec();flush();
+ let s=d&&(d.v||d.cats)?d:null;try{s=s||JSON.parse(localStorage.getItem(KEY))}catch(e){}
  if(s&&typeof s.auto==='boolean')auto=s.auto;
  if(s&&s.v===2){saved=s.g||{};K=s.k===2?2:1;resume()}
  else start(good(s)?s.level:1)}; // first version's boards differ: keep the level, start it afresh
