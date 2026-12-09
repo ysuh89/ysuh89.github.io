@@ -26,22 +26,22 @@ function dist(a, b) { return DT[a][b]; }
 const START = [[K(1,2), K(-2,3)], [K(-1,-2), K(2,-3)]];
 
 const UNITS = {
-  archer: { n:4, ko:'궁수', ab:'궁수', en:'Archer', color:'#4fa88f', tac:'정확히 2칸 떨어진 유닛을 공격합니다.', attr:'제약: 전술로만 공격할 수 있습니다.' },
-  berserker: { n:5, ko:'광전사', ab:'광전', en:'Berserker', color:'#2f8f4e', attr:'기동한 뒤, 이 유닛에서 코인 1개를 제거해 다시 기동할 수 있습니다. 반복할 수 있지만 마지막 코인은 제거할 수 없습니다.' },
-  cavalry: { n:4, ko:'기병', ab:'기병', en:'Cavalry', color:'#d9452f', tac:'이동한 뒤 공격합니다.' },
-  crossbowman: { n:5, ko:'석궁병', ab:'석궁', en:'Crossbowman', color:'#b5596a', tac:'직선으로 2칸 떨어진 유닛을 공격합니다. 사이 칸은 비어 있어야 합니다.' },
-  ensign: { n:5, ko:'기수', ab:'기수', en:'Ensign', color:'#aab53f', tac:'기수로부터 2칸 이내의 아군 유닛 하나를, 기수로부터 2칸 이내의 칸으로 이동(1칸)시킵니다.' },
-  footman: { n:5, ko:'보병', ab:'보병', en:'Footman', color:'#2a9bd6', tac:'보드 위의 각 보병 유닛이 기동 1회씩 합니다(서로 다른 기동 가능).', attr:'보병 유닛은 2개까지 동시에 배치할 수 있습니다.' },
-  knight: { n:4, ko:'기사', ab:'기사', en:'Knight', color:'#6e7480', attr:'강화된(코인 2개 이상) 유닛만 기사를 공격할 수 있습니다.' },
-  lancer: { n:4, ko:'창기병', ab:'창기', en:'Lancer', color:'#c98a2b', tac:'직선으로 1~2칸 이동한 뒤, 같은 직선 방향의 유닛을 공격합니다. 공격할 대상이 있어야만 쓸 수 있습니다.', attr:'제약: 전술로만 공격할 수 있습니다.' },
-  lightcavalry: { n:5, ko:'경기병', ab:'경기', en:'Light Cavalry', color:'#9a6a3f', tac:'2칸 이동합니다.' },
-  marshall: { n:5, ko:'원수', ab:'원수', en:'Marshall', color:'#5a3e8f', tac:'원수로부터 2칸 이내의 다른 아군 유닛 하나가 일반 공격을 합니다(궁수·창기병 제외).' },
-  mercenary: { n:5, ko:'용병', ab:'용병', en:'Mercenary', color:'#a82424', attr:'용병 코인을 징집할 때 용병이 보드 위에 있으면, 용병이 무료로 기동 1회 할 수 있습니다.' },
-  pikeman: { n:4, ko:'창병', ab:'창병', en:'Pikeman', color:'#6f7d2c', attr:'인접한 유닛이 창병을 공격하면, 공격한 유닛의 코인 1개를 제거합니다(공격 결과와 관계없이).' },
-  royalguard: { n:5, ko:'근위병', ab:'근위', en:'Royal Guard', color:'#8f2f6f', tac:'왕실 코인을 버려, 근위병을 최대 2칸 이동시켜 내가 점령한 거점으로 보냅니다.', attr:'공격받을 때, 보드 위 코인 대신 보급처의 근위병 코인을 제거할 수 있습니다.' },
-  scout: { n:5, ko:'척후병', ab:'척후', en:'Scout', color:'#2f6d8f', attr:'아군 유닛에 인접한 빈 칸에도 배치할 수 있습니다.' },
-  swordsman: { n:5, ko:'검사', ab:'검사', en:'Swordsman', color:'#2c4a85', attr:'공격한 뒤 1칸 이동할 수 있습니다.' },
-  warriorpriest: { n:4, ko:'전투사제', ab:'사제', en:'Warrior Priest', color:'#9c6d2e', attr:'공격하거나 점령한 뒤, 가방에서 코인 1개를 뽑아 즉시 아무 행동에나 사용합니다.' },
+  archer: { n:4, ko:'궁수', ab:'궁수', en:'Archer', color:'#5fae96', tac:'2칸 떨어진 유닛을 공격합니다. 사이 칸에 유닛이 있어도 됩니다.', attr:'제약: 전술로만 공격할 수 있습니다.' },
+  berserker: { n:5, ko:'광전사', ab:'광전', en:'Berserker', color:'#3a8a58', attr:'기동한 뒤, 이 유닛의 코인 1개를 제거해 다시 기동할 수 있습니다. 여러 번 할 수 있지만 마지막 코인은 제거할 수 없습니다.' },
+  cavalry: { n:4, ko:'기병', ab:'기병', en:'Cavalry', color:'#d6803f', tac:'이동한 뒤 공격합니다.' },
+  crossbowman: { n:5, ko:'석궁병', ab:'석궁', en:'Crossbowman', color:'#9b5866', tac:'직선으로 2칸 떨어진 유닛을 공격합니다. 사이 칸에 유닛이 있으면 안 됩니다.' },
+  ensign: { n:5, ko:'기수', ab:'기수', en:'Ensign', color:'#b5bc55', tac:'기수로부터 2칸 이내의 아군 유닛 하나를 골라, 기수로부터 2칸 이내의 칸으로 일반 이동시킵니다.' },
+  footman: { n:5, ko:'보병', ab:'보병', en:'Footman', color:'#0f8f96', tac:'보드 위의 보병 유닛마다 기동을 1회씩 합니다.', attr:'보병 유닛은 2개까지 동시에 배치할 수 있습니다.' },
+  knight: { n:4, ko:'기사', ab:'기사', en:'Knight', color:'#0a9fd2', attr:'기사는 강화된 유닛에게만 공격받습니다.' },
+  lancer: { n:4, ko:'창기병', ab:'창기', en:'Lancer', color:'#df4b3b', tac:'1~2칸 이동한 뒤 공격합니다. 모두 같은 직선 위에서 합니다.', attr:'제약: 전술로만 공격할 수 있습니다.' },
+  lightcavalry: { n:5, ko:'경기병', ab:'경기', en:'Light Cavalry', color:'#93b467', tac:'2칸 이동합니다.' },
+  marshall: { n:5, ko:'원수', ab:'원수', en:'Marshal', color:'#c56443', tac:'원수로부터 2칸 이내의 아군 유닛 하나를 고릅니다. 그 유닛이 공격할 수 있다면 공격합니다.' },
+  mercenary: { n:5, ko:'용병', ab:'용병', en:'Mercenary', color:'#942a32', attr:'용병을 징집한 뒤, 보드 위의 용병 유닛으로 기동할 수 있습니다.' },
+  pikeman: { n:4, ko:'창병', ab:'창병', en:'Pikeman', color:'#d2ad3c', attr:'인접한 유닛이 창병을 공격하면, 그 유닛의 코인 1개를 제거합니다.' },
+  royalguard: { n:5, ko:'근위병', ab:'근위', en:'Royal Guard', color:'#de7774', tac:'왕실 코인을 버려, 근위병을 최대 2칸 이동시켜 내가 점령한 거점으로 보냅니다.', attr:'근위병이 공격받으면, 근위병 유닛 대신 보급처의 근위병 코인을 제거할 수 있습니다.' },
+  scout: { n:5, ko:'척후병', ab:'척후', en:'Scout', color:'#0b70ad', attr:'척후병은 아군 유닛에 인접한 곳에 배치할 수 있습니다.' },
+  swordsman: { n:5, ko:'검사', ab:'검사', en:'Swordsman', color:'#38507f', attr:'검사가 공격한 뒤, 이동할 수 있습니다.' },
+  warriorpriest: { n:4, ko:'전투사제', ab:'사제', en:'Warrior Priest', color:'#735467', attr:'전투사제가 공격하거나 점령한 뒤, 가방에서 코인 1개를 뽑아 즉시 아무 행동에나 사용합니다.' },
 };
 const UNIT_IDS = Object.keys(UNITS);
 const cname = c => c === 'royal' ? '왕실 코인' : UNITS[c].ko;
@@ -159,6 +159,7 @@ function turnActions(S, onlyCoin) {
         for (const m of tactics(S, k)) acts.push(Object.assign(m, { coin }));
       }
     } else {
+      // 근위병 v2: 빈 칸을 거쳐 최대 2칸, 내가 점령한 빈 거점으로
       for (const k of unitKeys(S, p, 'royalguard')) {
         const seen = new Set();
         for (const n1 of NB[k]) if (empty(S, n1)) {
@@ -185,6 +186,9 @@ function pendingActions(S) {
   if (pd.k === 'bers') {
     const k = findId(S, pd.id); if (!k || S.cells[k].unit.c < 2) return [skip];
     return [skip, ...maneuvers(S, k).map(m => Object.assign(m, { pend: true }))];
+  }
+  if (pd.k === 'footdep') {
+    return [skip, ...deployTargets(S, S.cur, 'footman').map(to => ({ pend: true, kind: 'deploy', to, steps: ['to'] }))];
   }
   if (pd.k === 'free') {
     const out = [skip];
@@ -296,6 +300,10 @@ function apply(S, a) {
     const pd = S.pending.shift();
     if (a.kind !== 'skip') {
       if (pd.k === 'bonus') applyTurn(S, a);
+      else if (pd.k === 'footdep') {
+        const P = S.P[p]; P.disc.splice(P.disc.lastIndexOf('footman'), 1);
+        S.cells[a.to].unit = { o: p, t: 'footman', c: 1, id: S.nextId++ }; log(S, `${who(p)}: 징집한 보병을 즉시 배치`);
+      }
       else if (pd.k === 'sword') { moveUnit(S, a.from, a.to); log(S, `${who(p)}의 검사가 공격 후 이동`); }
       else if (pd.k === 'bers') {
         const u = S.cells[a.from].unit; u.c--; S.P[u.o].disc.push('berserker');
@@ -312,6 +320,7 @@ function apply(S, a) {
 }
 
 function advance(S) {
+  S.wpTurn = false;
   const o = 1 - S.cur;
   if (S.P[o].hand.length) S.cur = o;
   else if (!S.P[S.cur].hand.length) startRound(S);
@@ -390,7 +399,7 @@ function fc(S) {
   const cells = {}, sc = S.cells;
   for (let i = 0; i < ALLKEYS.length; i++) { const k = ALLKEYS[i], c = sc[k], u = c.unit; cells[k] = { loc: c.loc, ctrl: c.ctrl, unit: u ? { o: u.o, t: u.t, c: u.c, id: u.id } : null }; }
   return { cells, P: S.P.map(P => ({ types: P.types, bag: P.bag.slice(), hand: P.hand.slice(), disc: P.disc.slice(), supply: Object.assign({}, P.supply) })),
-    init: S.init, initClaimed: S.initClaimed, cur: S.cur, round: S.round,
+    init: S.init, initClaimed: S.initClaimed, cur: S.cur, round: S.round, wpTurn: S.wpTurn,
     pending: S.pending.map(x => Object.assign({}, x, x.ids ? { ids: x.ids.slice() } : {})),
     phase: S.phase, winner: S.winner, log: [], nextId: S.nextId, last: null, sim: true, mode: S.mode };
 }
