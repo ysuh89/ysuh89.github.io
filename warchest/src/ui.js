@@ -74,7 +74,7 @@ function renderDraft() {
   const left = d.i < 8 ? d.order.slice(d.i).findIndex(x => x !== turn) : 0;
   const nLeft = left === -1 ? 8 - d.i : left;
   $('#draftInfo').innerHTML = d.i >= 8 ? '<b>드래프트 완료!</b>' :
-    `무작위 8종 중 각자 4종 · ${d.first === 0 ? '내가 먼저' : 'AI가 먼저'} (1-2-2-2-1) · 나중에 고른 쪽이 첫 선공<br><b>${turn === 0 ? `내 차례: ${nLeft}장 고르세요` : 'AI가 고르는 중…'}</b>`;
+    `무작위 8종 중 각자 4종 · ${d.first === 0 ? '내가 먼저' : 'AI가 먼저'} (1-2-2-2-1) · 먼저 고른 쪽이 첫 선공<br><b>${turn === 0 ? `내 차례: ${nLeft}장 고르세요` : 'AI가 고르는 중…'}</b>`;
   $('#draftPicks').innerHTML = [0, 1].map(p => `<div class="dp"><b style="color:${COL[p]}">${p ? 'AI' : '나'}</b>${d.picks[p].map(t => coinHTML(t, 30)).join('')}</div>`).join('');
   $('#draftCards').innerHTML = d.pool.map(t => {
     const u = UNITS[t], o = d.owner[t];
@@ -90,7 +90,7 @@ function renderDraft() {
 function takeDraft(t) { const d = draft; d.owner[t] = d.order[d.i]; d.picks[d.order[d.i]].push(t); d.i++; renderDraft(); draftTick(); }
 function draftTick() {
   const d = draft, tok = aiToken;
-  if (d.i >= 8) { setTimeout(() => tok === aiToken && beginGame(d.picks[0], d.picks[1], 1 - d.first), 900); return; }
+  if (d.i >= 8) { setTimeout(() => tok === aiToken && beginGame(d.picks[0], d.picks[1], d.first), 900); return; }
   if (d.order[d.i] === 1) setTimeout(() => tok === aiToken && takeDraft(aiDraftPick(d.pool.filter(t => d.owner[t] == null))), 600);
 }
 
