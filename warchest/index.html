@@ -829,7 +829,7 @@ function beginGame(mine, theirs, init) {
   if (mode === 'online') netSend({ t: 'state', s: S });
   show('game'); resetSel(); render(); aiTick();
 }
-function resetSel() { sel = { coin: null, unit: null, mode: null, cands: [], picks: 0, choice: null }; }
+function resetSel() { sel = { coin: null, unit: null, mode: null, cands: [], picks: 0, choice: null, moveAct: null, dest: null }; }
 const options = () => S && S.phase === 'play' && S.cur === 0 ? getActions(S) : [];
 const MAN = { move: 1, attack: 1, control: 1 };
 
@@ -844,6 +844,11 @@ function computeView(opts) {
     return { marks, btns, field: f };
   }
   if (sel.mode === 'recruit') return { marks, btns, field: 'rtype' };
+  if (sel.mode === 'charge') { // 기병·창기병: 이동한 뒤 공격할 상대
+    for (const a of sel.cands) add(a.target, 'atk', a);
+    if (sel.moveAct) btns.push({ label: '공격 안 함', cls: 'fd', act: sel.moveAct });
+    return { marks, btns, field: null, charge: true };
+  }
   if (sel.unit) {
     for (const a of opts) {
       if (a.from !== sel.unit) continue;
@@ -856,7 +861,10 @@ function computeView(opts) {
     const bol = opts.find(a => a.kind === 'bolster' && a.unit === sel.unit && (!sel.coin || a.coin === sel.coin));
     if (bol) btns.push({ label: '강화', cls: 'bol', act: bol });
     const tac = opts.filter(a => a.kind === 'tactic' && a.from === sel.unit);
-    for (const a of tac) { const f = a.steps[1]; if (f) add(a[f], f === 'target' ? 'tatk' : f === 'unit' ? 'pick' : 'tmove', a); }
+    for (const a of tac) {
+      if (a.tt === 'cavalry' || a.tt === 'lancer') { add(a.to, 'move', a); continue; } // 이동 칸(하양)에 합쳐서 표시
+      const f = a.steps[1]; if (f) add(a[f], f === 'target' ? 'tatk' : f === 'unit' ? 'pick' : 'tmove', a);
+    }
     const noMap = tac.filter(a => !a.steps[1]); // 보병 전술처럼 고를 칸이 없는 전술만 버튼으로
     if (noMap.length) btns.push({ label: '전술', cls: 'tac', tactic: noMap });
   }
@@ -889,6 +897,9 @@ function onHex(k) {
   const opts = options(), v = computeView(opts), m = v.marks[k];
   if (m) {
     if (v.field) { sel.cands = sel.cands.filter(a => a[v.field] === k); sel.picks++; advanceSteps(); return; }
+    if (v.charge) { doAct(m.acts[0]); return; }
+    const charge = m.acts.filter(a => a.kind === 'tactic' && (a.tt === 'cavalry' || a.tt === 'lancer'));
+    if (charge.length) { sel.mode = 'charge'; sel.cands = charge; sel.moveAct = m.acts.find(a => a.kind === 'move') || null; sel.dest = k; render(); return; }
     const kinds = [...new Set(m.acts.map(a => a.kind))];
     if (kinds.length > 1) { sel.choice = m.acts; render(); return; }
     pickActs(m.acts); return;
@@ -992,9 +1003,14 @@ function render() {
     else if (selectable.has(k)) g += `<circle class="pulse" cx="${x}" cy="${y}" r="${R * 0.84}" fill="none" stroke="#ffd54a" stroke-width="2.5"/>`;
     g += coinG(c.unit.t, x, y, R * 0.68, COL[c.unit.o], c.unit.c);
   }
+  if (sel.mode === 'charge' && sel.unit && sel.dest) {
+    const [ax, ay] = px(sel.unit), [bx, by] = px(sel.dest), cu = S.cells[sel.unit].unit;
+    g += `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#fff" stroke-width="3.5" stroke-dasharray="6 5" stroke-linecap="round"/>`;
+    g += `<g opacity=".6">${coinG(cu.t, bx, by, R * 0.62, COL[0], 0)}</g>`;
+  }
   for (const k in v.marks) {
     const [x, y] = px(k), t = v.marks[k].type;
-    if (t === 'move' || t === 'tmove') g += `<circle class="pulse" cx="${x}" cy="${y}" r="${R * 0.3}" fill="${t === 'move' ? '#3fae4f' : '#8e5bd6'}" stroke="#fff" stroke-width="2.5"/>`;
+    if (t === 'move' || t === 'tmove') g += `<circle class="pulse" cx="${x}" cy="${y}" r="${R * 0.3}" fill="${t === 'move' ? '#ffffff' : '#8e5bd6'}" stroke="${t === 'move' ? '#3a3a3a' : '#fff'}" stroke-width="2.5"/>`;
     else if (t === 'dep') g += `<circle cx="${x}" cy="${y}" r="${R * 0.42}" fill="#2f6fc4dd" stroke="#fff" stroke-width="2.5"/><path d="M${x - 8} ${y}H${x + 8}M${x} ${y - 8}V${y + 8}" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>`;
     else if (t === 'atk' || t === 'tatk') {
       const col = t === 'atk' ? '#e53935' : '#8e5bd6';
@@ -1034,13 +1050,16 @@ function render() {
     } else if (sel.mode === 'recruit') {
       prompt = '징집할 유닛을 고르세요 (버림 더미로 들어가요)';
       btnH = sel.cands.map((a, i) => `<button class="rc" data-rc="${i}">${coinHTML(a.rtype, 28)}<span>${UNITS[a.rtype].ko}<small>보급 ${S.P[0].supply[a.rtype]}</small></span></button>`).join('');
+    } else if (sel.mode === 'charge') {
+      const tt = sel.cands[0].tt;
+      prompt = `${UNITS[tt].ko}: 이동한 뒤 공격할 상대(빨강)를 고르세요` + (sel.moveAct ? ' · 안 치려면 "공격 안 함"' : ' · 2칸 돌격은 공격까지 해야 해요');
     } else if (sel.mode === 'tactic') {
       const f = v.field, tt = sel.cands[0].tt;
       prompt = `${UNITS[tt].ko} 전술: ` + ({ to: '공격 전에 도착할 칸을 고르세요', target: '공격할 상대를 고르세요', unit: '대상 아군을 고르세요' }[f] || '');
     } else if (sel.unit) {
       const u = S.cells[sel.unit].unit;
       const ms = Object.values(v.marks), hasM = ms.some(m => m.type === 'move'), hasA = ms.some(m => m.type === 'atk'), hasT = ms.some(m => m.type === 'tatk' || m.type === 'tmove' || m.type === 'pick');
-      prompt = pp || `${UNITS[u.t].ko}: ` + ([hasM && '초록 = 이동', hasA && '빨강 = 공격', hasT && '보라 = 전술'].filter(Boolean).join(' · ') || '아래에서 행동을 고르세요');
+      prompt = pp || `${UNITS[u.t].ko}: ` + ([hasM && '하양 = 이동', hasA && '빨강 = 공격', hasT && '보라 = 전술'].filter(Boolean).join(' · ') || '아래에서 행동을 고르세요');
     } else if (sel.coin) {
       const dep = Object.values(v.marks).some(m => m.type === 'dep');
       prompt = pp || `${cname(sel.coin)}: ` + (dep ? '파란 + 칸에 배치하거나 ' : '') + '아래에서 행동을 고르세요';
@@ -1113,7 +1132,7 @@ function showEnd() {
 }
 function showRules() {
   modal(`<h3>조작법</h3>
-  <p><b>말 누르기</b> 초록 점 = 이동, 빨간 표적 = 공격. 점령·강화·전술은 아래 버튼. 그 말의 코인이 손에 있어야 해요.</p>
+  <p><b>말 누르기</b> 하얀 점 = 이동, 빨간 표적 = 공격, 보라 = 전술. 기병·창기병은 하얀 점으로 이동한 뒤 칠 상대를 고르거나 "공격 안 함". 점령·강화·전술은 아래 버튼. 그 말의 코인이 손에 있어야 해요.</p>
   <p><b>손의 코인 누르기</b> 파란 + 칸에 배치, 또는 징집·선공 가져오기·패스.</p>
   <p><b>패널</b> 유닛 코인 옆 숫자 = 보급처 남은 수 · 가방 · 버림 더미 · 육각 표지 = 남은 거점 표지(0이 되면 승리). 유닛 코인을 누르면 능력이 나와요.</p>
   <p><b>주황 화살표</b> 상대(AI)가 방금 한 행동이에요.</p>
