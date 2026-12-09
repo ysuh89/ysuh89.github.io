@@ -1,0 +1,17 @@
+{
+  "name": "포인트 오목",
+  "short_name": "포인트 오목",
+  "description": "세 칸을 고르고 포인트를 몰래 걸어 정확히 5목을 먼저 만드는 게임",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#141519",
+  "theme_color": "#141519",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

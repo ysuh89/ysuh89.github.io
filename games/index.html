@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>게임 모음</title>
-<meta name="claude:search" content="직접 만든 웹 게임들을 한곳에 모은 게임 선반 페이지. 여기냥, 수들, 벽바둑, 바둑, 기즈모, 워체스트를 카드로 보여 주고 누르면 바로 플레이한다. 보드게임 상자가 진열된 선반처럼 생긴 게임 런처.">
+<meta name="claude:search" content="직접 만든 웹 게임들을 한곳에 모은 게임 선반 페이지. 여기냥, 수들, 벽바둑, 바둑, 기즈모, 워체스트, 포인트 오목을 카드로 보여 주고 누르면 바로 플레이한다. 보드게임 상자가 진열된 선반처럼 생긴 게임 런처.">
 <meta name="description" content="직접 만든 웹 게임 모음">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2317302f'/%3E%3Ccircle cx='22' cy='22' r='9' fill='%23ff7d73'/%3E%3Ccircle cx='42' cy='22' r='9' fill='%23ffd04a'/%3E%3Ccircle cx='22' cy='42' r='9' fill='%235aa9f2'/%3E%3Ccircle cx='42' cy='42' r='9' fill='%23fff8ea'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gothic+A1:wght@400;700&display=swap">
@@ -55,14 +55,20 @@ gizmos:()=>{const c=['#d9483b','#e8b923','#2f7fd6','#353a44'];let s='<rect width
  s+='<circle r="34" fill="#c5ccd4"/><circle r="12" fill="#6b7480"/></g>';
  return s+[[60,60],[100,50],[70,110],[115,100],[40,140],[95,148]].map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="17" fill="${c[i%4]}"/><circle cx="${x-5}" cy="${y-6}" r="5" fill="#fff" opacity=".45"/>`).join('')},
 warchest:()=>{const co=[['#b8402e','⚔'],['#2f5d8a','♜'],['#6a8f3a','➶'],['#c9962f','♞'],['#6a4a8f','✦']];
- return`<rect width="320" height="180" fill="#5b3a22"/><path d="M0 120h320v60H0z" fill="#46301c"/>`+co.map(([f,g],i)=>{const x=50+i*55,y=i%2?72:100;return`<ellipse cx="${x}" cy="${y+8}" rx="27" ry="8" fill="#2b1c10"/><circle cx="${x}" cy="${y}" r="26" fill="#d9b25c"/><circle cx="${x}" cy="${y}" r="20" fill="${f}"/><text x="${x}" y="${y+8}" text-anchor="middle" font-size="22" fill="#fff8ea">${g}</text>`}).join('')}};
+ return`<rect width="320" height="180" fill="#5b3a22"/><path d="M0 120h320v60H0z" fill="#46301c"/>`+co.map(([f,g],i)=>{const x=50+i*55,y=i%2?72:100;return`<ellipse cx="${x}" cy="${y+8}" rx="27" ry="8" fill="#2b1c10"/><circle cx="${x}" cy="${y}" r="26" fill="#d9b25c"/><circle cx="${x}" cy="${y}" r="20" fill="${f}"/><text x="${x}" y="${y+8}" text-anchor="middle" font-size="22" fill="#fff8ea">${g}</text>`}).join('')},
+pointomok:()=>{let s='<rect width="320" height="180" fill="#141519"/><rect x="60" y="0" width="200" height="180" fill="#d9aa62"/>';for(let i=0;i<10;i++)s+=`<path d="M${70+i*20} 0v180M60 ${10+i*20}h200" stroke="#6e4f26" stroke-width="1.2" opacity=".6"/>`;
+ s+='<rect x="98" y="78" width="124" height="24" rx="8" fill="#e5493a33" stroke="#e5493a" stroke-width="3"/>';
+ const st=[[110,90,0],[130,90,1],[150,90,0],[170,90,0],[190,90,1],[210,90,0],[130,50,0],[170,130,1],[150,130,1],[110,130,0]];
+ s+=st.map(([x,y,w])=>`<circle cx="${x}" cy="${y}" r="8.5" fill="${w?'#f4f1ea':'#121214'}"/>`).join('');
+ return s+[[38,60],[282,120]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="17" fill="#f2c14e" stroke="#a8781a" stroke-width="3"/><circle cx="${x}" cy="${y}" r="9" fill="none" stroke="#a8781a" stroke-width="2.5"/>`).join('')}};
 const G=[
  ['herecat','여기냥','고양이 퍼즐','색깔·행·열마다 고양이 한 마리. 서로 붙지 않게 놓으세요.',['600레벨','힌트','두 마리 모드']],
  ['sudle','수들','수식 맞히기','9칸 수식의 숫자와 기호 자리를 색 힌트로 맞혀요.',['오늘의 문제','온라인 대결']],
  ['wallgo','벽바둑','땅따먹기','말을 움직이고 벽을 세워 더 넓은 땅을 차지하세요.',['컴퓨터 대전','온라인 매칭']],
  ['baduk','바둑','AI 대국','브라우저에서 도는 KataGo와 두고 추천수를 보며 연습해요.',['KataGo','온라인 대국']],
  ['gizmos','기즈모','엔진빌딩','에너지를 모아 기즈모를 짓고 연쇄 반응을 만들어요.',['AI 대전']],
- ['warchest','워체스트','주머니 전략','동전 주머니로 부대를 꺼내 싸우는 2인 전략 게임.',['AI 대전','1:1','드래프트']]];
+ ['warchest','워체스트','주머니 전략','동전 주머니로 부대를 꺼내 싸우는 2인 전략 게임.',['AI 대전','1:1','드래프트']],
+ ['pointomok','포인트 오목','비밀 입찰','세 칸에 포인트를 몰래 걸어 정확히 5목을 먼저 만드세요.',['AI 대전','온라인 매칭']]];
 document.getElementById('grid').innerHTML=G.map(([id,n,k,d,t])=>`<a class="g" href="../${id}/"><span class="art"><svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${ART[id]()}</svg></span><span class="t"><h2>${n}<small>${k}</small></h2><p>${d}</p><span class="tags">${t.map(x=>`<span>${x}</span>`).join('')}</span></span></a>`).join('');
 }
 </script></body></html>
