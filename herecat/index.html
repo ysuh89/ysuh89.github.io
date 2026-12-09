@@ -228,8 +228,8 @@ function win(R1,lv,k0,b,f){box(lv+'단계 성공!',`${R1.s}점`,b,f);const key=r
  const lost=[R1.tl?`시간 ${mmss(R1.t)} −${R1.tl}`:`시간 ${mmss(R1.t)}`,`힌트 ${R1.h}개${R1.h?` −${R1.h*100}`:''}`,`실수 ${R1.m}번${R1.m?` −${R1.m*100}`:''}`].join(' · ');
  const me=R1.first?'처음 깬 레벨이에요.':R1.best?`새 최고 점수예요! (이전 ${R1.prev}점)`:`내 최고 점수는 ${scoreAt(key)}점이에요.`;
  $('ds').innerHTML=`<p class="muted">${lost}</p><p>${me}</p><div class="res" id="dsg"></div>`;const g=$('dsg');
- levelStats(g,k0,lv,key).then(d=>{if(!d)return;if(!d.players){g.innerHTML='<p class="muted">전체 기록에 아직 반영되지 않았어요.</p>';return}const n=Math.max(1,d.players),pos=d.better+1;
-  g.innerHTML=`<div class="big">${d.players}명 중 ${pos}등${d.players>1?` (상위 ${Math.max(1,Math.ceil(pos/n*100))}%)`:''}</div>평균 ${d.avg_score}점 · 평균 ${mmss(d.avg_secs)}`})}
+ levelStats(g,k0,lv,key).then(d=>{if(!d)return;if(!d.players){g.innerHTML='<p class="muted">전체 기록에 아직 반영되지 않았어요.</p>';return}const n=Math.max(1,d.players),pos=(Number(d.better??d.faster)||0)+1;
+  g.innerHTML=`<div class="big">${d.players}명 중 ${pos}등${d.players>1?` (상위 ${Math.max(1,Math.ceil(pos/n*100))}%)`:''}</div>${d.avg_score!=null?`평균 ${d.avg_score}점 · `:''}평균 ${mmss(d.avg_secs||0)}`})}
 function box(t,p,b,f){$('ds').innerHTML='';$('df').innerHTML=CAT;$('dt').textContent=t;$('dp').textContent=p;$('d1').textContent=b;db.f=f;try{if(!$('dlg').open)$('dlg').showModal()}catch(e){$('dlg').setAttribute('open','')}}
 $('d1').onclick=()=>$('dlg').close();
 $('dlg').addEventListener('close',()=>{const f=db.f;db.f=null;if(f)f()});
