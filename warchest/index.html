@@ -532,7 +532,7 @@ function fc(S) {
 }
 const W = { ctrl: 300, c5: 150, coin: 10, unit: 45, stack: 20, onloc: 130, dist: 20, thKill: 35, thHit: 10, thLater: 1, invade: 0, init: 15, guard: 0, race2: 0.5 };
 function evalS(S, p, w = W) {
-  if (w.learned && LW) return evalL(S, p);
+  if (w.learned && LW) return evalL(S, p, w.lw || LW) + (w.fx || w.bs ? bagTerm(S, p, w) : 0);
   if (w.race) return evalR(S, p, w);
   if (S.phase === 'over') return S.winner === p ? 1e7 : S.winner === 1 - p ? -1e7 : 0;
   const units = [unitKeys(S, 0), unitKeys(S, 1)], m = S.cur;
@@ -674,18 +674,37 @@ function feats(S, s, units) {
   let active = 0; for (const c of all) if (onB[c]) active++;
   let deployable = 0; for (const t of P.types) if (!onB[t] && all.includes(t)) deployable++;
   const race = Math.min(raceTime(S, s, 6 - ctrl, units[s]), 400);
-  return [ctrl, ctrl >= 5 ? 1 : 0, race / 10, (tot - 1), units[s].length, boardCoins, onOpen, th1, th2, dsum, active / tot, deployable, S.init === s ? 1 : 0];
+  // 추가 특징: 손 코인으로 바로 점령 가능, 내 거점 압박, 큰 스택, 보급 여력, 남은 손 코인
+  let ctlNow = 0, heavy = 0;
+  for (const k of units[s]) { const u = S.cells[k].unit; if (u.c >= 3) heavy++; if (S.cells[k].loc && S.cells[k].ctrl !== s && P.hand.includes(u.t)) ctlNow++; }
+  let press = 0;
+  for (const L of LOCS) if (S.cells[L].ctrl === s) { for (const k of units[e]) if (DT[k][L] <= 1) { press++; break; } }
+  let sup = 0; for (const t of P.types) sup += P.supply[t];
+  return [ctrl, ctrl >= 5 ? 1 : 0, race / 10, (tot - 1), units[s].length, boardCoins, onOpen, th1, th2, dsum, active / tot, deployable, S.init === s ? 1 : 0,
+    ctlNow, press, heavy, sup, P.hand.length];
 }
 const FEAT_N = 13;
 let LW = [0.86143, 0.28026, -0.06332, -0.01791, 0.36602, -0.01557, 0.28491, -0.03515, 0.05862, -0.1166, 0.67437, 0.02604, -0.09315, 0.0, 0.11461]; // 학습 가중치 (자가대국 약 8,000판으로 학습) (FEAT_N + 2: 특징 차이 + 차례 상호작용)
-function evalL(S, p) {
+// 작은 가방 전략: 주력 유닛 코인 비율(집중도)을 높이고 가방 크기는 작게
+function bagShape(P) {
+  const cnt = {}; let n = 0, mx = 0;
+  for (const arr of [P.hand, P.bag, P.disc]) for (const c of arr) if (c !== 'royal') { cnt[c] = (cnt[c] || 0) + 1; n++; if (cnt[c] > mx) mx = cnt[c]; }
+  return [n ? mx / n : 0, n];
+}
+function bagTerm(S, p, w) {
+  if (S.phase !== 'play') return 0;
+  const a = bagShape(S.P[p]), b = bagShape(S.P[1 - p]);
+  return (w.fx || 0) * (a[0] - b[0]) - (w.bs || 0) * (a[1] - b[1]);
+}
+function evalL(S, p, L = LW) {
   if (S.phase === 'over') return S.winner === p ? 1e7 : S.winner === 1 - p ? -1e7 : 0;
   const units = [unitKeys(S, 0), unitKeys(S, 1)];
   const a = feats(S, p, units), b = feats(S, 1 - p, units);
-  let z = 0; for (let i = 0; i < FEAT_N; i++) z += LW[i] * (a[i] - b[i]);
+  let z = 0; for (let i = 0; i < FEAT_N; i++) z += L[i] * (a[i] - b[i]);
   // 차례인 쪽은 위협을 실행할 수 있음
   const tm = S.cur === p ? 1 : -1;
-  z += LW[FEAT_N] * tm * ((b[7] + b[8]) - (a[7] + a[8])) + LW[FEAT_N + 1] * tm;
+  z += L[FEAT_N] * tm * ((b[7] + b[8]) - (a[7] + a[8])) + L[FEAT_N + 1] * tm;
+  for (let j = FEAT_N + 2; j < L.length; j++) { const i = j - 2; z += L[j] * (a[i] - b[i]); } // 추가 특징
   return z * 100;
 }
 
@@ -706,7 +725,7 @@ function pvs(T, p, depth, beams, w, alpha, beta) {
     return v;
   }
 }
-const STRONG = { learned: true };
+const STRONG = { learned: true, fx: 40 }; // fx: 작은 가방(주력 유닛 집중) 전략 가중치
 function aiDeep(S, cfg = {}) {
   const w = cfg.w || STRONG, K = cfg.samples || 6, depth = cfg.depth || 4, rootK = cfg.rootK || 14;
   const beams = cfg.beams || { 2: 6, 3: 5, 4: 6, 5: 4 };
