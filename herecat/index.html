@@ -23,16 +23,19 @@ main{max-width:540px;margin:auto;padding:8px 16px calc(110px + env(safe-area-ins
 header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 h1{font-size:30px}
 #lives{display:flex;gap:4px}#lives svg{width:30px;height:30px}#lives .off{opacity:.2}
-.lv{display:flex;align-items:center;justify-content:space-between;background:var(--deep);border-radius:14px}
-.lv button{min-width:48px;min-height:44px;border-radius:10px}
 .mode{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .mode button{min-height:44px;border-radius:12px;background:var(--deep)}
 .mode button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
-.lv button:disabled{opacity:.3}
-#pick{padding:0 14px;font-size:20px}
+.lv{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 12px;width:100%;min-height:62px;padding:6px 16px;border-radius:14px;background:#ffd04a;color:var(--ink);text-align:left;box-shadow:0 4px 0 #b8860b}
+.lv .ln{font-size:19px;line-height:1}.lv .ln b{font-weight:400;font-size:38px;margin-left:4px;font-variant-numeric:tabular-nums}
+.lv .sz{font-size:15px;line-height:1.25}.lv .bar{display:block;height:7px;margin-top:5px;border-radius:9px;background:#26201c26;overflow:hidden}.lv .bar i{display:block;height:100%;background:var(--ink);border-radius:9px}
+.lv .chev{font-size:15px;white-space:nowrap}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
+#board.win .c[data-k=c] svg{animation:hop .5s ease-in-out 2 both;animation-delay:calc(var(--d)*60ms)}
+@keyframes hop{50%{transform:translateY(-22%) rotate(-8deg) scale(1.12)}}
 #time{font-variant-numeric:tabular-nums}
 .rules{margin:0;text-align:center;font-size:15px;line-height:1.3}
-#board{width:min(100%,max(270px,calc(100svh - 345px)));justify-self:center;display:grid;aspect-ratio:1;background:var(--paper);padding:7px;border-radius:16px;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 7px 0 var(--deep)}
+#board{width:min(100%,max(270px,calc(100svh - 360px)));justify-self:center;display:grid;aspect-ratio:1;background:var(--paper);padding:7px;border-radius:16px;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 7px 0 var(--deep)}
 .c{position:relative;background:var(--k);border:0 solid var(--paper);width:100%;height:100%;display:block;touch-action:none}
 .c::before{content:'';position:absolute;inset:2px;border:1.5px dashed #26201c30;border-radius:4px}
 .c .x::before,.c .x::after{content:'';position:absolute;left:30%;right:30%;top:calc(50% - 1.5px);height:3px;border-radius:2px;background:#26201cb8;transform:rotate(45deg)}
@@ -77,13 +80,13 @@ dialog input{width:100px;font:inherit;padding:8px;border:2px solid var(--bg);bor
 </style></head><body><main>
 <header><h1>여기냥</h1><span id="time">0:00</span><div id="lives"></div><button id="recb">기록</button></header>
 <div class="mode"><button id="k1">한 마리씩</button><button id="k2">두 마리씩</button></div>
-<div class="lv"><button id="prev" aria-label="이전 레벨">◀</button><button id="pick"></button><button id="next" aria-label="다음 레벨">▶</button></div>
+<button class="lv" id="pick"></button>
 <p class="rules">색깔·행·열마다 <span class="kn"></span>, 대각선도 붙으면 안 돼요</p>
 <div id="board"></div>
 <div class="tools"><button id="hint">힌트</button><button id="auto">자동 ✕</button><button id="clr">✕ 지우기</button><button id="re">다시</button></div>
 <div id="say" aria-live="polite"></div>
 </main>
-<dialog id="dlg"><div id="df"></div><h2 id="dt"></h2><p id="dp"></p><div id="ds"></div><button id="d1"></button><button id="d2">닫기</button></dialog>
+<dialog id="dlg"><div id="df"></div><h2 id="dt"></h2><p id="dp"></p><div id="ds"></div><button id="d1"></button></dialog><canvas id="fx" aria-hidden="true"></canvas>
 <dialog id="lvd"><h2>레벨 선택</h2><p class="muted">초록색은 깬 레벨이에요. 레벨은 순서대로 열려요.</p><div class="go" id="go"></div><div id="lg"></div><label>레벨 <input id="lin" type="number" inputmode="numeric" min="1"></label><button id="lgo">이 레벨로</button><button id="lx">닫기</button></dialog>
 <dialog id="std"><h2 id="sth">내 기록</h2><div class="sum" id="sum"></div><table class="rk" id="bys"></table>
 <div class="tabs2" id="tabs"><button data-t="lv">이 레벨 순위</button><button data-t="all">전체 순위</button><button data-t="me">닉네임</button></div>
@@ -192,15 +195,26 @@ function draw(){const n=G.n;
   b.setAttribute('aria-label',`${(i/n|0)+1}행 ${i%n+1}열 ${cname(G.reg[i])}${cat?' 고양이':x?' 가위표':''}`)});
  $('lives').innerHTML=[0,1,2].map(k=>`<span class="${k<S.lives?'':'off'}">${YARN}</span>`).join('');
  $('lives').setAttribute('aria-label',`기회 ${S.lives}번`);
- $('pick').textContent=`레벨 ${S.level} / ${last()} (${n}×${n}) ▾`;$('prev').disabled=S.level<2;$('next').disabled=S.level>=maxOpen();
+ {const done=Object.keys(REC.r).filter(x=>x.startsWith(K+':')).length;
+  $('pick').innerHTML=`<span class="ln">레벨<b>${S.level}</b></span><span class="sz">${n}×${n} · ${done}/${last()} 깸<span class="bar"><i style="width:${(done/last()*100).toFixed(1)}%"></i></span></span><span class="chev">레벨 ▾</span>`;
+  $('pick').setAttribute('aria-label',`레벨 ${S.level}, ${n}×${n}, ${last()}개 중 ${done}개 깸. 레벨 선택 열기`)}
  [1,2].forEach(k=>$('k'+k).setAttribute('aria-pressed',k===K));document.querySelectorAll('.kn').forEach(e=>e.textContent=K===1?'한 마리':'두 마리');
  $('auto').setAttribute('aria-pressed',auto);tick(0)}
 function tick(d){if(S&&!S.done&&!document.hidden&&!$('dlg').open&&!$('lvd').open&&!$('std').open)S.t+=d;$('time').textContent=`${S.t/60|0}:${String(S.t%60).padStart(2,'0')}`}
 function clearHint(){hl=[];pend=null;bad=fresh=-1;armed=false}
-function finish(f){const s=S;db.end=()=>{if(S===s)f()};setTimeout(()=>{if(!$('dlg').open)db.end()},500)}
+function finish(f,ms=500){const s=S;db.end=()=>{if(S===s)f()};setTimeout(()=>{if(!$('dlg').open)db.end()},ms)}
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function party(){[...B.children].filter(c=>c.dataset.k==='c').forEach((c,i)=>c.style.setProperty('--d',i));B.classList.add('win');setTimeout(()=>B.classList.remove('win'),2200);
+ if(calm)return;const cv=$('fx'),W=cv.width=innerWidth,H=cv.height=innerHeight,x=cv.getContext('2d'),C=COL.map(c=>c[0]).concat('#fff8ea','#f08a2e');
+ const ps=[];for(const sx of[.15,.85])for(let i=0;i<70;i++){const a=-Math.PI/2+(sx<.5?.45:-.45)+(Math.random()-.5)*.9,v=(9+Math.random()*9)*Math.min(1.3,H/700);
+  ps.push({x:W*sx,y:H*.95,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:Math.random()*6,s:5+Math.random()*6,c:C[Math.random()*C.length|0],w:Math.random()*.3,k:Math.random()<.25})}
+ const t0=performance.now();(function f(t){const k=(t-t0)/1000;x.clearRect(0,0,W,H);
+  for(const p of ps){p.vy+=.32;p.vx*=.985;p.vy*=.985;p.x+=p.vx;p.y+=p.vy;p.r+=p.w;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.globalAlpha=Math.max(0,1-Math.max(0,k-1.6)/.8);
+   if(p.k){x.beginPath();x.arc(0,0,p.s*.6,0,7);x.fill()}else x.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);x.restore()}
+  if(k<2.4)requestAnimationFrame(f);else x.clearRect(0,0,W,H)})(t0)}
 function putCat(i){clearHint();if(S.done||S.cats.includes(i))return;
  if(catOk(i)){S.cats.push(i);reshut();S.x=S.x.filter(x=>x!==i);fresh=i;
-  if(S.cats.length===G.n*K){S.done=true;const R1=record(),lv=S.level,k0=K;save();draw();say('모두 찾았어요!');return finish(()=>win(R1,lv,k0,S.level<last()?'다음 레벨':'처음 레벨부터',()=>start(S.level<last()?S.level+1:1)))}
+  if(S.cats.length===G.n*K){S.done=true;const R1=record(),lv=S.level,k0=K;save();draw();say('모두 찾았어요!');party();return finish(()=>win(R1,lv,k0,S.level<last()?'다음 레벨로':'처음 레벨부터',()=>start(S.level<last()?S.level+1:1)),calm?500:1300)}
   say(`맞았어요! ${G.n*K-S.cats.length}마리 남았어요.`)}
  else{S.lives--;bad=i;if(!S.x.includes(i))S.x.push(i);say('여기는 아니에요. 털실 하나를 잃었어요.');
   if(S.lives<=0){S.done=true;save();draw();const l=S.level;return finish(()=>box('털실이 다 떨어졌어요','같은 레벨을 다시 풀어 볼까요?','다시 하기',()=>start(l)))}}
@@ -210,8 +224,9 @@ function win(R1,lv,k0,b,f){box(lv+'단계 성공!',`${mmss(R1.t)} · 힌트 ${R1
  ds.innerHTML=`<p>${me}</p><div class="res" id="dsg"></div>`;const g=$('dsg');
  levelStats(g,k0,lv,REC.r[rk(k0,lv)][0]).then(d=>{if(!d)return;if(!d.players){g.innerHTML='<p class="muted">전체 기록에 아직 반영되지 않았어요.</p>';return}const n=Math.max(1,d.players),pos=d.faster+1;
   g.innerHTML=`<div class="big">${d.players}명 중 ${pos}등${d.players>1?` (상위 ${Math.max(1,Math.ceil(pos/n*100))}%)`:''}</div>전체 평균 ${mmss(d.avg_secs)} · 힌트 평균 ${d.avg_hints}개`})}
-function box(t,p,b,f){$('ds').innerHTML='';$('df').innerHTML=CAT;$('dt').textContent=t;$('dp').textContent=p;$('d1').textContent=b;db.f=f;try{$('dlg').showModal()}catch(e){$('dlg').setAttribute('open','')}}
-$('d1').onclick=()=>{$('dlg').close();db.f()};$('d2').onclick=()=>{$('dlg').close();say(S.lives>0?'모두 찾았어요! 판을 누르면 다음 레벨로 갈 수 있어요.':'판을 누르면 다시 할 수 있어요.')};
+function box(t,p,b,f){$('ds').innerHTML='';$('df').innerHTML=CAT;$('dt').textContent=t;$('dp').textContent=p;$('d1').textContent=b;db.f=f;try{if(!$('dlg').open)$('dlg').showModal()}catch(e){$('dlg').setAttribute('open','')}}
+$('d1').onclick=()=>$('dlg').close();
+$('dlg').addEventListener('close',()=>{const f=db.f;db.f=null;if(f)f()});
 const mark=(i,on)=>{if(S.cats.includes(i)||(auto&&dead(i)))return;S.x=S.x.filter(x=>x!==i);if(on)S.x.push(i)};
 const B=$('board');
 B.onpointerdown=e=>{const b=e.target.closest('.c');if(S.done){e.preventDefault();if(!$('dlg').open&&db.end&&performance.now()-lastTap.t>900)db.end();return}if(!b)return;e.preventDefault();const i=+b.dataset.i,now=performance.now();
@@ -240,7 +255,6 @@ $('hint').onclick=()=>{if(S.done)return db.end&&!$('dlg').open&&db.end();
 $('auto').onclick=()=>{auto=!auto;clearHint();save();draw()};
 $('clr').onclick=()=>{if(S.done)return;S.x=[];clearHint();save();draw()};
 $('re').onclick=()=>{if(!armed&&!S.done){clearHint();armed=true;draw();return say('한 번 더 누르면 이 레벨을 처음부터 시작해요.')}start(S.level)};
-$('prev').onclick=()=>S.level>1&&start(S.level-1);$('next').onclick=()=>S.level<maxOpen()&&start(S.level+1);
 let pickSize=0;
 function drawPick(){const st=STEPS[K],cur=sizeAt(K,S.level),op=maxOpen();if(!pickSize)pickSize=cur;
  $('go').innerHTML=st.map(([n,l],i)=>{const e=(st[i+1]?st[i+1][1]:last()+1)-1;let c=0;for(let x=l;x<=e;x++)if(REC.r[rk(K,x)])c++;
