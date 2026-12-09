@@ -89,7 +89,7 @@ dialog input{width:100px;font:inherit;padding:8px;border:2px solid var(--bg);bor
 </main>
 <dialog id="dlg"><div id="df"></div><h2 id="dt"></h2><p id="dp"></p><div id="ds"></div><button id="d1"></button></dialog><canvas id="fx" aria-hidden="true"></canvas>
 <dialog id="lvd"><h2>레벨 선택</h2><p class="muted">깬 레벨은 다시 풀 수 있어요. 새 레벨은 깰 때마다 하나씩 열려요.</p><div class="go" id="go"></div><div id="lg"></div><label>레벨 <input id="lin" type="number" inputmode="numeric" min="1"></label><button id="lgo">이 레벨로</button><button id="lx">닫기</button></dialog>
-<dialog id="std"><h2 id="sth">내 기록</h2><div class="sum" id="sum"></div><p class="muted">점수는 1000점에서 힌트·실수 하나마다 −100, 기준 시간보다 늦으면 최대 −400이에요.</p><table class="rk" id="bys"></table>
+<dialog id="std"><h2 id="sth">내 기록</h2><div class="sum" id="sum"></div><p class="muted">점수는 1000점에서 1초마다 조금씩(큰 판일수록 적게), 힌트·실수 하나마다 100점씩 빠져요. <span id="rate"></span></p><table class="rk" id="bys"></table>
 <div class="tabs2" id="tabs"><button data-t="lv">이 레벨 순위</button><button data-t="all">전체 순위</button><button data-t="me">닉네임</button></div>
 <div id="tab"></div><button id="stx">닫기</button></dialog>
 <script>
@@ -162,10 +162,10 @@ async function api(fn,body,method='POST'){const ctl=new AbortController(),to=set
  try{const r=await fetch(`${SB}/rest/v1/${fn}`,{method,signal:ctl.signal,headers:{apikey:SBK,Authorization:'Bearer '+SBK,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(body)});
   if(!r.ok)throw Error(r.status);const t=await r.text();return t?JSON.parse(t):null}finally{clearTimeout(to)}}
 async function flush(){if(!REC.q.length)return;const q=REC.q.map(r=>r.score==null?{...r,score:scoreOf(r.mode,r.level,r.secs,r.hints,r.mistakes).s}:r);try{await api('herecat_clears',q);REC.q=REC.q.slice(q.length);saveRec()}catch(e){}}
-// score: 1000, minus 100 per hint and per mistake, minus up to 400 for time past the size's par
-const par=(k,l)=>{const n=sizeAt(k,l);return Math.round(n*n*(k===1?1.6:3.2))};
-const scoreOf=(k,l,t,h,m)=>{const p=par(k,l),tl=t<=p?0:Math.min(400,Math.round(400*(t-p)/(2*p)));return{s:Math.max(100,1000-tl-100*h-100*m),tl,p}};
-const scoreAt=key=>{const e=REC.r[key];if(!e)return 0;if(e[4]==null){const[k,l]=key.split(':').map(Number);e[4]=scoreOf(k,l,e[0],e[1],e[2]).s}return e[4]};
+// score: 1000, minus time (per second, less on bigger boards), minus 100 per hint and per mistake. Same formula as herecat_score in SQL.
+const rateOf=(k,l)=>{const n=sizeAt(k,l);return(k===1?75:37.5)/(n*n)};
+const scoreOf=(k,l,t,h,m)=>{const r=rateOf(k,l);return{s:Math.max(100,Math.round(1000-t*r-100*h-100*m)),tl:Math.round(t*r),r}};
+const scoreAt=key=>{const e=REC.r[key];if(!e)return 0;const[k,l]=key.split(':').map(Number);return scoreOf(k,l,e[0],e[1],e[2]).s};
 function record(){const key=rk(K,S.level),old=REC.r[key],m=3-S.lives,h=S.h||0,t=Math.max(1,S.t),sc=scoreOf(K,S.level,t,h,m),os=old?scoreAt(key):0;
  const best=!old||sc.s>os||(sc.s===os&&t<old[0]);
  REC.r[key]=best?[t,h,m,(old?old[3]:0)+1,sc.s]:[old[0],old[1],old[2],old[3]+1,os];
@@ -225,7 +225,7 @@ function putCat(i){clearHint();if(S.done||S.cats.includes(i))return;
   if(S.lives<=0){S.done=true;save();draw();const l=S.level;return finish(()=>box('털실이 다 떨어졌어요','같은 레벨을 다시 풀어 볼까요?','다시 하기',()=>start(l)))}}
  save();draw()}
 function win(R1,lv,k0,b,f){box(lv+'단계 성공!',`${R1.s}점`,b,f);const key=rk(k0,lv);
- const lost=[R1.tl?`시간 ${mmss(R1.t)} −${R1.tl}`:`시간 ${mmss(R1.t)}`,`힌트 ${R1.h}개${R1.h?` −${R1.h*100}`:''}`,`실수 ${R1.m}번${R1.m?` −${R1.m*100}`:''}`].join(' · ');
+ const lost=[`시간 ${mmss(R1.t)} −${R1.tl}`,`힌트 ${R1.h}개${R1.h?` −${R1.h*100}`:''}`,`실수 ${R1.m}번${R1.m?` −${R1.m*100}`:''}`].join(' · ');
  const me=R1.first?'처음 깬 레벨이에요.':R1.best?`새 최고 점수예요! (이전 ${R1.prev}점)`:`내 최고 점수는 ${scoreAt(key)}점이에요.`;
  $('ds').innerHTML=`<p class="muted">${lost}</p><p>${me}</p><div class="res" id="dsg"></div>`;const g=$('dsg');
  levelStats(g,k0,lv,key).then(d=>{if(!d)return;if(!d.players){g.innerHTML='<p class="muted">전체 기록에 아직 반영되지 않았어요.</p>';return}const n=Math.max(1,d.players),pos=(Number(d.better??d.faster)||0)+1;
@@ -275,6 +275,7 @@ $('lgo').onclick=()=>{const l=parseInt($('lin').value)||1,op=maxOpen();$('lvd').
 let tabNow='lv';
 function drawStats(){const ks=Object.keys(REC.r).filter(x=>x.startsWith(K+':')),v=ks.map(x=>REC.r[x]),n=v.length,avg=a=>n?a/n:0;
  $('sth').textContent=`내 기록 (${K===1?'한 마리씩':'두 마리씩'})`;
+ $('rate').textContent=`지금 판(${G.n}×${G.n})은 1초에 ${rateOf(K,S.level).toFixed(1)}점씩 빠져요.`;
  $('sum').innerHTML=[[n,'깬 레벨'],[n?Math.round(avg(ks.reduce((s,x)=>s+scoreAt(x),0))):'-','평균 점수'],[n?mmss(Math.round(avg(v.reduce((s,x)=>s+x[0],0)))):'-','평균 시간'],[v.filter(x=>!x[1]&&!x[2]).length,'힌트·실수 없이']].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('');
  const rows=STEPS[K].map(([sz])=>{const kk=ks.filter(x=>sizeAt(K,+x.split(':')[1])===sz),w=kk.map(x=>REC.r[x]);w.sc=Math.round(kk.reduce((s,x)=>s+scoreAt(x),0)/(kk.length||1));return[sz,w]}).filter(r=>r[1].length);
  $('bys').innerHTML=rows.length?'<tr><th>크기</th><th>깬 레벨</th><th>평균 점수</th><th>평균 시간</th></tr>'+rows.map(([sz,w])=>`<tr><td>${sz}×${sz}</td><td class="n">${w.length}</td><td class="n">${w.sc}</td><td>${mmss(Math.round(w.reduce((s,x)=>s+x[0],0)/w.length))}</td></tr>`).join(''):'';

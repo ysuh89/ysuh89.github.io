@@ -129,3 +129,23 @@ returns json language sql stable as $$
   );
 $$;
 grant execute on function public.herecat_board(int, uuid) to anon, authenticated;
+-- 여기냥 점수 v2: 초당 감점. 점수는 서버가 직접 계산해요.
+create or replace function public.herecat_score(p_mode int, p_level int, p_secs int, p_hints int, p_mistakes int)
+returns int language sql immutable as $$
+  select greatest(100, round(1000 - p_secs * (case when p_mode = 1 then 75.0 else 37.5 end) / (n * n)
+                                    - 100 * p_hints - 100 * p_mistakes))::int
+  from (select case when p_mode = 1 then
+                 case when p_level <= 5 then 5 when p_level <= 15 then 6 when p_level <= 35 then 7
+                      when p_level <= 65 then 8 when p_level <= 100 then 9 when p_level <= 300 then 10
+                      when p_level <= 400 then 11 else 12 end
+               else case when p_level <= 30 then 8 when p_level <= 60 then 9 else 10 end end as n) s
+$$;
+create or replace function public.herecat_set_score() returns trigger language plpgsql as $$
+begin
+  new.score := public.herecat_score(new.mode, new.level, new.secs, new.hints, new.mistakes);
+  return new;
+end $$;
+drop trigger if exists herecat_score on public.herecat_clears;
+create trigger herecat_score before insert or update on public.herecat_clears
+  for each row execute function public.herecat_set_score();
+update public.herecat_clears set score = public.herecat_score(mode, level, secs, hints, mistakes);
