@@ -55,7 +55,8 @@ h1{font-size:30px}
 #recb{min-height:44px;padding:0 12px;border-radius:12px;background:var(--deep);font-size:16px}
 dialog{max-height:calc(100svh - 24px);overflow:auto;border-radius:20px;background:var(--paper);color:var(--ink);padding:24px;width:min(360px,calc(100vw - 32px));text-align:center}
 dialog::backdrop{background:#061a1ecc}
-dialog h2{font-size:34px;margin:6px 0}dialog svg{width:120px}
+dialog h2{font-size:34px;margin:6px 0}
+#dp{font-size:30px;margin:0;color:#c2410c}dialog svg{width:120px}
 dialog button{min-height:48px;border-radius:12px;background:var(--bg);color:var(--paper);width:100%;margin-top:8px}
 .go{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.go button{margin:0}
 .sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
@@ -88,7 +89,7 @@ dialog input{width:100px;font:inherit;padding:8px;border:2px solid var(--bg);bor
 </main>
 <dialog id="dlg"><div id="df"></div><h2 id="dt"></h2><p id="dp"></p><div id="ds"></div><button id="d1"></button></dialog><canvas id="fx" aria-hidden="true"></canvas>
 <dialog id="lvd"><h2>레벨 선택</h2><p class="muted">깬 레벨은 다시 풀 수 있어요. 새 레벨은 깰 때마다 하나씩 열려요.</p><div class="go" id="go"></div><div id="lg"></div><label>레벨 <input id="lin" type="number" inputmode="numeric" min="1"></label><button id="lgo">이 레벨로</button><button id="lx">닫기</button></dialog>
-<dialog id="std"><h2 id="sth">내 기록</h2><div class="sum" id="sum"></div><table class="rk" id="bys"></table>
+<dialog id="std"><h2 id="sth">내 기록</h2><div class="sum" id="sum"></div><p class="muted">점수는 1000점에서 힌트·실수 하나마다 −100, 기준 시간보다 늦으면 최대 −400이에요.</p><table class="rk" id="bys"></table>
 <div class="tabs2" id="tabs"><button data-t="lv">이 레벨 순위</button><button data-t="all">전체 순위</button><button data-t="me">닉네임</button></div>
 <div id="tab"></div><button id="stx">닫기</button></dialog>
 <script>
@@ -160,19 +161,23 @@ const sizeAt=(k,l)=>STEPS[k].filter(s=>l>=s[1]).pop()[0];
 async function api(fn,body,method='POST'){const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),8000);
  try{const r=await fetch(`${SB}/rest/v1/${fn}`,{method,signal:ctl.signal,headers:{apikey:SBK,Authorization:'Bearer '+SBK,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(body)});
   if(!r.ok)throw Error(r.status);const t=await r.text();return t?JSON.parse(t):null}finally{clearTimeout(to)}}
-async function flush(){if(!REC.q.length)return;const q=REC.q.slice();try{await api('herecat_clears',q);REC.q=REC.q.slice(q.length);saveRec()}catch(e){}}
-function record(){const key=rk(K,S.level),old=REC.r[key],m=3-S.lives,h=S.h||0,t=Math.max(1,S.t);
- const best=!old||t<old[0]||(t===old[0]&&h<old[1]);
- REC.r[key]=best?[t,h,m,(old?old[3]:0)+1]:[old[0],old[1],old[2],old[3]+1];
- REC.q.push({uid:REC.uid,nick:REC.nick,mode:K,level:S.level,secs:Math.min(t,86400),hints:Math.min(h,999),mistakes:m});
- if(REC.q.length>200)REC.q=REC.q.slice(-200);saveRec();return{t,h,m,best:!!old&&best,first:!old,prev:old&&old[0]}}
-async function levelStats(el,k,l,mine){el.innerHTML='<p class="muted">전체 기록을 불러오는 중…</p>';
- try{await flush();const d=await api('rpc/herecat_level',{p_mode:k,p_level:l,p_secs:mine??null,p_uid:REC.uid});return d}
+async function flush(){if(!REC.q.length)return;const q=REC.q.map(r=>r.score==null?{...r,score:scoreOf(r.mode,r.level,r.secs,r.hints,r.mistakes).s}:r);try{await api('herecat_clears',q);REC.q=REC.q.slice(q.length);saveRec()}catch(e){}}
+// score: 1000, minus 100 per hint and per mistake, minus up to 400 for time past the size's par
+const par=(k,l)=>{const n=sizeAt(k,l);return Math.round(n*n*(k===1?1.6:3.2))};
+const scoreOf=(k,l,t,h,m)=>{const p=par(k,l),tl=t<=p?0:Math.min(400,Math.round(400*(t-p)/(2*p)));return{s:Math.max(100,1000-tl-100*h-100*m),tl,p}};
+const scoreAt=key=>{const e=REC.r[key];if(!e)return 0;if(e[4]==null){const[k,l]=key.split(':').map(Number);e[4]=scoreOf(k,l,e[0],e[1],e[2]).s}return e[4]};
+function record(){const key=rk(K,S.level),old=REC.r[key],m=3-S.lives,h=S.h||0,t=Math.max(1,S.t),sc=scoreOf(K,S.level,t,h,m),os=old?scoreAt(key):0;
+ const best=!old||sc.s>os||(sc.s===os&&t<old[0]);
+ REC.r[key]=best?[t,h,m,(old?old[3]:0)+1,sc.s]:[old[0],old[1],old[2],old[3]+1,os];
+ REC.q.push({uid:REC.uid,nick:REC.nick,mode:K,level:S.level,secs:Math.min(t,86400),hints:Math.min(h,999),mistakes:m,score:sc.s});
+ if(REC.q.length>200)REC.q=REC.q.slice(-200);saveRec();return{t,h,m,...sc,best:!!old&&best,first:!old,prev:os}}
+async function levelStats(el,k,l,key){el.innerHTML='<p class="muted">전체 기록을 불러오는 중…</p>';
+ try{await flush();const d=await api('rpc/herecat_level',{p_mode:k,p_level:l,p_score:REC.r[key]?scoreAt(key):null,p_secs:REC.r[key]?REC.r[key][0]:null,p_uid:REC.uid});return d}
  catch(e){el.innerHTML='<p class="muted">전체 기록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>';return null}}
 function rankTable(top,cols){return top.length?`<table class="rk"><tr>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr>${top.map((r,i)=>`<tr class="${r.me?'me':''}">${cols.map(c=>`<td class="${c[2]||''}">${c[1](r,i)}</td>`).join('')}</tr>`).join('')}</table>`:'<p class="muted">아직 기록이 없어요. 첫 번째가 되어 보세요!</p>'}
 const who=r=>esc(r.nick||'익명 고양이')+(r.me?' (나)':'');
-async function showLevelRank(el,k,l){const mine=REC.r[rk(k,l)],d=await levelStats(el,k,l,mine&&mine[0]);if(!d)return;
- el.innerHTML=`<p class="muted">레벨 ${l} · ${d.players}명 · 평균 ${d.avg_secs!=null?mmss(d.avg_secs):'-'} · 힌트 평균 ${d.avg_hints??'-'}</p>`+rankTable(d.top,[['순위',(r,i)=>i+1],['이름',who],['힌트',r=>r.hints,'n'],['시간',r=>mmss(r.secs)]])}
+async function showLevelRank(el,k,l){const d=await levelStats(el,k,l,rk(k,l));if(!d)return;
+ el.innerHTML=`<p class="muted">레벨 ${l} · ${d.players}명 · 평균 ${d.avg_score??'-'}점 · 평균 ${d.avg_secs!=null?mmss(d.avg_secs):'-'}</p>`+rankTable(d.top,[['순위',(r,i)=>i+1],['이름',who],['점수',r=>r.score,'n'],['시간',r=>mmss(r.secs)]])}
 
 const pack=()=>({v:2,k:K,auto,g:{...saved,[K]:S},rec:REC});
 const save=()=>{saved[K]=S;try{localStorage.setItem(KEY,JSON.stringify(pack()))}catch(e){}};
@@ -219,11 +224,12 @@ function putCat(i){clearHint();if(S.done||S.cats.includes(i))return;
  else{S.lives--;bad=i;if(!S.x.includes(i))S.x.push(i);say('여기는 아니에요. 털실 하나를 잃었어요.');
   if(S.lives<=0){S.done=true;save();draw();const l=S.level;return finish(()=>box('털실이 다 떨어졌어요','같은 레벨을 다시 풀어 볼까요?','다시 하기',()=>start(l)))}}
  save();draw()}
-function win(R1,lv,k0,b,f){box(lv+'단계 성공!',`${mmss(R1.t)} · 힌트 ${R1.h}개 · 실수 ${R1.m}번`,b,f);
- const ds=$('ds'),me=R1.first?'처음 깬 레벨이에요.':R1.best?`새 최고 기록이에요! (이전 ${mmss(R1.prev)})`:`내 최고 기록은 ${mmss(REC.r[rk(k0,lv)][0])}이에요.`;
- ds.innerHTML=`<p>${me}</p><div class="res" id="dsg"></div>`;const g=$('dsg');
- levelStats(g,k0,lv,REC.r[rk(k0,lv)][0]).then(d=>{if(!d)return;if(!d.players){g.innerHTML='<p class="muted">전체 기록에 아직 반영되지 않았어요.</p>';return}const n=Math.max(1,d.players),pos=d.faster+1;
-  g.innerHTML=`<div class="big">${d.players}명 중 ${pos}등${d.players>1?` (상위 ${Math.max(1,Math.ceil(pos/n*100))}%)`:''}</div>전체 평균 ${mmss(d.avg_secs)} · 힌트 평균 ${d.avg_hints}개`})}
+function win(R1,lv,k0,b,f){box(lv+'단계 성공!',`${R1.s}점`,b,f);const key=rk(k0,lv);
+ const lost=[R1.tl?`시간 ${mmss(R1.t)} −${R1.tl}`:`시간 ${mmss(R1.t)}`,`힌트 ${R1.h}개${R1.h?` −${R1.h*100}`:''}`,`실수 ${R1.m}번${R1.m?` −${R1.m*100}`:''}`].join(' · ');
+ const me=R1.first?'처음 깬 레벨이에요.':R1.best?`새 최고 점수예요! (이전 ${R1.prev}점)`:`내 최고 점수는 ${scoreAt(key)}점이에요.`;
+ $('ds').innerHTML=`<p class="muted">${lost}</p><p>${me}</p><div class="res" id="dsg"></div>`;const g=$('dsg');
+ levelStats(g,k0,lv,key).then(d=>{if(!d)return;if(!d.players){g.innerHTML='<p class="muted">전체 기록에 아직 반영되지 않았어요.</p>';return}const n=Math.max(1,d.players),pos=d.better+1;
+  g.innerHTML=`<div class="big">${d.players}명 중 ${pos}등${d.players>1?` (상위 ${Math.max(1,Math.ceil(pos/n*100))}%)`:''}</div>평균 ${d.avg_score}점 · 평균 ${mmss(d.avg_secs)}`})}
 function box(t,p,b,f){$('ds').innerHTML='';$('df').innerHTML=CAT;$('dt').textContent=t;$('dp').textContent=p;$('d1').textContent=b;db.f=f;try{if(!$('dlg').open)$('dlg').showModal()}catch(e){$('dlg').setAttribute('open','')}}
 $('d1').onclick=()=>$('dlg').close();
 $('dlg').addEventListener('close',()=>{const f=db.f;db.f=null;if(f)f()});
@@ -269,9 +275,9 @@ $('lgo').onclick=()=>{const l=parseInt($('lin').value)||1,op=maxOpen();$('lvd').
 let tabNow='lv';
 function drawStats(){const ks=Object.keys(REC.r).filter(x=>x.startsWith(K+':')),v=ks.map(x=>REC.r[x]),n=v.length,avg=a=>n?a/n:0;
  $('sth').textContent=`내 기록 (${K===1?'한 마리씩':'두 마리씩'})`;
- $('sum').innerHTML=[[n,'깬 레벨'],[n?mmss(Math.round(avg(v.reduce((s,x)=>s+x[0],0)))):'-','평균 시간'],[n?avg(v.reduce((s,x)=>s+x[1],0)).toFixed(1):'-','평균 힌트'],[v.filter(x=>!x[1]&&!x[2]).length,'힌트·실수 없이']].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('');
- const rows=STEPS[K].map(([sz])=>{const w=ks.filter(x=>sizeAt(K,+x.split(':')[1])===sz).map(x=>REC.r[x]);return[sz,w]}).filter(r=>r[1].length);
- $('bys').innerHTML=rows.length?'<tr><th>크기</th><th>깬 레벨</th><th>평균 힌트</th><th>평균 시간</th></tr>'+rows.map(([sz,w])=>`<tr><td>${sz}×${sz}</td><td class="n">${w.length}</td><td class="n">${(w.reduce((s,x)=>s+x[1],0)/w.length).toFixed(1)}</td><td>${mmss(Math.round(w.reduce((s,x)=>s+x[0],0)/w.length))}</td></tr>`).join(''):'';
+ $('sum').innerHTML=[[n,'깬 레벨'],[n?Math.round(avg(ks.reduce((s,x)=>s+scoreAt(x),0))):'-','평균 점수'],[n?mmss(Math.round(avg(v.reduce((s,x)=>s+x[0],0)))):'-','평균 시간'],[v.filter(x=>!x[1]&&!x[2]).length,'힌트·실수 없이']].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('');
+ const rows=STEPS[K].map(([sz])=>{const kk=ks.filter(x=>sizeAt(K,+x.split(':')[1])===sz),w=kk.map(x=>REC.r[x]);w.sc=Math.round(kk.reduce((s,x)=>s+scoreAt(x),0)/(kk.length||1));return[sz,w]}).filter(r=>r[1].length);
+ $('bys').innerHTML=rows.length?'<tr><th>크기</th><th>깬 레벨</th><th>평균 점수</th><th>평균 시간</th></tr>'+rows.map(([sz,w])=>`<tr><td>${sz}×${sz}</td><td class="n">${w.length}</td><td class="n">${w.sc}</td><td>${mmss(Math.round(w.reduce((s,x)=>s+x[0],0)/w.length))}</td></tr>`).join(''):'';
  drawTab()}
 async function drawTab(){document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===tabNow));const el=$('tab');
  if(tabNow==='me'){el.innerHTML=`<label>닉네임 <input id="nick" maxlength="12" autocomplete="nickname" placeholder="익명 고양이"></label><button id="nks">저장</button><p class="muted">순위표에 보이는 이름이에요. 12자까지 쓸 수 있어요.</p>`;$('nick').value=REC.nick;
@@ -279,7 +285,7 @@ async function drawTab(){document.querySelectorAll('#tabs button').forEach(b=>b.
  if(tabNow==='lv')return showLevelRank(el,K,S.level);
  el.innerHTML='<p class="muted">전체 순위를 불러오는 중…</p>';
  try{await flush();const d=await api('rpc/herecat_board',{p_mode:K,p_uid:REC.uid});
-  el.innerHTML=`<p class="muted">깬 레벨 수 순위 · ${d.players}명${d.me?` · 나는 ${d.me.rank}등`:''}</p>`+rankTable(d.top,[['순위',r=>r.rank],['이름',who],['최고 레벨',r=>r.top_level,'n'],['깬 레벨',r=>r.cleared]])}
+  el.innerHTML=`<p class="muted">깬 레벨 수, 같으면 총점 순 · ${d.players}명${d.me?` · 나는 ${d.me.rank}등`:''}</p>`+rankTable(d.top,[['순위',r=>r.rank],['이름',who],['깬 레벨',r=>r.cleared,'n'],['총점',r=>Number(r.total).toLocaleString()]])}
  catch(e){el.innerHTML='<p class="muted">전체 순위를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>'}}
 $('recb').onclick=()=>{drawStats();$('std').showModal()};$('stx').onclick=()=>$('std').close();
 $('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b){tabNow=b.dataset.t;drawTab()}};
