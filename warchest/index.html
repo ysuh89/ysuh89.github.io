@@ -71,11 +71,35 @@ button { font-family:inherit; }
 .mbox h3 { margin:6px 0 2px; color:#f3dfae; }
 .mbox p { margin:3px 0; }
 .mbox button { margin-top:8px; }
+.hero { text-align:center; padding:28px 0 18px; }
+.hero h2 { margin:8px 0 4px; font-family:Georgia, serif; color:#f3dfae; font-size:26px; }
+.big { display:block; width:100%; margin:10px 0; padding:16px; border:none; border-radius:14px; background:var(--gold); color:#2a1d05; text-align:left; font-size:17px; min-height:64px; }
+.big small { display:block; font-size:12px; font-weight:500; opacity:.8; margin-top:2px; }
+.big.alt { background:#2f6fc4; color:#fff; }
+#lobbyBody { text-align:center; }
+.wait { font-size:17px; margin:22px 0 6px; display:flex; align-items:center; justify-content:center; gap:8px; }
+.wait i { width:12px; height:12px; border-radius:50%; background:#3fae4f; animation:blink 1s infinite; }
+.err { color:#ff8a80; margin:22px 0; }
+.ghostb { margin-top:18px; background:transparent; color:var(--ink); border:1px solid #ffffff40; border-radius:10px; padding:11px 22px; font-size:14px; }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute"><symbol id="favsym" viewBox="0 0 64 64"><circle cx="32" cy="32" r="31" fill="#2a2018"/><circle cx="32" cy="32" r="27" fill="#38507f" stroke="#d4a53a" stroke-width="4"/><g transform="translate(13 13) scale(1.58)"><path d="M19.6 1.8L21.6 2.6L10 14.2L9.2 13.4Z" fill="#fff"/><path d="M4.4 1.8L2.4 2.6L14 14.2L14.8 13.4Z" fill="#fff"/><path d="M7.2 11.8L11.4 16M16.8 11.8L12.6 16" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/><path d="M9.2 13.9L5 18.1M14.8 13.9L19 18.1" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/><circle cx="4.4" cy="18.8" r="1.3" fill="#fff"/><circle cx="19.6" cy="18.8" r="1.3" fill="#fff"/></g></symbol></svg>
 <div class="wrap">
-  <header><h1>WAR CHEST</h1><span id="round"></span><span class="sp"></span><button id="btnRules">도움말</button><button id="btnNew">새 게임</button></header>
+  <header><h1>WAR CHEST</h1><span id="round"></span><span class="sp"></span><button id="btnRules">도움말</button><button id="btnNew">홈</button></header>
+  <section id="home">
+    <div class="hero">
+      <svg viewBox="0 0 64 64" width="88" height="88"><use href="#favsym"/></svg>
+      <h2>워체스트</h2>
+      <p class="muted">코인 가방으로 군대를 꾸리는 2인 전략 게임</p>
+    </div>
+    <button class="big" id="btnAi"><b>AI와 대결</b><small>학습된 탐색형 AI</small></button>
+    <button class="big alt" id="btnMatch"><b>빠른 매칭 1:1</b><small>대기 중인 사람과 바로 연결</small></button>
+  </section>
+  <section id="lobby" class="hidden">
+    <div class="hero"><h2>빠른 매칭</h2><p class="muted">대기 중인 상대와 들어온 순서대로 연결해요</p></div>
+    <div id="lobbyBody"></div>
+  </section>
   <section id="draft" class="hidden">
     <h2>유닛 드래프트</h2>
     <div id="draftInfo"></div>
@@ -130,7 +154,7 @@ const UNITS = {
   knight: { n:4, ko:'기사', ab:'기사', en:'Knight', color:'#0a9fd2', attr:'기사는 강화된 유닛에게만 공격받습니다.' },
   lancer: { n:4, ko:'창기병', ab:'창기', en:'Lancer', color:'#df4b3b', tac:'1~2칸 이동한 뒤 공격합니다. 모두 같은 직선 위에서 합니다.', attr:'제약: 전술로만 공격할 수 있습니다.' },
   lightcavalry: { n:5, ko:'경기병', ab:'경기', en:'Light Cavalry', color:'#93b467', tac:'2칸 이동합니다.' },
-  marshall: { n:5, ko:'원수', ab:'원수', en:'Marshal', color:'#c56443', tac:'원수로부터 2칸 이내의 아군 유닛 하나를 고릅니다. 그 유닛이 공격할 수 있다면 공격합니다.' },
+  marshall: { n:5, ko:'사령관', ab:'사령', en:'Marshal', color:'#c56443', tac:'사령관으로부터 2칸 이내의 아군 유닛 하나를 고릅니다. 그 유닛이 공격할 수 있다면 공격합니다.' },
   mercenary: { n:5, ko:'용병', ab:'용병', en:'Mercenary', color:'#942a32', attr:'용병을 징집한 뒤, 보드 위의 용병 유닛으로 기동할 수 있습니다.' },
   pikeman: { n:4, ko:'창병', ab:'창병', en:'Pikeman', color:'#d2ad3c', attr:'인접한 유닛이 창병을 공격하면, 그 유닛의 코인 1개를 제거합니다.' },
   royalguard: { n:5, ko:'근위병', ab:'근위', en:'Royal Guard', color:'#de7774', tac:'왕실 코인을 버려, 근위병을 최대 2칸 이동시켜 내가 점령한 거점으로 보냅니다.', attr:'근위병이 공격받으면, 근위병 유닛 대신 보급처의 근위병 코인을 제거할 수 있습니다.' },
@@ -140,7 +164,7 @@ const UNITS = {
 };
 const UNIT_IDS = Object.keys(UNITS);
 const cname = c => c === 'royal' ? '왕실 코인' : UNITS[c].ko;
-const who = p => p === 0 ? '나' : 'AI';
+const who = p => `{P${p}}`; // 화면에서 '나'/'상대'/'AI'로 바뀜
 
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
@@ -319,7 +343,7 @@ function wpDraw(S, o) {
   if (P.bag.length) {
     const c = P.bag.splice(Math.floor(Math.random() * P.bag.length), 1)[0];
     P.hand.push(c); S.pending.push({ k: 'bonus', coin: c });
-    log(S, `전투사제: ${who(o)}가 코인을 하나 더 뽑음${o === 0 ? ` (${cname(c)})` : ''}`);
+    log(S, `전투사제: ${who(o)}가 코인을 하나 더 뽑음`);
   } else log(S, '전투사제: 가방이 비어 뽑을 코인이 없음');
 }
 function post(S, id, kind) {
@@ -704,7 +728,10 @@ if (typeof module !== 'undefined' && typeof window === 'undefined') module.expor
 const R = 30;
 const $ = s => document.querySelector(s);
 const COL = ['#2f6fc4', '#c4362f'];          // 나 / AI
-let S = null, sel = null, aiBusy = false, draft = null, aiToken = 0, worker = null;
+let S = null, sel = null, aiBusy = false, draft = null, aiToken = 0, worker = null, mode = 'ai';
+const NAME = p => p === 0 ? '나' : mode === 'online' ? '상대' : 'AI';
+const fmtLog = l => l.replace(/\{P0\}/g, '나').replace(/\{P1\}/g, NAME(1));
+function show(id) { for (const x of ['home', 'lobby', 'draft', 'game']) $('#' + x).classList.toggle('hidden', x !== id); }
 
 // ---------- 아이콘 (24x24, 흰색) ----------
 const ST = 'fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
@@ -754,21 +781,23 @@ function markerHTML(p, n, size = 26) {
 }
 
 // ---------- 드래프트 ----------
-function startDraft() {
-  aiToken++; aiBusy = false; endShown = false;
-  const first = Math.random() < 0.5 ? 0 : 1;
+function makeDraft(first) {
   const order = [first, 1 - first, 1 - first, first, first, 1 - first, 1 - first, first];
-  draft = { pool: shuffle(UNIT_IDS.slice()).slice(0, 8), order, i: 0, picks: [[], []], first, owner: {} };
-  S = null; $('#game').classList.add('hidden'); $('#draft').classList.remove('hidden');
-  renderDraft(); draftTick();
+  return { pool: shuffle(UNIT_IDS.slice()).slice(0, 8), order, i: 0, picks: [[], []], first, owner: {} };
 }
+function startDraft() {
+  closeNet(); mode = 'ai'; aiToken++; aiBusy = false; endShown = false;
+  draft = makeDraft(Math.random() < 0.5 ? 0 : 1);
+  S = null; show('draft'); renderDraft(); draftTick();
+}
+function showDraft() { S = null; endShown = false; show('draft'); renderDraft(); draftTick(); }
 function renderDraft() {
   const d = draft, turn = d.order[d.i];
   const left = d.i < 8 ? d.order.slice(d.i).findIndex(x => x !== turn) : 0;
   const nLeft = left === -1 ? 8 - d.i : left;
   $('#draftInfo').innerHTML = d.i >= 8 ? '<b>드래프트 완료!</b>' :
-    `무작위 8종 중 각자 4종 · ${d.first === 0 ? '내가 먼저' : 'AI가 먼저'} (1-2-2-2-1) · 먼저 고른 쪽이 첫 선공<br><b>${turn === 0 ? `내 차례: ${nLeft}장 고르세요` : 'AI가 고르는 중…'}</b>`;
-  $('#draftPicks').innerHTML = [0, 1].map(p => `<div class="dp"><b style="color:${COL[p]}">${p ? 'AI' : '나'}</b>${d.picks[p].map(t => coinHTML(t, 30)).join('')}</div>`).join('');
+    `무작위 8종 중 각자 4종 · ${d.first === 0 ? '내가 먼저' : NAME(1) + '가 먼저'} (1-2-2-2-1) · 먼저 고른 쪽이 첫 선공<br><b>${turn === 0 ? `내 차례: ${nLeft}장 고르세요` : `${NAME(1)}가 고르는 중…`}</b>`;
+  $('#draftPicks').innerHTML = [0, 1].map(p => `<div class="dp"><b style="color:${COL[p]}">${NAME(p)}</b>${d.picks[p].map(t => coinHTML(t, 30)).join('')}</div>`).join('');
   $('#draftCards').innerHTML = d.pool.map(t => {
     const u = UNITS[t], o = d.owner[t];
     return `<div class="card ${o === 0 ? 'mine' : o === 1 ? 'theirs' : d.i >= 8 ? 'out' : ''}" data-t="${t}">
@@ -780,24 +809,31 @@ function renderDraft() {
     takeDraft(t);
   });
 }
-function takeDraft(t) { const d = draft; d.owner[t] = d.order[d.i]; d.picks[d.order[d.i]].push(t); d.i++; renderDraft(); draftTick(); }
+function takeDraft(t) {
+  const d = draft, who = d.order[d.i]; d.owner[t] = who; d.picks[who].push(t); d.i++;
+  if (mode === 'online' && who === 0) netSend({ t: 'draft', d });
+  renderDraft(); draftTick();
+}
 function draftTick() {
   const d = draft, tok = aiToken;
-  if (d.i >= 8) { setTimeout(() => tok === aiToken && beginGame(d.picks[0], d.picks[1], d.first), 900); return; }
-  if (d.order[d.i] === 1) setTimeout(() => tok === aiToken && takeDraft(aiDraftPick(d.pool.filter(t => d.owner[t] == null))), 600);
+  if (d.i >= 8) {
+    if (mode === 'ai' || (net && net.role === 'host')) setTimeout(() => tok === aiToken && beginGame(d.picks[0], d.picks[1], d.first), 900);
+    return;
+  }
+  if (mode === 'ai' && d.order[d.i] === 1) setTimeout(() => tok === aiToken && takeDraft(aiDraftPick(d.pool.filter(t => d.owner[t] == null))), 600);
 }
 
 // ---------- 게임 ----------
 function beginGame(mine, theirs, init) {
-  aiToken++; S = newGame(mine, theirs, init, 'rule');
-  $('#draft').classList.add('hidden'); $('#game').classList.remove('hidden');
-  resetSel(); render(); aiTick();
+  aiToken++; endShown = false; S = newGame(mine, theirs, init, 'rule');
+  if (mode === 'online') netSend({ t: 'state', s: S });
+  show('game'); resetSel(); render(); aiTick();
 }
 function resetSel() { sel = { coin: null, unit: null, mode: null, cands: [], picks: 0, choice: null }; }
 const options = () => S && S.phase === 'play' && S.cur === 0 ? getActions(S) : [];
 const MAN = { move: 1, attack: 1, control: 1 };
 
-function doAct(a) { resetSel(); apply(S, a); render(); aiTick(); }
+function doAct(a) { resetSel(); apply(S, a); if (mode === 'online') netSend({ t: 'state', s: S }); render(); aiTick(); }
 
 function computeView(opts) {
   const marks = {}, btns = [];
@@ -980,9 +1016,9 @@ function render() {
 
   let prompt = '', btnH = '';
   if (S.phase === 'over') {
-    prompt = S.winner === 0 ? '🏆 승리! 거점 6곳을 모두 차지했어요.' : S.winner === 1 ? 'AI가 이겼어요.' : '무승부';
-    btnH = `<button class="pri" data-x="new">새 게임</button>`;
-  } else if (S.cur !== 0) prompt = 'AI가 생각하는 중…';
+    prompt = S.winner === 0 ? '🏆 승리! 거점 6곳을 모두 차지했어요.' : S.winner === 1 ? `${NAME(1)}가 이겼어요.` : '무승부';
+    btnH = `<button class="pri" data-x="new">처음으로</button>`;
+  } else if (S.cur !== 0) prompt = mode === 'online' ? (net && net.st === 'left' ? '상대가 나갔어요' : '상대 차례예요…') : 'AI가 생각하는 중…';
   else {
     const pp = pendingPrompt();
     if (sel.choice) {
@@ -1012,10 +1048,10 @@ function render() {
   document.querySelectorAll('#actions [data-rc]').forEach(el => el.onclick = () => doAct(sel.cands[+el.dataset.rc]));
   document.querySelectorAll('#actions [data-ch]').forEach(el => el.onclick = () => doAct(sel.choice[+el.dataset.ch]));
   document.querySelectorAll('#actions [data-x]').forEach(el => el.onclick = () => {
-    if (el.dataset.x === 'new') return startDraft();
+    if (el.dataset.x === 'new') return goHome();
     const kc = pend && pend.k === 'bonus' ? pend.coin : null; resetSel(); sel.coin = kc; render();
   });
-  $('#log').innerHTML = S.log.slice(-5).reverse().map((l, i) => `<div class="${i ? 'old' : ''}">${l}</div>`).join('');
+  $('#log').innerHTML = S.log.slice(-5).reverse().map((l, i) => `<div class="${i ? 'old' : ''}">${fmtLog(l)}</div>`).join('');
   if (S.phase === 'over') setTimeout(showEnd, 300);
 }
 
@@ -1023,7 +1059,7 @@ function panelHTML(p) {
   const P = S.P[p], left = 6 - ctrlCount(S, p);
   const sup = P.types.map(t => `<span class="sup" data-ut="${t}">${coinHTML(t, 32)}<b>${P.supply[t]}</b></span>`).join('');
   const hand = p === 1 ? `<span class="ah">${Array.from({ length: P.hand.length }, () => coinHTML('royal', 20, '', 0, true)).join('')}</span>` : '';
-  return `<div class="pt"><span class="pn" style="background:${COL[p]}">${p ? 'AI' : '나'}</span>${S.init === p ? '<span class="initb">선공</span>' : ''}${S.cur === p && S.phase === 'play' ? '<span class="turn">차례</span>' : ''}${hand}</div>
+  return `<div class="pt"><span class="pn" style="background:${COL[p]}">${NAME(p)}</span>${S.init === p ? '<span class="initb">선공</span>' : ''}${S.cur === p && S.phase === 'play' ? '<span class="turn">차례</span>' : ''}${hand}</div>
     <div class="pr"><div class="sups">${sup}</div>
     <div class="res"><span class="rs" title="가방">${bagSVG()}<b>${P.bag.length}</b></span><span class="rs" title="버림 더미">${discSVG()}<b>${P.disc.length}</b></span>${markerHTML(p, left)}</div></div>`;
 }
@@ -1045,7 +1081,7 @@ function aiDone(tok, a) {
   apply(S, a); render(); aiTick();
 }
 function aiTick() {
-  if (aiBusy || !S || S.phase !== 'play' || S.cur !== 1) return;
+  if (mode !== 'ai' || aiBusy || !S || S.phase !== 'play' || S.cur !== 1) return;
   aiBusy = true;
   const tok = aiToken, t0 = Date.now();
   const go = a => setTimeout(() => aiDone(tok, a), Math.max(0, 650 - (Date.now() - t0)));
@@ -1065,15 +1101,15 @@ let endShown = false;
 function showEnd() {
   if (endShown || !S || S.phase !== 'over') return; endShown = true;
   modal(`<h3>${S.winner === 0 ? '🏆 승리!' : S.winner === 1 ? '패배' : '무승부'}</h3><p>${S.round}라운드 · 거점 ${ctrlCount(S, 0)} : ${ctrlCount(S, 1)}</p>
-    <button class="pri" id="again">새 게임</button>`);
-  $('#again').onclick = () => { closeModal(); startDraft(); };
+    <button class="pri" id="again">${mode === 'online' ? '다시 매칭' : '새 게임 (AI)'}</button>`);
+  $('#again').onclick = () => { closeModal(); mode === 'online' ? findMatch() : startDraft(); };
 }
 function showRules() {
   modal(`<h3>조작법</h3>
   <p><b>말 누르기</b> 초록 점 = 이동, 빨간 표적 = 공격. 점령·강화·전술은 아래 버튼. 그 말의 코인이 손에 있어야 해요.</p>
   <p><b>손의 코인 누르기</b> 파란 + 칸에 배치, 또는 징집·선공 가져오기·패스.</p>
   <p><b>패널</b> 유닛 코인 옆 숫자 = 보급처 남은 수 · 가방 · 버림 더미 · 육각 표지 = 남은 거점 표지(0이 되면 승리). 유닛 코인을 누르면 능력이 나와요.</p>
-  <p><b>주황 화살표</b> AI가 방금 한 행동이에요.</p>
+  <p><b>주황 화살표</b> 상대(AI)가 방금 한 행동이에요.</p>
   <h3>규칙 요약</h3>
   <p>각 라운드 가방에서 3개를 뽑고, 선공부터 번갈아 1개씩 씁니다. 배치는 내 거점 빈칸에만, 같은 유닛은 1개만(보병은 2개). 공격받은 코인은 게임에서 빠지고, 마지막 코인이면 유닛이 사라져요.</p>
   <p>징집·패스·선공 가져오기는 아무 코인이나 뒷면으로 버려서 해요. 왕실 코인은 이 세 가지와 근위병 전술에만 쓸 수 있어요. 선공은 라운드당 한 번만 넘어가요.</p>`);
@@ -1081,10 +1117,128 @@ function showRules() {
 
 document.addEventListener('DOMContentLoaded', () => {
   $('#btnRules').onclick = showRules;
-  $('#btnNew').onclick = startDraft;
+  $('#btnNew').onclick = goHome;
+  $('#btnAi').onclick = startDraft;
+  $('#btnMatch').onclick = findMatch;
   $('#modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };
-  startDraft();
+  goHome();
 });
+
+// ---------- 온라인 1:1 빠른 매칭 (Supabase Realtime: 대기실 presence + 방 broadcast) ----------
+// 각자 '나 = 0번'인 시점으로 상태를 들고 있고, 행동한 쪽이 전체 상태를 보내면 받는 쪽이 뒤집어서(진영 교환 + 보드 180도 회전) 씁니다.
+const SB_URL = 'https://jftjdzrhuxvqbxsnuxky.supabase.co', SB_KEY = 'sb_publishable_nvYsR8i-ONL2Mhdk9sbF-w_iziMiSvd';
+const CID = Math.random().toString(36).slice(2, 10);
+let sb = null, lobby = null, room = null, net = null, helloT = null, matchT = null;
+function loadSb() {
+  if (sb) return Promise.resolve(sb);
+  if (window.__WC_SB) { sb = window.__WC_SB(); return Promise.resolve(sb); } // 테스트용 훅
+  return new Promise((ok, no) => {
+    const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js';
+    sc.onload = () => { try { sb = window.supabase.createClient(SB_URL, SB_KEY); ok(sb); } catch (e) { no(e); } };
+    sc.onerror = () => no(new Error('load')); document.head.appendChild(sc);
+  });
+}
+const netSend = m => { try { room && room.send({ type: 'broadcast', event: 'm', payload: { ...m, from: CID } }); } catch (e) {} };
+const flipKey = k => { const [q, r] = PK(k); return K(0 - q || 0, 0 - r || 0); };
+const flipLog = l => l.replace(/\{P([01])\}/g, (m, d) => '{P' + (1 - d) + '}');
+function flipState(s) {
+  const cells = {};
+  for (const k in s.cells) { const c = s.cells[k]; cells[flipKey(k)] = { loc: c.loc, ctrl: c.ctrl < 0 ? c.ctrl : 1 - c.ctrl, unit: c.unit ? { ...c.unit, o: 1 - c.unit.o } : null }; }
+  const fk = k => k ? flipKey(k) : k;
+  return { ...s, cells, P: [s.P[1], s.P[0]], init: 1 - s.init, cur: 1 - s.cur,
+    winner: s.winner === 0 || s.winner === 1 ? 1 - s.winner : s.winner,
+    last: s.last ? { ...s.last, p: 1 - s.last.p, from: fk(s.last.from), to: fk(s.last.to), target: fk(s.last.target), unit: fk(s.last.unit), keys: s.last.keys.map(flipKey) } : null,
+    log: s.log.map(flipLog) };
+}
+function flipDraft(d) {
+  const owner = {}; for (const t in d.owner) owner[t] = 1 - d.owner[t];
+  return { ...d, order: d.order.map(x => 1 - x), picks: [d.picks[1], d.picks[0]], first: 1 - d.first, owner };
+}
+function goHome() { closeNet(); mode = 'ai'; aiToken++; S = null; draft = null; closeModal(); show('home'); }
+async function findMatch() {
+  closeNet(); mode = 'online'; aiToken++; S = null; draft = null;
+  net = { st: 'searching', t0: Date.now(), wait: 1 }; show('lobby'); paintLobby();
+  try { await loadSb(); } catch (e) { return netFail('온라인 기능을 불러오지 못했어요. 인터넷 연결을 확인해 주세요'); }
+  if (!net || net.st !== 'searching') return;
+  lobby = sb.channel('warchest:lobby', { config: { broadcast: { self: false }, presence: { key: CID, enabled: true } } });
+  lobby.on('presence', { event: 'sync' }, onLobby);
+  lobby.on('broadcast', { event: 'match' }, ({ payload: m }) => { if (net && net.st === 'searching' && m.members.includes(CID)) startGroup(m.members); });
+  lobby.subscribe(s => { if (s === 'SUBSCRIBED') lobby.track({ t: net.t0 }); else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') netFail('서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요'); });
+}
+function onLobby() {
+  if (!net || net.st !== 'searching' || !lobby) return;
+  const list = Object.entries(lobby.presenceState()).map(([k, v]) => ({ k, t: Math.min(...v.map(x => x.t || 0)), busy: v.some(x => x.busy) }))
+    .filter(x => !x.busy).sort((a, b) => a.t - b.t || (a.k < b.k ? -1 : 1));
+  net.wait = list.length;
+  if (list.length >= 2 && list[0].k === CID) {
+    const members = [list[0].k, list[1].k];
+    try { lobby.send({ type: 'broadcast', event: 'match', payload: { members } }); } catch (e) {}
+    startGroup(members); return;
+  }
+  paintLobby();
+}
+function startGroup(members) {
+  net.members = members; net.role = members[0] === CID ? 'host' : 'guest'; net.opp = members.find(x => x !== CID); net.st = 'joining';
+  try { lobby.track({ t: net.t0, busy: 1 }); } catch (e) {}
+  joinRoom('m-' + members.join('-'));
+  matchT = setTimeout(() => { if (net && net.st === 'joining') findMatch(); }, 12000);
+  paintLobby();
+}
+function joinRoom(name) {
+  room = sb.channel('warchest:' + name, { config: { broadcast: { self: false }, presence: { key: CID, enabled: true } } });
+  room.on('broadcast', { event: 'm' }, ({ payload }) => onMsg(payload));
+  room.on('presence', { event: 'leave' }, ({ key }) => { if (net && key === net.opp) oppLeft(); });
+  room.subscribe(s => {
+    if (s === 'SUBSCRIBED') {
+      room.track({ t: Date.now() });
+      if (net && net.role === 'guest') {
+        let n = 0; netSend({ t: 'hello' });
+        helloT = setInterval(() => { if (!net || net.st !== 'joining' || ++n > 10) { clearInterval(helloT); return; } netSend({ t: 'hello' }); }, 1000);
+      }
+    } else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') netFail('서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요');
+  });
+}
+function connected() { net.st = 'connected'; clearInterval(helloT); clearTimeout(matchT); leaveLobby(); }
+function onMsg(m) {
+  if (!net || m.from !== net.opp) return;
+  if (m.t === 'hello' && net.role === 'host') {
+    if (net.st === 'joining') { connected(); draft = makeDraft(Math.random() < 0.5 ? 0 : 1); netSend({ t: 'draft', d: draft }); showDraft(); }
+    else if (S) netSend({ t: 'state', s: S }); else if (draft) netSend({ t: 'draft', d: draft });
+    return;
+  }
+  if (m.t === 'draft') { if (net.st === 'joining') connected(); draft = flipDraft(m.d); showDraft(); return; }
+  if (m.t === 'state') {
+    if (net.st === 'joining') connected();
+    const fresh = !S; S = flipState(m.s); if (fresh) endShown = false;
+    resetSel(); show('game'); render(); return;
+  }
+  if (m.t === 'bye') oppLeft();
+}
+function oppLeft() {
+  if (!net || net.st === 'left') return;
+  const playing = S && S.phase === 'play';
+  net.st = 'left';
+  if (playing || (!S && draft)) modal(`<h3>상대가 나갔어요</h3><p>연결이 끊겼어요.</p><button class="pri" id="rem">다시 매칭</button>`), $('#rem').onclick = () => { closeModal(); findMatch(); };
+  if (S) render();
+}
+function netFail(msg) { closeNet(); mode = 'online'; net = { st: 'error', err: msg }; show('lobby'); paintLobby(); }
+function leaveLobby() { if (lobby) { try { lobby.untrack(); sb.removeChannel(lobby); } catch (e) {} lobby = null; } }
+function closeNet() {
+  clearInterval(helloT); clearTimeout(matchT);
+  if (room) { try { if (net && net.st === 'connected') netSend({ t: 'bye' }); room.untrack(); sb.removeChannel(room); } catch (e) {} room = null; }
+  leaveLobby(); net = null;
+}
+function paintLobby() {
+  if (!net) return;
+  let h = '';
+  if (net.st === 'error') h = `<p class="err">${net.err}</p>`;
+  else if (net.st === 'searching') h = `<p class="wait"><i></i>상대를 찾는 중 <b id="qSec">0초</b></p><p class="muted">지금 대기 ${Math.max(1, net.wait)}명 · 먼저 온 순서대로 연결해요</p>`;
+  else h = `<p class="wait"><i></i>상대와 연결하는 중</p>`;
+  $('#lobbyBody').innerHTML = h + `<button class="ghostb" id="lobbyCancel">${net.st === 'error' ? '돌아가기' : '취소'}</button>`;
+  $('#lobbyCancel').onclick = goHome;
+}
+setInterval(() => { const e = document.getElementById('qSec'); if (e && net && net.t0) e.textContent = Math.floor((Date.now() - net.t0) / 1000) + '초'; }, 250);
+window.addEventListener('pagehide', () => { if (net && net.st === 'connected') netSend({ t: 'bye' }); });
 
 </script>
 </body>

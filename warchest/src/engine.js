@@ -35,7 +35,7 @@ const UNITS = {
   knight: { n:4, ko:'기사', ab:'기사', en:'Knight', color:'#0a9fd2', attr:'기사는 강화된 유닛에게만 공격받습니다.' },
   lancer: { n:4, ko:'창기병', ab:'창기', en:'Lancer', color:'#df4b3b', tac:'1~2칸 이동한 뒤 공격합니다. 모두 같은 직선 위에서 합니다.', attr:'제약: 전술로만 공격할 수 있습니다.' },
   lightcavalry: { n:5, ko:'경기병', ab:'경기', en:'Light Cavalry', color:'#93b467', tac:'2칸 이동합니다.' },
-  marshall: { n:5, ko:'원수', ab:'원수', en:'Marshal', color:'#c56443', tac:'원수로부터 2칸 이내의 아군 유닛 하나를 고릅니다. 그 유닛이 공격할 수 있다면 공격합니다.' },
+  marshall: { n:5, ko:'사령관', ab:'사령', en:'Marshal', color:'#c56443', tac:'사령관으로부터 2칸 이내의 아군 유닛 하나를 고릅니다. 그 유닛이 공격할 수 있다면 공격합니다.' },
   mercenary: { n:5, ko:'용병', ab:'용병', en:'Mercenary', color:'#942a32', attr:'용병을 징집한 뒤, 보드 위의 용병 유닛으로 기동할 수 있습니다.' },
   pikeman: { n:4, ko:'창병', ab:'창병', en:'Pikeman', color:'#d2ad3c', attr:'인접한 유닛이 창병을 공격하면, 그 유닛의 코인 1개를 제거합니다.' },
   royalguard: { n:5, ko:'근위병', ab:'근위', en:'Royal Guard', color:'#de7774', tac:'왕실 코인을 버려, 근위병을 최대 2칸 이동시켜 내가 점령한 거점으로 보냅니다.', attr:'근위병이 공격받으면, 근위병 유닛 대신 보급처의 근위병 코인을 제거할 수 있습니다.' },
@@ -45,7 +45,7 @@ const UNITS = {
 };
 const UNIT_IDS = Object.keys(UNITS);
 const cname = c => c === 'royal' ? '왕실 코인' : UNITS[c].ko;
-const who = p => p === 0 ? '나' : 'AI';
+const who = p => `{P${p}}`; // 화면에서 '나'/'상대'/'AI'로 바뀜
 
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
@@ -224,7 +224,7 @@ function wpDraw(S, o) {
   if (P.bag.length) {
     const c = P.bag.splice(Math.floor(Math.random() * P.bag.length), 1)[0];
     P.hand.push(c); S.pending.push({ k: 'bonus', coin: c });
-    log(S, `전투사제: ${who(o)}가 코인을 하나 더 뽑음${o === 0 ? ` (${cname(c)})` : ''}`);
+    log(S, `전투사제: ${who(o)}가 코인을 하나 더 뽑음`);
   } else log(S, '전투사제: 가방이 비어 뽑을 코인이 없음');
 }
 function post(S, id, kind) {
