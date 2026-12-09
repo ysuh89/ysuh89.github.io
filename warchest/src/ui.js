@@ -8,28 +8,37 @@ let S = null, sel = null, aiBusy = false, draft = null, aiToken = 0, worker = nu
 const ST = 'fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 const FI = 'fill="#fff"';
 const ICON = {
-  archer: `<path d="M8 3Q20 12 8 21" ${ST}/><path d="M8 3V21" stroke="#fff" stroke-width="1"/><path d="M3 12H20M17 9l3 3-3 3" ${ST}/>`,
-  berserker: `<path d="M6 20L17 7M18 20L7 7" ${ST}/><path d="M14 3Q21 3 20 10L16 6Z" ${FI}/><path d="M10 3Q3 3 4 10L8 6Z" ${FI}/>`,
-  cavalry: `<path d="M8 21L9 14Q5.5 12 7 8L11 4L12 1.5L13.5 4.5Q19 6 19.5 12.5L17.5 13.5L15 11L14.5 21Z" ${FI}/><circle cx="12.5" cy="7.5" r="1" fill="#0006"/>`,
-  crossbowman: `<path d="M12 5V21M4 10Q12 3 20 10M4 10L12 14L20 10" ${ST}/><path d="M9.5 6L12 2L14.5 6Z" ${FI}/>`,
-  ensign: `<path d="M6 2.5V21.5" ${ST}/><path d="M7 4H19L16 8L19 12H7Z" ${FI}/>`,
-  footman: `<path d="M12 3L19 6V12Q19 18 12 21Q5 18 5 12V6Z" ${ST}/><path d="M12 7V17M8.5 11H15.5" ${ST}/>`,
-  knight: `<path d="M6 20V10Q6 3.5 12 3.5Q18 3.5 18 10V20Z" ${FI}/><path d="M7.5 10.5H16.5M12 10.5V18" stroke="#0008" stroke-width="1.8"/>`,
-  lancer: `<path d="M4 20L18 6" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M17 4L21 3L20 7Z" ${FI}/><path d="M13 10L19 13L12.5 14Z" ${FI}/><circle cx="7" cy="17" r="2" ${FI}/>`,
-  lightcavalry: `<path d="M7 20V11Q7 4 12 4Q17 4 17 11V20" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><circle cx="7" cy="16" r=".9" fill="#0007"/><circle cx="17" cy="16" r=".9" fill="#0007"/><circle cx="7.6" cy="9.5" r=".9" fill="#0007"/><circle cx="16.4" cy="9.5" r=".9" fill="#0007"/>`,
-  marshall: `<path d="M12 2.5L14.6 9.3L21.5 9.4L16 13.6L18 20.5L12 16.4L6 20.5L8 13.6L2.5 9.4L9.4 9.3Z" ${FI}/>`,
-  mercenary: `<path d="M8.5 8Q3.5 14 6 19.5Q12 22.5 18 19.5Q20.5 14 15.5 8Z" ${FI}/><path d="M8.5 8L10 4.5H14L15.5 8" ${ST}/><path d="M13.6 12.2Q12 11 10.6 12Q10 13.5 12 14Q14 14.5 13.4 16Q12 17 10.4 15.8M12 10.5V17.5" stroke="#0009" stroke-width="1.3" fill="none"/>`,
-  pikeman: `<path d="M12 22V8M8.5 11H15.5" ${ST}/><path d="M12 1.5L15.5 8.5L12 7.3L8.5 8.5Z" ${FI}/>`,
-  royalguard: `<path d="M12 3L19 6V12Q19 18 12 21Q5 18 5 12V6Z" ${ST}/><path d="M8 14L8.7 8.5L10.6 11L12 7.5L13.4 11L15.3 8.5L16 14Z" ${FI}/>`,
+  // 원작 코인과 같은 모티프: 활과 화살
+  archer: `<path d="M15 2.5Q3.5 12 15 21.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M15 2.5V21.5" stroke="#fff" stroke-width="1"/><path d="M21.5 12H4.5" ${ST}/><path d="M8 8.8L4 12L8 15.2Z" ${FI}/><path d="M21.5 12L19.5 9.8M21.5 12L19.5 14.2" ${ST}/>`,
+  // 교차한 양날 도끼
+  berserker: `<path d="M5 21.5L17 4.5M19 21.5L7 4.5" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M15.8 6.2Q12 4.8 12.6 1.4Q15.4 3.2 17.4 3.9Z" ${FI}/><path d="M15.8 6.2Q19.6 7.6 21.2 4.4Q18.4 3.6 17.4 3.9Z" ${FI}/><path d="M8.2 6.2Q12 4.8 11.4 1.4Q8.6 3.2 6.6 3.9Z" ${FI}/><path d="M8.2 6.2Q4.4 7.6 2.8 4.4Q5.6 3.6 6.6 3.9Z" ${FI}/>`,
+  // 말을 탄 기병
+  cavalry: `<path d="M3 14.5Q3.5 10.8 7.5 10.6L14.5 10.4Q16 7.5 18.6 6.4L21.2 7.3L20.4 9.4Q19 10.3 18.4 12.2L18.2 14.6L20 20.6H18.4L16.3 15.8L10.2 15.9L8.4 20.6H6.8L7.6 15.6Q4.4 16 3 14.5Z" ${FI}/><path d="M3.4 12.8Q1.4 13.8 2.2 17.2" ${ST}/><circle cx="11.6" cy="3.2" r="1.6" ${FI}/><path d="M10.2 5.3H13L13.6 10.6H9.6Z" ${FI}/>`,
+  // 석궁 (정면)
+  crossbowman: `<path d="M10.6 7H13.4L12.9 21H11.1Z" ${FI}/><path d="M2.5 13Q12 4.5 21.5 13" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M2.5 13L12 17L21.5 13" fill="none" stroke="#fff" stroke-width="1"/><path d="M12 2V9" ${ST}/><path d="M9.8 4.4L12 1.2L14.2 4.4Z" ${FI}/>`,
+  // 펄럭이는 깃발
+  ensign: `<path d="M5 22.5L8.8 1.8" ${ST}/><path d="M8.6 3.2Q12.5 1.4 15.5 3.4Q18.6 5.4 21.5 3.6L19.8 10.6Q17 12.4 14.2 10.6Q11.2 8.8 7.2 10.2Z" ${FI}/>`,
+  // 둥근 방패를 든 병사
+  footman: `<circle cx="9.5" cy="3.6" r="2.2" ${FI}/><path d="M6.6 6.6H12.4L13 14.2H6Z" ${FI}/><path d="M7 14.2L6.6 21.8H8.6L9.5 15.6L10.4 21.8H12.4L12 14.2Z" ${FI}/><circle cx="15.6" cy="12" r="5" ${FI}/><circle cx="15.6" cy="12" r="2.4" fill="none" stroke="#0005" stroke-width="1.3"/>`,
+  knight: `<path d="M6 21V10.5Q6 4 12 4Q18 4 18 10.5V21Z" ${FI}/><path d="M7.5 11H16.5M12 11V19" stroke="#0008" stroke-width="1.8"/><path d="M12 4Q14 0.8 18 1.6Q15.2 2.6 14.4 4.8" ${FI}/>`,
+  lancer: `<path d="M2.5 21.5L19.5 4.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M18.5 2.5L22 2L21.5 5.5Z" ${FI}/><path d="M14.8 8.2L20.8 10.6L14 11.8Z" ${FI}/><path d="M5.5 15.5L9 19" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`,
+  // 질주하는 말
+  lightcavalry: `<path d="M2.5 12.6Q3.4 9.2 7.4 9L14 8.8Q15.6 5.8 18.4 4.8L21.4 5.8L20.6 8Q19.2 8.8 18.6 10.6L18.4 13L21.6 16.8L20.4 18L16.6 14.4L10.6 14.5L6.2 19.2L4.8 18.2L8 14.2Q4 14.4 2.5 12.6Z" ${FI}/><path d="M2.9 11Q0.9 11.6 1.4 14.8" ${ST}/>`,
+  marshall: `<path d="M5 19L17.5 6.5" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="18.6" cy="5.4" r="2.4" ${FI}/><circle cx="4.2" cy="19.8" r="1.6" ${FI}/><path d="M7 7.5L8 9.6L10.3 9.9L8.6 11.4L9.1 13.6L7 12.5L4.9 13.6L5.4 11.4L3.7 9.9L6 9.6Z" ${FI}/>`,
+  // 돈자루에 꽂힌 칼과 동전
+  mercenary: `<path d="M12 1V11.5" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M9.2 4.4H14.8" ${ST}/><path d="M7.6 11.2Q3.8 17.6 7.6 19.4H16.4Q20.2 17.6 16.4 11.2Q14.4 9.8 12 9.8Q9.6 9.8 7.6 11.2Z" ${FI}/><path d="M4 21.8H9.5M14.5 21.8H20M16 20.3H20" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>`,
+  pikeman: `<path d="M8 22.5L13 4M16 22.5L11 4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M13.6 0.8L15 5.6L12.2 4.8Z" ${FI}/><path d="M10.4 0.8L9 5.6L11.8 4.8Z" ${FI}/>`,
+  royalguard: `<path d="M12 3L19 6V12Q19 18 12 21.5Q5 18 5 12V6Z" fill="none" stroke="#fff" stroke-width="2"/><path d="M8 14.5L8.7 8.5L10.6 11L12 7.5L13.4 11L15.3 8.5L16 14.5Z" ${FI}/>`,
   scout: `<path d="M2 12Q12 3.5 22 12Q12 20.5 2 12Z" ${ST}/><circle cx="12" cy="12" r="3.4" ${FI}/>`,
-  swordsman: `<path d="M12 1.5L14 4.5V15H10V4.5Z" ${FI}/><path d="M6.5 15H17.5M12 15V20" ${ST}/><circle cx="12" cy="21.5" r="1.4" ${FI}/>`,
+  // 교차한 두 자루의 검
+  swordsman: `<path d="M18.8 2.2L20.8 3.2L9.4 14.6L8.4 13.6Z" ${FI}/><path d="M5.2 2.2L3.2 3.2L14.6 14.6L15.6 13.6Z" ${FI}/><path d="M6.4 12.4L10.6 16.6M17.6 12.4L13.4 16.6" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M8.5 14.5L4.6 18.4M15.5 14.5L19.4 18.4" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="4" cy="19" r="1.3" ${FI}/><circle cx="20" cy="19" r="1.3" ${FI}/>`,
   warriorpriest: `<path d="M5 21L13 13" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="15.5" cy="8.5" r="4.2" ${FI}/><path d="M15.5 2.2V3.8M21.8 8.5H20.2M20 4L18.9 5.1M11 4L12.1 5.1M20 13L18.9 11.9" ${ST}/>`,
   royal: `<path d="M4 17L5 7.5L9 11.5L12 4.5L15 11.5L19 7.5L20 17Z" ${FI}/><rect x="4" y="18" width="16" height="2.6" rx="1" ${FI}/>`,
 };
 const coinColor = t => t === 'royal' ? '#c9a033' : UNITS[t].color;
 
 function coinG(t, x, y, rad, ring, count, faceDown) {
-  const s = rad * 1.18 / 24;
+  const s = rad * 1.42 / 24;
   let g = `<circle cx="${x}" cy="${y + rad * 0.08}" r="${rad}" fill="#0005"/>`;
   g += `<circle cx="${x}" cy="${y}" r="${rad}" fill="${faceDown ? '#5a4a3a' : coinColor(t)}" stroke="${ring || '#00000066'}" stroke-width="${ring ? rad * 0.14 : 1.2}"/>`;
   g += `<circle cx="${x}" cy="${y}" r="${rad * 0.8}" fill="none" stroke="#ffffff50" stroke-width="${Math.max(1, rad * 0.05)}"/>`;
@@ -56,7 +65,7 @@ function startDraft() {
   aiToken++; aiBusy = false; endShown = false;
   const first = Math.random() < 0.5 ? 0 : 1;
   const order = [first, 1 - first, 1 - first, first, first, 1 - first, 1 - first, first];
-  draft = { pool: UNIT_IDS.slice(), order, i: 0, picks: [[], []], first, owner: {} };
+  draft = { pool: shuffle(UNIT_IDS.slice()).slice(0, 8), order, i: 0, picks: [[], []], first, owner: {} };
   S = null; $('#game').classList.add('hidden'); $('#draft').classList.remove('hidden');
   renderDraft(); draftTick();
 }
@@ -65,7 +74,7 @@ function renderDraft() {
   const left = d.i < 8 ? d.order.slice(d.i).findIndex(x => x !== turn) : 0;
   const nLeft = left === -1 ? 8 - d.i : left;
   $('#draftInfo').innerHTML = d.i >= 8 ? '<b>드래프트 완료!</b>' :
-    `16종 중 각자 4종 · ${d.first === 0 ? '내가 먼저' : 'AI가 먼저'} (1-2-2-2-1) · 나중에 고른 쪽이 첫 선공<br><b>${turn === 0 ? `내 차례: ${nLeft}장 고르세요` : 'AI가 고르는 중…'}</b>`;
+    `무작위 8종 중 각자 4종 · ${d.first === 0 ? '내가 먼저' : 'AI가 먼저'} (1-2-2-2-1) · 나중에 고른 쪽이 첫 선공<br><b>${turn === 0 ? `내 차례: ${nLeft}장 고르세요` : 'AI가 고르는 중…'}</b>`;
   $('#draftPicks').innerHTML = [0, 1].map(p => `<div class="dp"><b style="color:${COL[p]}">${p ? 'AI' : '나'}</b>${d.picks[p].map(t => coinHTML(t, 30)).join('')}</div>`).join('');
   $('#draftCards').innerHTML = d.pool.map(t => {
     const u = UNITS[t], o = d.owner[t];

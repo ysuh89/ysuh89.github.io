@@ -26,22 +26,22 @@ function dist(a, b) { return DT[a][b]; }
 const START = [[K(1,2), K(-2,3)], [K(-1,-2), K(2,-3)]];
 
 const UNITS = {
-  archer:       { n:4, ko:'궁수',   ab:'궁수',  en:'Archer',        color:'#5f7f2a', tac:'정확히 2칸 떨어진 유닛을 공격합니다. 사이 칸에 유닛이 있어도 됩니다.', attr:'전술로만 공격할 수 있습니다.' },
-  berserker:    { n:5, ko:'광전사', ab:'광전',  en:'Berserker',     color:'#8e1b1b', attr:'기동한 뒤, 이 유닛의 코인 1개를 버리고 다시 기동할 수 있습니다. 반복 가능하지만 마지막 코인은 버릴 수 없습니다.' },
-  cavalry:      { n:4, ko:'기병',   ab:'기병',  en:'Cavalry',       color:'#c2621b', tac:'1칸 이동한 뒤 공격합니다.' },
-  crossbowman:  { n:5, ko:'석궁병', ab:'석궁',  en:'Crossbowman',   color:'#4d5e2c', tac:'직선으로 정확히 2칸 떨어진 유닛을 공격합니다. 사이 칸은 비어 있어야 합니다.' },
-  ensign:       { n:5, ko:'기수',   ab:'기수',  en:'Ensign',        color:'#c9a227', tac:'기수로부터 2칸 이내의 아군 유닛 하나를, 기수로부터 2칸 이내의 칸으로 1칸 이동시킵니다.' },
-  footman:      { n:5, ko:'보병',   ab:'보병',  en:'Footman',       color:'#6c7a89', tac:'보드 위의 보병 유닛이 각각 기동 1회씩 합니다.', attr:'보병 유닛은 2개까지 동시에 배치할 수 있습니다.' },
-  knight:       { n:4, ko:'기사',   ab:'기사',  en:'Knight',        color:'#4a2a85', attr:'강화된 유닛(코인 2개 이상)만 기사를 공격할 수 있습니다.' },
-  lancer:       { n:4, ko:'창기병', ab:'창기',  en:'Lancer',        color:'#a8791a', tac:'직선으로 1~2칸 이동한 뒤, 같은 방향으로 공격합니다.', attr:'전술로만 공격할 수 있습니다.' },
-  lightcavalry: { n:5, ko:'경기병', ab:'경기',  en:'Light Cavalry', color:'#b97a45', tac:'2칸 이동합니다.' },
-  marshall:     { n:5, ko:'원수',   ab:'원수',  en:'Marshall',      color:'#2e4a4a', tac:'원수로부터 2칸 이내의 아군 유닛 하나가 공격합니다.' },
-  mercenary:    { n:5, ko:'용병',   ab:'용병',  en:'Mercenary',     color:'#7b4420', attr:'용병 코인을 징집하면, 보드 위의 용병이 무료로 기동 1회 할 수 있습니다.' },
-  pikeman:      { n:4, ko:'창병',   ab:'창병',  en:'Pikeman',       color:'#2a7d3a', attr:'인접한 유닛이 창병을 공격하면, 공격한 유닛의 코인 1개를 제거합니다.' },
-  royalguard:   { n:5, ko:'근위병', ab:'근위',  en:'Royal Guard',   color:'#7a2a7a', tac:'왕실 코인을 버려 근위병을 1칸 이동시킵니다.', attr:'공격받을 때, 보드 대신 보급처의 근위병 코인을 제거할 수 있습니다.' },
-  scout:        { n:5, ko:'척후병', ab:'척후',  en:'Scout',         color:'#1f9a90', attr:'아군 유닛에 인접한 빈 칸에도 배치할 수 있습니다.' },
-  swordsman:    { n:5, ko:'검사',   ab:'검사',  en:'Swordsman',     color:'#3d6e9e', attr:'공격한 뒤 1칸 이동할 수 있습니다.' },
-  warriorpriest:{ n:4, ko:'전투사제', ab:'사제', en:'Warrior Priest',color:'#b0306e', attr:'공격하거나 점령한 뒤, 가방에서 코인 1개를 뽑아 즉시 아무 행동에나 사용합니다.' },
+  archer: { n:4, ko:'궁수', ab:'궁수', en:'Archer', color:'#4fa88f', tac:'정확히 2칸 떨어진 유닛을 공격합니다.', attr:'제약: 전술로만 공격할 수 있습니다.' },
+  berserker: { n:5, ko:'광전사', ab:'광전', en:'Berserker', color:'#2f8f4e', attr:'기동한 뒤, 이 유닛에서 코인 1개를 제거해 다시 기동할 수 있습니다. 반복할 수 있지만 마지막 코인은 제거할 수 없습니다.' },
+  cavalry: { n:4, ko:'기병', ab:'기병', en:'Cavalry', color:'#d9452f', tac:'이동한 뒤 공격합니다.' },
+  crossbowman: { n:5, ko:'석궁병', ab:'석궁', en:'Crossbowman', color:'#b5596a', tac:'직선으로 2칸 떨어진 유닛을 공격합니다. 사이 칸은 비어 있어야 합니다.' },
+  ensign: { n:5, ko:'기수', ab:'기수', en:'Ensign', color:'#aab53f', tac:'기수로부터 2칸 이내의 아군 유닛 하나를, 기수로부터 2칸 이내의 칸으로 이동(1칸)시킵니다.' },
+  footman: { n:5, ko:'보병', ab:'보병', en:'Footman', color:'#2a9bd6', tac:'보드 위의 각 보병 유닛이 기동 1회씩 합니다(서로 다른 기동 가능).', attr:'보병 유닛은 2개까지 동시에 배치할 수 있습니다.' },
+  knight: { n:4, ko:'기사', ab:'기사', en:'Knight', color:'#6e7480', attr:'강화된(코인 2개 이상) 유닛만 기사를 공격할 수 있습니다.' },
+  lancer: { n:4, ko:'창기병', ab:'창기', en:'Lancer', color:'#c98a2b', tac:'직선으로 1~2칸 이동한 뒤, 같은 직선 방향의 유닛을 공격합니다. 공격할 대상이 있어야만 쓸 수 있습니다.', attr:'제약: 전술로만 공격할 수 있습니다.' },
+  lightcavalry: { n:5, ko:'경기병', ab:'경기', en:'Light Cavalry', color:'#9a6a3f', tac:'2칸 이동합니다.' },
+  marshall: { n:5, ko:'원수', ab:'원수', en:'Marshall', color:'#5a3e8f', tac:'원수로부터 2칸 이내의 다른 아군 유닛 하나가 일반 공격을 합니다(궁수·창기병 제외).' },
+  mercenary: { n:5, ko:'용병', ab:'용병', en:'Mercenary', color:'#a82424', attr:'용병 코인을 징집할 때 용병이 보드 위에 있으면, 용병이 무료로 기동 1회 할 수 있습니다.' },
+  pikeman: { n:4, ko:'창병', ab:'창병', en:'Pikeman', color:'#6f7d2c', attr:'인접한 유닛이 창병을 공격하면, 공격한 유닛의 코인 1개를 제거합니다(공격 결과와 관계없이).' },
+  royalguard: { n:5, ko:'근위병', ab:'근위', en:'Royal Guard', color:'#8f2f6f', tac:'왕실 코인을 버려, 근위병을 최대 2칸 이동시켜 내가 점령한 거점으로 보냅니다.', attr:'공격받을 때, 보드 위 코인 대신 보급처의 근위병 코인을 제거할 수 있습니다.' },
+  scout: { n:5, ko:'척후병', ab:'척후', en:'Scout', color:'#2f6d8f', attr:'아군 유닛에 인접한 빈 칸에도 배치할 수 있습니다.' },
+  swordsman: { n:5, ko:'검사', ab:'검사', en:'Swordsman', color:'#2c4a85', attr:'공격한 뒤 1칸 이동할 수 있습니다.' },
+  warriorpriest: { n:4, ko:'전투사제', ab:'사제', en:'Warrior Priest', color:'#9c6d2e', attr:'공격하거나 점령한 뒤, 가방에서 코인 1개를 뽑아 즉시 아무 행동에나 사용합니다.' },
 };
 const UNIT_IDS = Object.keys(UNITS);
 const cname = c => c === 'royal' ? '왕실 코인' : UNITS[c].ko;
@@ -159,8 +159,14 @@ function turnActions(S, onlyCoin) {
         for (const m of tactics(S, k)) acts.push(Object.assign(m, { coin }));
       }
     } else {
-      for (const k of unitKeys(S, p, 'royalguard'))
-        for (const n of NB[k]) if (empty(S, n)) acts.push({ kind: 'tactic', tt: 'royalguard', coin, from: k, to: n, steps: ['from', 'to'] });
+      for (const k of unitKeys(S, p, 'royalguard')) {
+        const seen = new Set();
+        for (const n1 of NB[k]) if (empty(S, n1)) {
+          if (S.cells[n1].loc && S.cells[n1].ctrl === p) seen.add(n1);
+          for (const n2 of NB[n1]) if (n2 !== k && empty(S, n2) && S.cells[n2].loc && S.cells[n2].ctrl === p) seen.add(n2);
+        }
+        for (const n of seen) acts.push({ kind: 'tactic', tt: 'royalguard', coin, from: k, to: n, steps: ['from', 'to'] });
+      }
     }
     for (const rt of P.types) if (P.supply[rt] > 0) acts.push({ kind: 'recruit', coin, rtype: rt, steps: ['rtype'] });
     acts.push({ kind: 'pass', coin, steps: [] });
@@ -209,25 +215,26 @@ function doAttack(S, ak, tk) {
   return alive;
 }
 
+function wpDraw(S, o) {
+  const P = S.P[o];
+  if (P.bag.length) {
+    const c = P.bag.splice(Math.floor(Math.random() * P.bag.length), 1)[0];
+    P.hand.push(c); S.pending.push({ k: 'bonus', coin: c });
+    log(S, `전투사제: ${who(o)}가 코인을 하나 더 뽑음${o === 0 ? ` (${cname(c)})` : ''}`);
+  } else log(S, '전투사제: 가방이 비어 뽑을 코인이 없음');
+}
 function post(S, id, kind) {
   const k = findId(S, id); if (!k) return;
   const u = S.cells[k].unit;
   if (kind === 'attack' && u.t === 'swordsman') S.pending.push({ k: 'sword', id });
-  if ((kind === 'attack' || kind === 'control') && u.t === 'warriorpriest') {
-    const P = S.P[u.o];
-    if (P.bag.length) {
-      const c = P.bag.splice(Math.floor(Math.random() * P.bag.length), 1)[0];
-      P.hand.push(c); S.pending.push({ k: 'bonus', coin: c });
-      log(S, `전투사제: ${who(u.o)}가 코인을 하나 더 뽑음${u.o === 0 ? ` (${cname(c)})` : ''}`);
-    } else log(S, '전투사제: 가방이 비어 뽑을 코인이 없음');
-  }
+  if ((kind === 'attack' || kind === 'control') && u.t === 'warriorpriest') wpDraw(S, u.o);
   if (u.t === 'berserker' && u.c >= 2) S.pending.push({ k: 'bers', id });
 }
 
 function doManeuver(S, a) {
   const u = S.cells[a.from].unit, nm = `${who(u.o)}의 ${UNITS[u.t].ko}`;
   if (a.kind === 'move') { moveUnit(S, a.from, a.to); log(S, `${nm} 이동`); post(S, u.id, 'move'); }
-  else if (a.kind === 'attack') { if (doAttack(S, a.from, a.target)) post(S, u.id, 'attack'); }
+  else if (a.kind === 'attack') { if (doAttack(S, a.from, a.target)) post(S, u.id, 'attack'); else if (u.t === 'warriorpriest') wpDraw(S, u.o); }
   else if (a.kind === 'control') {
     const prev = S.cells[a.from].ctrl; S.cells[a.from].ctrl = u.o;
     log(S, `${nm}가 거점 점령${prev >= 0 ? ' (상대 거점 탈환)' : ''}`); post(S, u.id, 'control');
@@ -249,7 +256,8 @@ function doTactic(S, a) {
     }
     case 'marshall': {
       const m = S.cells[a.unit].unit; log(S, `${nm}의 명령`);
-      if (doAttack(S, a.unit, a.target)) post(S, m.id, 'attack'); break;
+      if (doAttack(S, a.unit, a.target)) post(S, m.id, 'attack'); else if (m.t === 'warriorpriest') wpDraw(S, m.o);
+      break;
     }
     case 'footman': {
       const ids = unitKeys(S, p, 'footman').map(k => S.cells[k].unit.id);
@@ -370,7 +378,7 @@ function aiChoose(S) {
   return best;
 }
 
-const DRAFT_W = { royalguard:9, footman:8, scout:7.5, swordsman:7.5, warriorpriest:7.5, cavalry:7, marshall:7, lightcavalry:7, knight:7, berserker:6.5, pikeman:6.5, crossbowman:6.5, archer:6, lancer:6, ensign:6, mercenary:6 };
+const DRAFT_W = { royalguard:7.5, footman:8, scout:7.5, swordsman:7.5, warriorpriest:7.5, cavalry:7, marshall:7, lightcavalry:7, knight:7, berserker:6.5, pikeman:6.5, crossbowman:6.5, archer:6, lancer:6, ensign:6, mercenary:6 };
 function aiDraftPick(pool) {
   let best = pool[0], bv = -1;
   for (const t of pool) { const v = DRAFT_W[t] + Math.random() * 2; if (v > bv) { bv = v; best = t; } }
