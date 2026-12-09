@@ -357,13 +357,27 @@ function render() {
   if (S.phase === 'over') setTimeout(showEnd, 300);
 }
 
+function countBy(arr) { const m = {}; for (const c of arr) m[c] = (m[c] || 0) + 1; return m; }
+function minus(a, b) { const r = a.slice(); for (const x of b) { const i = r.indexOf(x); if (i >= 0) r.splice(i, 1); } return r; }
+const ORDER = p => [...S.P[p].types, 'royal'];
+function coinRow(cnt, p, size = 22) {
+  return ORDER(p).filter(t => cnt[t]).map(t => `<span class="cc">${coinHTML(t, size)}<b>×${cnt[t]}</b></span>`).join('') || '<span class="muted">없음</span>';
+}
 function panelHTML(p) {
-  const P = S.P[p], left = 6 - ctrlCount(S, p);
+  const P = S.P[p], left = 6 - ctrlCount(S, p), dn = P.dn || [];
   const sup = P.types.map(t => `<span class="sup" data-ut="${t}">${coinHTML(t, 32)}<b>${P.supply[t]}</b></span>`).join('');
   const hand = p === 1 ? `<span class="ah">${Array.from({ length: P.hand.length }, () => coinHTML('royal', 20, '', 0, true)).join('')}</span>` : '';
+  // 버림 더미: 앞면 코인은 보이고, 뒷면(징집·패스·선공)은 개수만
+  const up = minus(P.disc, dn);
+  const discRow = up.map(c => coinHTML(c, 22)).join('') + Array.from({ length: dn.length }, () => coinHTML('royal', 22, '', 0, true)).join('');
+  // 나: 가방 구성 그대로 / 상대: 가방·손·뒷면 버림 어딘가에 있는 코인(추론 가능한 정보)
+  const pool = p === 0 ? P.bag : P.bag.concat(P.hand, dn);
+  const poolLabel = p === 0 ? `가방 속 ${P.bag.length}개` : `가방·손 후보 ${pool.length}개 <small>(가방 ${P.bag.length} · 손 ${P.hand.length}${dn.length ? ' · 뒷면 버림 ' + dn.length : ''})</small>`;
   return `<div class="pt"><span class="pn" style="background:${COL[p]}">${NAME(p)}</span>${S.init === p ? '<span class="initb">선공</span>' : ''}${S.cur === p && S.phase === 'play' ? '<span class="turn">차례</span>' : ''}${hand}</div>
     <div class="pr"><div class="sups">${sup}</div>
-    <div class="res"><span class="rs" title="가방">${bagSVG()}<b>${P.bag.length}</b></span><span class="rs" title="버림 더미">${discSVG()}<b>${P.disc.length}</b></span>${markerHTML(p, left)}</div></div>`;
+    <div class="res"><span class="rs" title="가방">${bagSVG()}<b>${P.bag.length}</b></span><span class="rs" title="버림 더미">${discSVG()}<b>${P.disc.length}</b></span>${markerHTML(p, left)}</div></div>
+    <div class="info"><div class="il">${poolLabel}</div><div class="irow">${p === 0 && !P.bag.length ? '<span class="muted">비었어요 · 다음에 뽑을 때 버림 더미를 섞어 채워요</span>' : coinRow(countBy(pool), p)}</div>
+    <div class="il">버림 더미 ${P.disc.length}개</div><div class="irow">${discRow || '<span class="muted">비어 있음</span>'}</div></div>`;
 }
 const bagSVG = () => `<svg width="22" height="24" viewBox="0 0 22 24"><path d="M7 6Q2 13 3.5 19Q11 24 18.5 19Q20 13 15 6Z" fill="#4f7a3a" stroke="#2c4a1f"/><path d="M7 6L8.5 2.5H13.5L15 6" fill="#4f7a3a" stroke="#2c4a1f"/><path d="M6.5 6.5H15.5" stroke="#c9a46a" stroke-width="1.6"/></svg>`;
 const discSVG = () => `<svg width="22" height="24" viewBox="0 0 22 24"><ellipse cx="11" cy="17" rx="8" ry="3.5" fill="#6d5a45"/><ellipse cx="11" cy="14" rx="8" ry="3.5" fill="#8a745a"/><ellipse cx="11" cy="11" rx="8" ry="3.5" fill="#a58c6c" stroke="#5a4a3a"/></svg>`;
