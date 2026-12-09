@@ -18,11 +18,11 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 :focus-visible{outline:3px solid #fff;outline-offset:2px}
 h1,h2{font-weight:400;line-height:1.05;margin:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-main{max-width:540px;margin:auto;padding:14px 16px 36px;display:grid;gap:12px}
+main{max-width:540px;margin:auto;padding:8px 16px calc(110px + env(safe-area-inset-bottom,0px));display:grid;gap:8px}
 header{display:flex;align-items:center;justify-content:space-between;gap:10px}
-h1{font-size:34px}
+h1{font-size:30px}
 #lives{display:flex;gap:4px}#lives svg{width:30px;height:30px}#lives .off{opacity:.2}
-.lv{display:flex;align-items:center;justify-content:space-between;background:var(--deep);border-radius:14px;padding:4px}
+.lv{display:flex;align-items:center;justify-content:space-between;background:var(--deep);border-radius:14px}
 .lv button{min-width:48px;min-height:44px;border-radius:10px}
 .mode{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .mode button{min-height:44px;border-radius:12px;background:var(--deep)}
@@ -30,9 +30,8 @@ h1{font-size:34px}
 .lv button:disabled{opacity:.3}
 #pick{padding:0 14px;font-size:20px}
 #time{font-variant-numeric:tabular-nums}
-.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0;padding:0;list-style:none;text-align:center;font-size:15px;line-height:1.25}
-.rules li{background:var(--deep);border-radius:10px;padding:8px 4px}
-#board{display:grid;aspect-ratio:1;background:var(--paper);padding:7px;border-radius:16px;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 7px 0 var(--deep)}
+.rules{margin:0;text-align:center;font-size:15px;line-height:1.3}
+#board{width:min(100%,max(270px,calc(100svh - 345px)));justify-self:center;display:grid;aspect-ratio:1;background:var(--paper);padding:7px;border-radius:16px;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 7px 0 var(--deep)}
 .c{position:relative;background:var(--k);border:0 solid var(--paper);width:100%;height:100%;display:block;touch-action:none}
 .c::before{content:'';position:absolute;inset:2px;border:1.5px dashed #26201c30;border-radius:4px}
 .c .x::before,.c .x::after{content:'';position:absolute;left:30%;right:30%;top:calc(50% - 1.5px);height:3px;border-radius:2px;background:#26201cb8;transform:rotate(45deg)}
@@ -44,9 +43,9 @@ h1{font-size:34px}
 .c.bad{animation:shake .35s;box-shadow:inset 0 0 0 4px #d21f2b}
 @keyframes pop{from{transform:scale(.3)}70%{transform:scale(1.12)}}
 @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
-#say{background:var(--paper);color:var(--ink);border-radius:12px;padding:10px 14px;min-height:70px;margin-top:6px;display:flex;align-items:center}
-.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.tools button{min-height:52px;border-radius:12px;background:var(--deep);line-height:1.15}
+#say{background:var(--paper);color:var(--ink);border-radius:12px;padding:6px 14px;min-height:60px;display:flex;align-items:center}
+.tools{margin-top:6px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.tools button{min-height:46px;border-radius:12px;background:var(--deep);line-height:1.15}
 .tools button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
 #hint{background:var(--hot)!important;color:var(--ink)!important}
 dialog{border:0;border-radius:20px;background:var(--paper);color:var(--ink);padding:24px;width:min(360px,calc(100vw - 32px));text-align:center}
@@ -60,10 +59,10 @@ dialog input{width:100px;font:inherit;padding:8px;border:2px solid var(--bg);bor
 <header><h1>냥이불</h1><span id="time">0:00</span><div id="lives"></div></header>
 <div class="mode"><button id="k1">한 마리씩</button><button id="k2">두 마리씩</button></div>
 <div class="lv"><button id="prev" aria-label="이전 레벨">◀</button><button id="pick"></button><button id="next" aria-label="다음 레벨">▶</button></div>
-<ul class="rules"><li>색깔마다<br><span class="kn"></span></li><li>행과 열마다<br><span class="kn"></span></li><li>대각선도<br>붙으면 안 돼요</li></ul>
+<p class="rules">색깔·행·열마다 <span class="kn"></span>, 대각선도 붙으면 안 돼요</p>
 <div id="board"></div>
-<div id="say" aria-live="polite"></div>
 <div class="tools"><button id="hint">힌트</button><button id="auto">자동 ✕</button><button id="clr">✕ 지우기</button><button id="re">다시</button></div>
+<div id="say" aria-live="polite"></div>
 </main>
 <dialog id="dlg"><div id="df"></div><h2 id="dt"></h2><p id="dp"></p><button id="d1"></button><button id="d2">닫기</button></dialog>
 <dialog id="lvd"><h2>레벨 선택</h2><p>크기를 고르면 그 구간의 첫 레벨로 가요.</p><div class="go" id="go"></div><label>레벨 <input id="lin" type="number" inputmode="numeric" min="1"></label><button id="lgo">이 레벨로</button><button id="lx">닫기</button></dialog>
@@ -149,25 +148,26 @@ function draw(){const n=G.n;
  $('auto').setAttribute('aria-pressed',auto);tick(0)}
 function tick(d){if(S&&!S.done&&!document.hidden&&!$('dlg').open&&!$('lvd').open)S.t+=d;$('time').textContent=`${S.t/60|0}:${String(S.t%60).padStart(2,'0')}`}
 function clearHint(){hl=[];pend=null;bad=fresh=-1;armed=false}
+function finish(f){const s=S;db.end=()=>{if(S===s)f()};setTimeout(()=>{if(!$('dlg').open)db.end()},500)}
 function putCat(i){clearHint();if(S.done||S.cats.includes(i))return;
  if(catOk(i)){S.cats.push(i);reshut();S.x=S.x.filter(x=>x!==i);fresh=i;
-  if(S.cats.length===G.n*K){S.done=true;save();draw();return setTimeout(()=>box(S.level+'단계 성공!',`${$('time').textContent} 걸렸고, 털실이 ${S.lives}개 남았어요.`,S.level<last()?'다음 레벨':'처음 레벨부터',()=>start(S.level<last()?S.level+1:1)),500)}
+  if(S.cats.length===G.n*K){S.done=true;save();draw();say('모두 찾았어요!');return finish(()=>box(S.level+'단계 성공!',`${$('time').textContent} 걸렸고, 털실이 ${S.lives}개 남았어요.`,S.level<last()?'다음 레벨':'처음 레벨부터',()=>start(S.level<last()?S.level+1:1)))}
   say(`맞았어요! ${G.n*K-S.cats.length}마리 남았어요.`)}
  else{S.lives--;bad=i;if(!S.x.includes(i))S.x.push(i);say('여기는 아니에요. 털실 하나를 잃었어요.');
-  if(S.lives<=0){S.done=true;save();draw();const l=S.level;return setTimeout(()=>box('털실이 다 떨어졌어요','같은 레벨을 다시 풀어 볼까요?','다시 하기',()=>start(l)),500)}}
+  if(S.lives<=0){S.done=true;save();draw();const l=S.level;return finish(()=>box('털실이 다 떨어졌어요','같은 레벨을 다시 풀어 볼까요?','다시 하기',()=>start(l)))}}
  save();draw()}
-function box(t,p,b,f){$('df').innerHTML=CAT;$('dt').textContent=t;$('dp').textContent=p;$('d1').textContent=b;db.f=f;$('dlg').showModal()}
-$('d1').onclick=()=>{$('dlg').close();db.f()};$('d2').onclick=()=>$('dlg').close();
+function box(t,p,b,f){$('df').innerHTML=CAT;$('dt').textContent=t;$('dp').textContent=p;$('d1').textContent=b;db.f=f;try{$('dlg').showModal()}catch(e){$('dlg').setAttribute('open','')}}
+$('d1').onclick=()=>{$('dlg').close();db.f()};$('d2').onclick=()=>{$('dlg').close();say(S.lives>0?'모두 찾았어요! 판을 누르면 다음 레벨로 갈 수 있어요.':'판을 누르면 다시 할 수 있어요.')};
 const mark=(i,on)=>{if(S.cats.includes(i)||(auto&&dead(i)))return;S.x=S.x.filter(x=>x!==i);if(on)S.x.push(i)};
 const B=$('board');
-B.onpointerdown=e=>{const b=e.target.closest('.c');if(!b||S.done)return;e.preventDefault();const i=+b.dataset.i,now=performance.now();
- if(lastTap.i===i&&now-lastTap.t<380){lastTap.i=-1;drag=null;return putCat(i)}
+B.onpointerdown=e=>{const b=e.target.closest('.c');if(S.done){e.preventDefault();if(!$('dlg').open&&db.end&&performance.now()-lastTap.t>900)db.end();return}if(!b)return;e.preventDefault();const i=+b.dataset.i,now=performance.now();
+ if(lastTap.i===i&&now-lastTap.t<380){lastTap={i:-1,t:now};drag=null;return putCat(i)}
  lastTap={i,t:now};clearHint();const on=!S.x.includes(i);drag={on,i};mark(i,on);try{B.setPointerCapture(e.pointerId)}catch(_){}draw()};
 B.onpointermove=e=>{if(!drag)return;const el=document.elementFromPoint(e.clientX,e.clientY),b=el&&el.closest('.c');if(!b)return;const i=+b.dataset.i;if(i===drag.i)return;drag.i=i;lastTap.i=-1;mark(i,drag.on);draw()};
 B.onpointerup=B.onpointercancel=()=>{if(drag){drag=null;save()}};
 B.onkeydown=e=>{const b=e.target.closest('.c');if(!b||S.done)return;const i=+b.dataset.i,n=G.n,d={ArrowUp:-n,ArrowDown:n,ArrowLeft:-1,ArrowRight:1}[e.key];
  if(d){e.preventDefault();B.children[i+d]?.focus()}else if(e.key==='Enter'){e.preventDefault();putCat(i)}else if(e.key===' '){e.preventDefault();clearHint();mark(i,!S.x.includes(i));save();draw()}};
-$('hint').onclick=()=>{if(S.done)return;
+$('hint').onclick=()=>{if(S.done)return db.end&&!$('dlg').open&&db.end();
  if(pend){const p=pend;if(p.cat!==undefined)return putCat(p.cat);if(p.un)S.x=S.x.filter(x=>!p.un.includes(x));else p.kill.forEach(x=>{if(!S.x.includes(x))S.x.push(x)});clearHint();save();draw();return say('표시했어요. 이어서 풀어 보세요.')}
  clearHint();
  const wrong=S.x.filter(catOk);
