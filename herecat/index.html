@@ -87,7 +87,7 @@ dialog input{width:100px;font:inherit;padding:8px;border:2px solid var(--bg);bor
 <div id="say" aria-live="polite"></div>
 </main>
 <dialog id="dlg"><div id="df"></div><h2 id="dt"></h2><p id="dp"></p><div id="ds"></div><button id="d1"></button></dialog><canvas id="fx" aria-hidden="true"></canvas>
-<dialog id="lvd"><h2>레벨 선택</h2><p class="muted">초록색은 깬 레벨이에요. 레벨은 순서대로 열려요.</p><div class="go" id="go"></div><div id="lg"></div><label>레벨 <input id="lin" type="number" inputmode="numeric" min="1"></label><button id="lgo">이 레벨로</button><button id="lx">닫기</button></dialog>
+<dialog id="lvd"><h2>레벨 선택</h2><p class="muted">깬 레벨은 다시 풀 수 있어요. 새 레벨은 깰 때마다 하나씩 열려요.</p><div class="go" id="go"></div><div id="lg"></div><label>레벨 <input id="lin" type="number" inputmode="numeric" min="1"></label><button id="lgo">이 레벨로</button><button id="lx">닫기</button></dialog>
 <dialog id="std"><h2 id="sth">내 기록</h2><div class="sum" id="sum"></div><table class="rk" id="bys"></table>
 <div class="tabs2" id="tabs"><button data-t="lv">이 레벨 순위</button><button data-t="all">전체 순위</button><button data-t="me">닉네임</button></div>
 <div id="tab"></div><button id="stx">닫기</button></dialog>
@@ -196,8 +196,8 @@ function draw(){const n=G.n;
  $('lives').innerHTML=[0,1,2].map(k=>`<span class="${k<S.lives?'':'off'}">${YARN}</span>`).join('');
  $('lives').setAttribute('aria-label',`기회 ${S.lives}번`);
  {const done=Object.keys(REC.r).filter(x=>x.startsWith(K+':')).length;
-  $('pick').innerHTML=`<span class="ln">레벨<b>${S.level}</b></span><span class="sz">${n}×${n} · ${done}/${last()} 깸<span class="bar"><i style="width:${(done/last()*100).toFixed(1)}%"></i></span></span><span class="chev">레벨 ▾</span>`;
-  $('pick').setAttribute('aria-label',`레벨 ${S.level}, ${n}×${n}, ${last()}개 중 ${done}개 깸. 레벨 선택 열기`)}
+  $('pick').innerHTML=`<span class="ln">레벨<b>${S.level}</b></span><span class="sz">${n}×${n} 판<br>깬 레벨 ${done}개</span><span class="chev">레벨 ▾</span>`;
+  $('pick').setAttribute('aria-label',`레벨 ${S.level}, ${n}×${n}, 깬 레벨 ${done}개. 레벨 선택 열기`)}
  [1,2].forEach(k=>$('k'+k).setAttribute('aria-pressed',k===K));document.querySelectorAll('.kn').forEach(e=>e.textContent=K===1?'한 마리':'두 마리');
  $('auto').setAttribute('aria-pressed',auto);tick(0)}
 function tick(d){if(S&&!S.done&&!document.hidden&&!$('dlg').open&&!$('lvd').open&&!$('std').open)S.t+=d;$('time').textContent=`${S.t/60|0}:${String(S.t%60).padStart(2,'0')}`}
@@ -257,9 +257,9 @@ $('clr').onclick=()=>{if(S.done)return;S.x=[];clearHint();save();draw()};
 $('re').onclick=()=>{if(!armed&&!S.done){clearHint();armed=true;draw();return say('한 번 더 누르면 이 레벨을 처음부터 시작해요.')}start(S.level)};
 let pickSize=0;
 function drawPick(){const st=STEPS[K],cur=sizeAt(K,S.level),op=maxOpen();if(!pickSize)pickSize=cur;
- $('go').innerHTML=st.map(([n,l],i)=>{const e=(st[i+1]?st[i+1][1]:last()+1)-1;let c=0;for(let x=l;x<=e;x++)if(REC.r[rk(K,x)])c++;
-  return`<button data-n="${n}" aria-pressed="${n===pickSize}"${l>op?' disabled':''}>${n}×${n}<small>${c}/${e-l+1}</small></button>`}).join('');
- const i=st.findIndex(s=>s[0]===pickSize),a=st[i][1],e=(st[i+1]?st[i+1][1]:last()+1)-1;let s='';
+ $('go').innerHTML=st.filter(([n,l])=>l<=op).map(([n,l],i)=>{const e=(st[i+1]?st[i+1][1]:last()+1)-1,all=st[i+1]&&op>e;
+  return`<button data-n="${n}" aria-pressed="${n===pickSize}">${n}×${n}<small>${all?'다 깸':'진행 중'}</small></button>`}).join('');
+ const i=st.findIndex(s=>s[0]===pickSize),a=st[i][1],e=Math.min(op,(st[i+1]?st[i+1][1]:last()+1)-1);let s='';
  for(let x=a;x<=e;x++)s+=`<button data-l="${x}" class="${REC.r[rk(K,x)]?'ok':''}${x===S.level?' cur':''}" aria-label="레벨 ${x}${REC.r[rk(K,x)]?' 깸':x>op?' 잠김':''}"${x>op?' disabled':''}>${x}</button>`;
  $('lg').innerHTML=s}
 $('pick').onclick=()=>{pickSize=0;drawPick();$('lin').max=maxOpen();$('lin').value=S.level;$('lvd').showModal();const c=$('lg').querySelector('.cur');if(c)c.scrollIntoView({block:'center'})};
@@ -269,7 +269,7 @@ $('lgo').onclick=()=>{const l=parseInt($('lin').value)||1,op=maxOpen();$('lvd').
 let tabNow='lv';
 function drawStats(){const ks=Object.keys(REC.r).filter(x=>x.startsWith(K+':')),v=ks.map(x=>REC.r[x]),n=v.length,avg=a=>n?a/n:0;
  $('sth').textContent=`내 기록 (${K===1?'한 마리씩':'두 마리씩'})`;
- $('sum').innerHTML=[[`${n}<small>/${last()}</small>`,'깬 레벨'],[n?mmss(Math.round(avg(v.reduce((s,x)=>s+x[0],0)))):'-','평균 시간'],[n?avg(v.reduce((s,x)=>s+x[1],0)).toFixed(1):'-','평균 힌트'],[v.filter(x=>!x[1]&&!x[2]).length,'힌트·실수 없이']].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('');
+ $('sum').innerHTML=[[n,'깬 레벨'],[n?mmss(Math.round(avg(v.reduce((s,x)=>s+x[0],0)))):'-','평균 시간'],[n?avg(v.reduce((s,x)=>s+x[1],0)).toFixed(1):'-','평균 힌트'],[v.filter(x=>!x[1]&&!x[2]).length,'힌트·실수 없이']].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('');
  const rows=STEPS[K].map(([sz])=>{const w=ks.filter(x=>sizeAt(K,+x.split(':')[1])===sz).map(x=>REC.r[x]);return[sz,w]}).filter(r=>r[1].length);
  $('bys').innerHTML=rows.length?'<tr><th>크기</th><th>깬 레벨</th><th>평균 힌트</th><th>평균 시간</th></tr>'+rows.map(([sz,w])=>`<tr><td>${sz}×${sz}</td><td class="n">${w.length}</td><td class="n">${(w.reduce((s,x)=>s+x[1],0)/w.length).toFixed(1)}</td><td>${mmss(Math.round(w.reduce((s,x)=>s+x[0],0)/w.length))}</td></tr>`).join(''):'';
  drawTab()}
@@ -285,7 +285,7 @@ $('recb').onclick=()=>{drawStats();$('std').showModal()};$('stx').onclick=()=>$(
 $('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b){tabNow=b.dataset.t;drawTab()}};
 setInterval(()=>{tick(1);if(S.t%5===0)save()},1000);
 const good=s=>s&&Number.isInteger(s.level)&&Array.isArray(s.cats)&&Array.isArray(s.x);
-const resume=()=>{const s=saved[K];!good(s)?start(1):s.done?start(s.lives>0?s.level+1:s.level):start(s.level,s)};
+const resume=()=>{const s=saved[K];!good(s)?start(maxOpen()):s.done?start(s.lives>0?s.level+1:s.level):start(s.level,s)};
 [1,2].forEach(k=>$('k'+k).onclick=()=>{if(K===k)return;save();K=k;resume()});
 const boot=d=>{let rr=d&&d.rec;try{rr=okRec(rr)?rr:JSON.parse(localStorage.getItem(RKEY))}catch(e){}if(okRec(rr))REC={q:[],nick:'',...rr};saveRec();flush();
  let s=d&&(d.v||d.cats)?d:null;try{s=s||JSON.parse(localStorage.getItem(KEY))}catch(e){}
