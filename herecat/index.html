@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>여기냥</title>
 <meta name="claude:search" content="한국어 고양이 논리 퍼즐 게임. 조각보 이불 위에 색깔마다, 행과 열마다 고양이를 한 마리씩 또는 두 마리씩 서로 닿지 않게 놓는다. 점점 어려워지는 5×5부터 12×12까지 레벨, 설명해 주는 힌트. 뮤도쿠, Queens, Star Battle 같은 색깔 구역 스도쿠.">
-<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="build" content="1796885879"><meta name="theme-color" content="#123f46">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="build" content="1796886203"><meta name="theme-color" content="#123f46">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <style>
 /* VOICE occasion, a cosy game
@@ -45,7 +45,10 @@ h1{font-size:30px}
 .c.bad{animation:shake .35s;box-shadow:inset 0 0 0 4px #d21f2b}
 @keyframes pop{from{transform:scale(.3)}70%{transform:scale(1.12)}}
 @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
-#say{background:var(--paper);color:var(--ink);border-radius:12px;padding:6px 14px;min-height:60px;display:flex;align-items:center}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+dialog .two button{margin:0;background:transparent;color:var(--ink);border:2px solid #26201c40}
+#say .go2{margin-left:auto;flex:none;min-height:44px;padding:0 16px;border-radius:10px;background:var(--hot);color:var(--ink)}
+#say{gap:10px;background:var(--paper);color:var(--ink);border-radius:12px;padding:6px 14px;min-height:60px;display:flex;align-items:center}
 .tools{margin-top:6px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .tools button{min-height:46px;border-radius:12px;background:var(--deep);line-height:1.15}
 .tools button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
@@ -85,7 +88,7 @@ dialog input{width:100px;font:inherit;padding:8px;border:2px solid var(--bg);bor
 <div class="tools"><button id="hint">힌트</button><button id="auto">자동 ✕</button><button id="clr">✕ 지우기</button><button id="re">다시</button></div>
 <div id="say" aria-live="polite"></div>
 </main>
-<dialog id="dlg"><div id="df"></div><h2 id="dt"></h2><p id="dp"></p><div id="ds"></div><button id="d1"></button></dialog><canvas id="fx" aria-hidden="true"></canvas>
+<dialog id="dlg"><div id="df"></div><h2 id="dt"></h2><p id="dp"></p><div id="ds"></div><button id="d1"></button><div class="two" id="dmore"><button id="drev">판 다시 보기</button><button id="drec">기록·순위</button></div></dialog><canvas id="fx" aria-hidden="true"></canvas>
 <dialog id="lvd"><h2>레벨 선택</h2><p class="muted">깬 레벨은 다시 풀 수 있어요. 새 레벨은 깰 때마다 하나씩 열려요.</p><div class="go" id="go"></div><div id="lg"></div><label>레벨 <input id="lin" type="number" inputmode="numeric" min="1"></label><button id="lgo">이 레벨로</button><button id="lx">닫기</button></dialog>
 <dialog id="std"><h2 id="sth">내 기록</h2><div class="sum" id="sum"></div><p class="muted">점수는 1000점에서 1초마다 조금씩(큰 판일수록 적게), 힌트·실수 하나마다 100점씩 빠져요. <span id="rate"></span></p><table class="rk" id="bys"></table>
 <div class="tabs2" id="tabs"><button data-t="lv">이 레벨 순위</button><button data-t="all">전체 순위</button><button data-t="me">닉네임</button></div>
@@ -223,14 +226,18 @@ function putCat(i){clearHint();if(S.done||S.cats.includes(i))return;
  else{S.lives--;bad=i;if(!S.x.includes(i))S.x.push(i);say('여기는 아니에요. 털실 하나를 잃었어요.');
   if(S.lives<=0){S.done=true;save();draw();const l=S.level;return finish(()=>box('털실이 다 떨어졌어요','같은 레벨을 다시 풀어 볼까요?','다시 하기',()=>start(l)))}}
  save();draw()}
-function win(R1,lv,k0,b,f){box(lv+'단계 성공!',`${R1.s}점`,b,f);const key=rk(k0,lv);
+function win(R1,lv,k0,b,f){box(lv+'단계 성공!',`${R1.s}점`,b,f);$('dmore').hidden=false;const key=rk(k0,lv);
  const lost=[`시간 ${mmss(R1.t)} −${R1.tl}`,`힌트 ${R1.h}개${R1.h?` −${R1.h*100}`:''}`,`실수 ${R1.m}번${R1.m?` −${R1.m*100}`:''}`].join(' · ');
  const me=R1.first?'처음 깬 레벨이에요.':R1.best?`새 최고 점수예요! (이전 ${R1.prev}점)`:`내 최고 점수는 ${scoreAt(key)}점이에요.`;
  $('ds').innerHTML=`<p class="muted">${lost}</p><p>${me}</p><div class="res" id="dsg"></div>`;const g=$('dsg');
  levelStats(g,k0,lv,key).then(d=>{if(!d)return;if(!d.players){g.innerHTML='<p class="muted">전체 기록에 아직 반영되지 않았어요.</p>';return}const n=Math.max(1,d.players),pos=(Number(d.better??d.faster)||0)+1;
   g.innerHTML=`<div class="big">${d.players}명 중 ${pos}등${d.players>1?` (상위 ${Math.max(1,Math.ceil(pos/n*100))}%)`:''}</div>${d.avg_score!=null?`평균 ${d.avg_score}점 · `:''}평균 ${mmss(d.avg_secs||0)}`})}
-function box(t,p,b,f){$('ds').innerHTML='';$('df').innerHTML=CAT;$('dt').textContent=t;$('dp').textContent=p;$('d1').textContent=b;db.f=f;try{if(!$('dlg').open)$('dlg').showModal()}catch(e){$('dlg').setAttribute('open','')}}
+function box(t,p,b,f){$('ds').innerHTML='';$('dmore').hidden=true;$('df').innerHTML=CAT;$('dt').textContent=t;$('dp').textContent=p;$('d1').textContent=b;db.f=f;try{if(!$('dlg').open)$('dlg').showModal()}catch(e){$('dlg').setAttribute('open','')}}
 $('d1').onclick=()=>$('dlg').close();
+// look back over the solved board; the next level waits behind a button
+$('drev').onclick=()=>{const f=db.f;db.f=null;db.end=null;$('dlg').close();
+ $('say').innerHTML=`<span>레벨 ${S.level} 다시 보기</span><button class="go2" id="go2">다음 레벨로</button>`;$('go2').onclick=()=>f&&f()};
+$('drec').onclick=()=>{tabNow='lv';drawStats();$('std').showModal()};
 $('dlg').addEventListener('close',()=>{const f=db.f;db.f=null;if(f)f()});
 const mark=(i,on)=>{if(S.cats.includes(i)||(auto&&dead(i)))return;S.x=S.x.filter(x=>x!==i);if(on)S.x.push(i)};
 const B=$('board');
