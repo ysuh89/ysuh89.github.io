@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>여기냥</title>
 <meta name="claude:search" content="한국어 고양이 논리 퍼즐 게임. 조각보 이불 위에 색깔마다, 행과 열마다 고양이를 한 마리씩 또는 두 마리씩 서로 닿지 않게 놓는다. 점점 어려워지는 5×5부터 12×12까지 레벨, 설명해 주는 힌트. 뮤도쿠, Queens, Star Battle 같은 색깔 구역 스도쿠.">
-<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="build" content="1796886203"><meta name="theme-color" content="#123f46">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="build" content="1796917879"><meta name="theme-color" content="#123f46">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <style>
 /* VOICE occasion, a cosy game
@@ -172,7 +172,7 @@ function record(){const key=rk(K,S.level),old=REC.r[key],m=3-S.lives,h=S.h||0,t=
  const best=!old||sc.s>os||(sc.s===os&&t<old[0]);
  REC.r[key]=best?[t,h,m,(old?old[3]:0)+1,sc.s]:[old[0],old[1],old[2],old[3]+1,os];
  REC.q.push({uid:REC.uid,nick:REC.nick,mode:K,level:S.level,secs:Math.min(t,86400),hints:Math.min(h,999),mistakes:m,score:sc.s});
- if(REC.q.length>200)REC.q=REC.q.slice(-200);saveRec();return{t,h,m,...sc,best:!!old&&best,first:!old,prev:os}}
+ if(REC.q.length>1200)REC.q=REC.q.slice(-1200);saveRec();return{t,h,m,...sc,best:!!old&&best,first:!old,prev:os}}
 async function levelStats(el,k,l,key){el.innerHTML='<p class="muted">전체 기록을 불러오는 중…</p>';
  try{await flush();const d=await api('rpc/herecat_level',{p_mode:k,p_level:l,p_score:REC.r[key]?scoreAt(key):null,p_secs:REC.r[key]?REC.r[key][0]:null,p_uid:REC.uid});return d}
  catch(e){el.innerHTML='<p class="muted">전체 기록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>';return null}}
@@ -305,7 +305,11 @@ setInterval(()=>{tick(1);if(S.t%5===0)save()},1000);
 const good=s=>s&&Number.isInteger(s.level)&&Array.isArray(s.cats)&&Array.isArray(s.x);
 const resume=()=>{const s=saved[K];!good(s)?start(maxOpen()):s.done?start(s.lives>0?s.level+1:s.level):start(s.level,s)};
 [1,2].forEach(k=>$('k'+k).onclick=()=>{if(K===k)return;save();K=k;resume()});
-const boot=d=>{let rr=d&&d.rec;try{rr=okRec(rr)?rr:JSON.parse(localStorage.getItem(RKEY))}catch(e){}if(okRec(rr))REC={q:[],nick:'',...rr};saveRec();flush();
+const boot=d=>{let rr=d&&d.rec;try{rr=okRec(rr)?rr:JSON.parse(localStorage.getItem(RKEY))}catch(e){}if(okRec(rr))REC={q:[],nick:'',...rr};
+ if(REC.sync!==1){ // send every local best once more, in level order, so records the server dropped come back
+  const all=Object.keys(REC.r).map(x=>{const[k,l]=x.split(':').map(Number),e=REC.r[x];return{uid:REC.uid,nick:REC.nick,mode:k,level:l,secs:Math.min(Math.max(1,e[0]),86400),hints:Math.min(e[1],999),mistakes:e[2]}}).sort((a,b)=>a.mode-b.mode||a.level-b.level);
+  REC.q=all.concat(REC.q).slice(-1200);REC.sync=1}
+ saveRec();flush();
  let s=d&&(d.v||d.cats)?d:null;try{s=s||JSON.parse(localStorage.getItem(KEY))}catch(e){}
  if(s&&typeof s.auto==='boolean')auto=s.auto;
  if(s&&s.v===2){saved=s.g||{};K=s.k===2?2:1;resume()}
