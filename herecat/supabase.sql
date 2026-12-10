@@ -174,3 +174,26 @@ begin
 end $$;
 -- remove records that were too fast
 delete from public.herecat_clears where secs < public.herecat_min_secs(mode, level);
+-- 여기냥 치트 막기 v2: 최소 시간을 낮추고, 앞 레벨 기록이 몇 개 빠져 있어도 받아요.
+create or replace function public.herecat_min_secs(p_mode int, p_level int)
+returns int language sql immutable as $$
+  select ceil(n * (case when p_mode = 1 then 0.6 else 1.2 end))::int
+  from (select case when p_mode = 1 then
+                 case when p_level <= 5 then 5 when p_level <= 15 then 6 when p_level <= 35 then 7
+                      when p_level <= 65 then 8 when p_level <= 100 then 9 when p_level <= 300 then 10
+                      when p_level <= 400 then 11 else 12 end
+               else case when p_level <= 30 then 8 when p_level <= 60 then 9 else 10 end end as n) s
+$$;
+create or replace function public.herecat_set_score() returns trigger language plpgsql as $$
+begin
+  if new.secs < public.herecat_min_secs(new.mode, new.level) then return null; end if;
+  -- levels open one by one: all but at most 3 of the earlier levels must be on record
+  if tg_op = 'INSERT' and new.level > 4 and (
+       select count(distinct level) from public.herecat_clears
+       where uid = new.uid and mode = new.mode and level < new.level) < new.level - 4 then
+    return null;
+  end if;
+  new.score := public.herecat_score(new.mode, new.level, new.secs, new.hints, new.mistakes);
+  return new;
+end $$;
+delete from public.herecat_clears where secs < public.herecat_min_secs(mode, level);
