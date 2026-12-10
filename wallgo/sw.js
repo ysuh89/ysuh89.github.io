@@ -1,5 +1,5 @@
 // 배포할 때마다 VERSION을 올려요.
-const VERSION = 'wallgo-v3';
+const VERSION = 'wallgo-v4';
 const SHELL = [
   './', './index.html', './js/logic.js', './js/app.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'

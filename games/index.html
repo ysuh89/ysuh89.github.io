@@ -71,4 +71,6 @@ const G=[
  ['pointomok','포인트 오목','비밀 입찰','세 칸에 포인트를 몰래 걸어 정확히 5목을 먼저 만드세요.',['AI 대전','온라인 매칭']]];
 document.getElementById('grid').innerHTML=G.map(([id,n,k,d,t])=>`<a class="g" href="../${id}/"><span class="art"><svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${ART[id]()}</svg></span><span class="t"><h2>${n}<small>${k}</small></h2><p>${d}</p><span class="tags">${t.map(x=>`<span>${x}</span>`).join('')}</span></span></a>`).join('');
 }
-</script></body></html>
+</script><!-- 방문자 통계 (GoatCounter, 쿠키 없음) -->
+<script data-goatcounter="https://ysuh89.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body></html>

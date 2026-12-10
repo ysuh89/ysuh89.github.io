@@ -1,5 +1,5 @@
 // 배포할 때마다 VERSION을 올려요.
-const VERSION = 'pointomok-v1';
+const VERSION = 'pointomok-v2';
 const SHELL = [
   './', './index.html', './js/app.js', './js/online.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'
