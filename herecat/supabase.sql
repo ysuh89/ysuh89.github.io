@@ -208,3 +208,39 @@ returns int language sql immutable as $$
                       when p_level <= 400 then 11 else 12 end
                else case when p_level <= 30 then 8 when p_level <= 60 then 9 else 10 end end as n) s
 $$;
+
+-- 여기냥 치트냥이: 너무 빠른 기록을 3번 보내면 그 기기의 닉네임을 '치트냥이'로 고정해요.
+create table if not exists public.herecat_flags (
+  uid uuid primary key,
+  hits int not null default 0,
+  banned boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+alter table public.herecat_flags enable row level security;  -- 정책 없음: 게임에서는 못 읽고 못 써요
+
+create or replace function public.herecat_set_score() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.secs < herecat_min_secs(new.mode, new.level) then
+    insert into herecat_flags (uid, hits) values (new.uid, 1)
+      on conflict (uid) do update set hits = herecat_flags.hits + 1, updated_at = now();
+    if exists (select 1 from herecat_flags where uid = new.uid and hits >= 3 and not banned) then
+      update herecat_flags set banned = true where uid = new.uid;
+      update herecat_clears set nick = '치트냥이' where uid = new.uid;
+    end if;
+    return null;
+  end if;
+  if tg_op = 'INSERT' and new.level > 4 and (
+       select count(distinct level) from herecat_clears
+       where uid = new.uid and mode = new.mode and level < new.level) < new.level - 4 then
+    return null;
+  end if;
+  if exists (select 1 from herecat_flags where uid = new.uid and banned) then new.nick := '치트냥이'; end if;
+  new.score := herecat_score(new.mode, new.level, new.secs, new.hints, new.mistakes);
+  return new;
+end $$;
+
+-- 직접 치트냥이로 만들기: uid는 Table Editor의 herecat_clears에서 확인
+-- insert into public.herecat_flags (uid, hits, banned) values ('여기에-uid', 3, true)
+--   on conflict (uid) do update set banned = true;
+-- update public.herecat_clears set nick = '치트냥이' where uid = '여기에-uid';
