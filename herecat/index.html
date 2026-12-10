@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>여기냥</title>
 <meta name="claude:search" content="한국어 고양이 논리 퍼즐 게임. 조각보 이불 위에 색깔마다, 행과 열마다 고양이를 한 마리씩 또는 두 마리씩 서로 닿지 않게 놓는다. 점점 어려워지는 5×5부터 12×12까지 레벨, 설명해 주는 힌트. 뮤도쿠, Queens, Star Battle 같은 색깔 구역 스도쿠.">
-<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="build" content="1796818937"><meta name="theme-color" content="#123f46">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="build" content="1796885879"><meta name="theme-color" content="#123f46">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <style>
 /* VOICE occasion, a cosy game
@@ -38,8 +38,6 @@ h1{font-size:30px}
 #board{width:min(100%,max(270px,calc(100svh - 360px)));justify-self:center;display:grid;aspect-ratio:1;background:var(--paper);padding:7px;border-radius:16px;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 7px 0 var(--deep)}
 .c{position:relative;background:var(--k);border:0 solid var(--paper);width:100%;height:100%;display:block;touch-action:none}
 .c::before{content:'';position:absolute;inset:2px;border:1.5px dashed #26201c30;border-radius:4px}
-.c .x::before,.c .x::after{content:'';position:absolute;left:30%;right:30%;top:calc(50% - 1.5px);height:3px;border-radius:2px;background:#26201cb8;transform:rotate(45deg)}
-.c .x::after{transform:rotate(-45deg)}
 .c svg{position:absolute;inset:4%;width:92%;height:92%}
 .c.new svg{animation:pop .3s}
 .c.hl{box-shadow:inset 0 0 0 4px #fff,inset 0 0 0 6px var(--ink);z-index:2}
@@ -145,6 +143,7 @@ function make(level,k){const reg=[...LV[k][level-1]].map(c=>parseInt(c,36)),n=Ma
 const $=i=>document.getElementById(i);
 const COL=[['#ff7d73','빨강'],['#ffd04a','노랑'],['#63c97b','초록'],['#5aa9f2','파랑'],['#b487ec','보라'],['#ffa7d1','분홍'],['#b98a63','갈색'],['#c9dd55','연두'],['#4fcfc8','청록'],['#b9c0c9','회색'],['#e05a9a','자주'],['#4f63c8','남색']];
 const CAT='<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 25L8 5q1-2 3-.5L19 11h10l8-6.500q2-1.500 3 .5l1 20q0 18-17 18T7 25z" fill="#f08a2e" stroke="#26201c" stroke-width="2.500" stroke-linejoin="round"/><path d="M24 11v8M18.500 12l1 5M29.500 12l-1 5M8 28h6M40 28h-6M9 33l5-1M39 33l-5-1" stroke="#a84e0c" stroke-width="2.500" stroke-linecap="round"/><ellipse cx="24" cy="34" rx="9" ry="7" fill="#fff3df"/><path d="M13 25q3 3.500 6 0M29 25q3 3.500 6 0" stroke="#26201c" stroke-width="2.500" fill="none" stroke-linecap="round"/><path d="M22 30h4l-2 2.500z" fill="#26201c"/><path d="M24 32v2q-2 3-4 1M24 34q2 3 4 1" stroke="#26201c" stroke-width="1.600" fill="none" stroke-linecap="round"/></svg>';
+const XMARK='<svg class="x" viewBox="0 0 48 48" aria-hidden="true"><path d="M17 17L31 31M31 17L17 31" stroke="#26201c" stroke-width="7" stroke-linecap="round"/><path d="M17 17L31 31M31 17L17 31" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>';
 const YARN='<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="#ff7d73"/><path d="M5 12q10-6 21 2M4 18q12-6 24 1M8 25q8-8 18-3M12 4q10 8 8 24M18 3q8 10 5 23" stroke="#b93a3a" stroke-width="1.800" fill="none"/></svg>';
 let G,U,S,hl=[],pend=null,bad=-1,fresh=-1,auto=true,K=1,saved={},drag=null,lastTap={i:-1,t:0},armed=false,db={};
 const KEY='nyangibul1',RKEY='herecat_rec1';
@@ -195,7 +194,7 @@ function start(level,st){if(!st&&newOk())return;level=maxOpen();/* always the ne
  save();draw();say('한 번 누르면 ✕, 두 번 빠르게 누르면 고양이. 쓸어 넘기면 ✕가 이어져요.')}
 function draw(){const n=G.n;
  [...$('board').children].forEach((b,i)=>{const cat=S.cats.includes(i),x=!cat&&(S.x.includes(i)||(auto&&dead(i)));
-  const k=cat?'c':x?'x':'';if(b.dataset.k!==k){b.dataset.k=k;b.innerHTML=cat?CAT:x?'<span class="x"></span>':''}
+  const k=cat?'c':x?'x':'';if(b.dataset.k!==k){b.dataset.k=k;b.innerHTML=cat?CAT:x?XMARK:''}
   b.className='c'+(hl.includes(i)?' hl':hl.length&&!(pend&&pend.kill&&pend.kill.includes(i))?' dim':hl.length?' hl':'')+(i===bad?' bad':'')+(i===fresh?' new':'');
   b.setAttribute('aria-label',`${(i/n|0)+1}행 ${i%n+1}열 ${cname(G.reg[i])}${cat?' 고양이':x?' 가위표':''}`)});
  $('lives').innerHTML=[0,1,2].map(k=>`<span class="${k<S.lives?'':'off'}">${YARN}</span>`).join('');
