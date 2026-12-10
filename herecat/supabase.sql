@@ -149,3 +149,28 @@ drop trigger if exists herecat_score on public.herecat_clears;
 create trigger herecat_score before insert or update on public.herecat_clears
   for each row execute function public.herecat_set_score();
 update public.herecat_clears set score = public.herecat_score(mode, level, secs, hints, mistakes);
+-- 여기냥 치트 막기: 너무 빠른 기록과 레벨 건너뛰기를 받지 않아요.
+create or replace function public.herecat_min_secs(p_mode int, p_level int)
+returns int language sql immutable as $$
+  select ceil(n * n * (case when p_mode = 1 then 0.25 else 0.5 end))::int
+  from (select case when p_mode = 1 then
+                 case when p_level <= 5 then 5 when p_level <= 15 then 6 when p_level <= 35 then 7
+                      when p_level <= 65 then 8 when p_level <= 100 then 9 when p_level <= 300 then 10
+                      when p_level <= 400 then 11 else 12 end
+               else case when p_level <= 30 then 8 when p_level <= 60 then 9 else 10 end end as n) s
+$$;
+create or replace function public.herecat_set_score() returns trigger language plpgsql as $$
+begin
+  -- too fast to be real: drop it quietly (the insert still succeeds, this row is skipped)
+  if new.secs < public.herecat_min_secs(new.mode, new.level) then return null; end if;
+  -- levels open one by one: the previous level must already be on record for this player
+  if tg_op = 'INSERT' and new.level > 1 and not exists (
+       select 1 from public.herecat_clears
+       where uid = new.uid and mode = new.mode and level = new.level - 1) then
+    return null;
+  end if;
+  new.score := public.herecat_score(new.mode, new.level, new.secs, new.hints, new.mistakes);
+  return new;
+end $$;
+-- remove records that were too fast
+delete from public.herecat_clears where secs < public.herecat_min_secs(mode, level);
