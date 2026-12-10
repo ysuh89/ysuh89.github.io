@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>여기냥</title>
 <meta name="claude:search" content="한국어 고양이 논리 퍼즐 게임. 조각보 이불 위에 색깔마다, 행과 열마다 고양이를 한 마리씩 또는 두 마리씩 서로 닿지 않게 놓는다. 점점 어려워지는 5×5부터 12×12까지 레벨, 설명해 주는 힌트. 뮤도쿠, Queens, Star Battle 같은 색깔 구역 스도쿠.">
-<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="build" content="1796917879"><meta name="theme-color" content="#123f46">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="build" content="1796918303"><meta name="theme-color" content="#123f46">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <style>
 /* VOICE occasion, a cosy game
@@ -45,6 +45,7 @@ h1{font-size:30px}
 .c.bad{animation:shake .35s;box-shadow:inset 0 0 0 4px #d21f2b}
 @keyframes pop{from{transform:scale(.3)}70%{transform:scale(1.12)}}
 @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+#nick{width:min(100%,12em)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 dialog .two button{margin:0;background:transparent;color:var(--ink);border:2px solid #26201c40}
 #say .go2{margin-left:auto;flex:none;min-height:44px;padding:0 16px;border-radius:10px;background:var(--hot);color:var(--ink)}
@@ -153,6 +154,13 @@ const KEY='nyangibul1',RKEY='herecat_rec1';
 const SB='https://jftjdzrhuxvqbxsnuxky.supabase.co',SBK='sb_publishable_nvYsR8i-ONL2Mhdk9sbF-w_iziMiSvd';
 const newId=()=>{try{return crypto.randomUUID()}catch(e){return'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>(Math.random()*16|0).toString(16))}};
 let REC={uid:newId(),nick:'',r:{},q:[]};
+const ADJ=['졸린','배고픈','수줍은','용감한','느긋한','재빠른','말랑한','엉뚱한','새침한','다정한','똑똑한','꼬질한','통통한','심심한','설레는','폭신한'];
+const NOUN=['치즈냥','고등어','삼색이','턱시도','까망이','젤리','꾹꾹이','츄르','식빵','털뭉치','솜방망이','냥냥이','코숏','노랑이','뚱냥이','아기냥'];
+const pickOne=a=>a[Math.floor(Math.random()*a.length)];
+const randNick=()=>`${pickOne(ADJ)} ${pickOne(NOUN)}${Math.floor(Math.random()*90)+10}`;
+function pushName(){for(const k of[1,2]){let top=0;for(const x in REC.r){const[kk,l]=x.split(':').map(Number);if(kk===k&&l>top)top=l}
+  if(!top)continue;const e=REC.r[rk(k,top)];REC.q.push({uid:REC.uid,nick:REC.nick,mode:k,level:top,secs:Math.min(Math.max(1,e[0]),86400),hints:Math.min(e[1],999),mistakes:e[2]})}
+ saveRec();flush()}
 const okRec=r=>r&&typeof r.uid==='string'&&r.r&&typeof r.r==='object';
 const saveRec=()=>{try{localStorage.setItem(RKEY,JSON.stringify(REC))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -287,8 +295,9 @@ function drawStats(){const ks=Object.keys(REC.r).filter(x=>x.startsWith(K+':')),
  $('bys').innerHTML=rows.length?'<tr><th>크기</th><th>깬 레벨</th><th>평균 점수</th><th>평균 시간</th></tr>'+rows.map(([sz,w])=>`<tr><td>${sz}×${sz}</td><td class="n">${w.length}</td><td class="n">${w.sc}</td><td>${mmss(Math.round(w.reduce((s,x)=>s+x[0],0)/w.length))}</td></tr>`).join(''):'';
  drawTab()}
 async function drawTab(){document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===tabNow));const el=$('tab');
- if(tabNow==='me'){el.innerHTML=`<label>닉네임 <input id="nick" maxlength="12" autocomplete="nickname" placeholder="익명 고양이"></label><button id="nks">저장</button><p class="muted">순위표에 보이는 이름이에요. 12자까지 쓸 수 있어요.</p>`;$('nick').value=REC.nick;
-  $('nks').onclick=()=>{REC.nick=$('nick').value.trim().slice(0,12);saveRec();el.querySelector('.muted').textContent='저장했어요. 다음 클리어부터 이 이름으로 보여요.'};return}
+ if(tabNow==='me'){el.innerHTML=`<label>닉네임 <input id="nick" maxlength="12" autocomplete="nickname" placeholder="익명 고양이"></label><div class="two"><button id="nkr">랜덤으로</button><button id="nks">저장</button></div><p class="muted">순위표에 보이는 이름이에요. 12자까지 쓸 수 있어요.</p>`;$('nick').value=REC.nick;
+  $('nkr').onclick=()=>{$('nick').value=randNick()};
+  $('nks').onclick=()=>{REC.nick=$('nick').value.trim().slice(0,12)||randNick();$('nick').value=REC.nick;pushName();el.querySelector('.muted').textContent='저장했어요. 순위표에도 곧 이 이름으로 보여요.'};return}
  if(tabNow==='lv')return showLevelRank(el,K,S.level);
  el.innerHTML='<p class="muted">전체 순위를 불러오는 중…</p>';
  try{await flush();const d=await api('rpc/herecat_board',{p_mode:K,p_uid:REC.uid});
@@ -309,6 +318,7 @@ const boot=d=>{let rr=d&&d.rec;try{rr=okRec(rr)?rr:JSON.parse(localStorage.getIt
  if(REC.sync!==1){ // send every local best once more, in level order, so records the server dropped come back
   const all=Object.keys(REC.r).map(x=>{const[k,l]=x.split(':').map(Number),e=REC.r[x];return{uid:REC.uid,nick:REC.nick,mode:k,level:l,secs:Math.min(Math.max(1,e[0]),86400),hints:Math.min(e[1],999),mistakes:e[2]}}).sort((a,b)=>a.mode-b.mode||a.level-b.level);
   REC.q=all.concat(REC.q).slice(-1200);REC.sync=1}
+ if(!REC.nick){REC.nick=randNick();pushName()}
  saveRec();flush();
  let s=d&&(d.v||d.cats)?d:null;try{s=s||JSON.parse(localStorage.getItem(KEY))}catch(e){}
  if(s&&typeof s.auto==='boolean')auto=s.auto;
