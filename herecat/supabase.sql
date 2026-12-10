@@ -197,3 +197,14 @@ begin
   return new;
 end $$;
 delete from public.herecat_clears where secs < public.herecat_min_secs(mode, level);
+
+-- 두 마리 모드 최소 시간: 한 마리 모드 + 1초
+create or replace function public.herecat_min_secs(p_mode int, p_level int)
+returns int language sql immutable as $$
+  select ceil(n * 0.6)::int + (case when p_mode = 2 then 1 else 0 end)
+  from (select case when p_mode = 1 then
+                 case when p_level <= 5 then 5 when p_level <= 15 then 6 when p_level <= 35 then 7
+                      when p_level <= 65 then 8 when p_level <= 100 then 9 when p_level <= 300 then 10
+                      when p_level <= 400 then 11 else 12 end
+               else case when p_level <= 30 then 8 when p_level <= 60 then 9 else 10 end end as n) s
+$$;
