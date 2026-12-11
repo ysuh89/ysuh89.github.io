@@ -377,7 +377,8 @@ function panelHTML(p) {
     <div class="pr"><div class="sups">${sup}</div>
     <div class="res"><span class="rs" title="가방">${bagSVG()}<b>${P.bag.length}</b></span><span class="rs" title="버림 더미">${discSVG()}<b>${P.disc.length}</b></span>${markerHTML(p, left)}</div></div>
     <div class="info"><div class="il">${poolLabel}</div><div class="irow">${p === 0 && !P.bag.length ? '<span class="muted">비었어요 · 다음에 뽑을 때 버림 더미를 섞어 채워요</span>' : coinRow(countBy(pool), p)}</div>
-    <div class="il">버림 더미 ${P.disc.length}개</div><div class="irow">${discRow || '<span class="muted">비어 있음</span>'}</div></div>`;
+    <div class="il">버림 더미 ${P.disc.length}개</div><div class="irow">${discRow || '<span class="muted">비어 있음</span>'}</div>
+    ${(P.dead || []).length ? `<div class="il">제거됨 ${P.dead.length}개</div><div class="irow dead">${coinRow(countBy(P.dead), p)}</div>` : ''}</div>`;
 }
 const bagSVG = () => `<svg width="22" height="24" viewBox="0 0 22 24"><path d="M7 6Q2 13 3.5 19Q11 24 18.5 19Q20 13 15 6Z" fill="#4f7a3a" stroke="#2c4a1f"/><path d="M7 6L8.5 2.5H13.5L15 6" fill="#4f7a3a" stroke="#2c4a1f"/><path d="M6.5 6.5H15.5" stroke="#c9a46a" stroke-width="1.6"/></svg>`;
 const discSVG = () => `<svg width="22" height="24" viewBox="0 0 22 24"><ellipse cx="11" cy="17" rx="8" ry="3.5" fill="#6d5a45"/><ellipse cx="11" cy="14" rx="8" ry="3.5" fill="#8a745a"/><ellipse cx="11" cy="11" rx="8" ry="3.5" fill="#a58c6c" stroke="#5a4a3a"/></svg>`;

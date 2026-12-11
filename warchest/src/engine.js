@@ -58,7 +58,7 @@ function newGame(types0, types1, initiative, mode) {
   const P = [types0, types1].map(types => {
     const bag = ['royal'], supply = {};
     for (const t of types) { bag.push(t, t); supply[t] = UNITS[t].n - 2; }
-    return { types: types.slice(), bag, hand: [], disc: [], dn: [], supply }; // dn: 버림 더미 중 뒷면으로 버린 코인
+    return { types: types.slice(), bag, hand: [], disc: [], dn: [], dead: [], supply }; // dead: 공격으로 게임에서 제거된 코인 // dn: 버림 더미 중 뒷면으로 버린 코인
   });
   const S = { cells, P, init: initiative, initClaimed: false, cur: initiative, round: 0,
     pending: [], phase: 'play', winner: null, log: [], nextId: 1, last: null, mode: BOARD };
@@ -208,11 +208,11 @@ function moveUnit(S, a, b) { S.cells[b].unit = S.cells[a].unit; S.cells[a].unit 
 function doAttack(S, ak, tk) {
   const att = S.cells[ak].unit, tgt = S.cells[tk].unit, Pt = S.P[tgt.o];
   let msg = `${who(att.o)}의 ${UNITS[att.t].ko}가 ${UNITS[tgt.t].ko}를 공격`;
-  if (tgt.t === 'royalguard' && Pt.supply.royalguard > 0) { Pt.supply.royalguard--; msg += ' (근위병: 보급처 코인 제거)'; }
-  else { tgt.c--; if (tgt.c <= 0) { S.cells[tk].unit = null; msg += ' → 격파!'; } }
+  if (tgt.t === 'royalguard' && Pt.supply.royalguard > 0) { Pt.supply.royalguard--; (Pt.dead = Pt.dead || []).push('royalguard'); msg += ' (근위병: 보급처 코인 제거)'; }
+  else { tgt.c--; (Pt.dead = Pt.dead || []).push(tgt.t); if (tgt.c <= 0) { S.cells[tk].unit = null; msg += ' → 격파!'; } }
   let alive = true;
   if (tgt.t === 'pikeman' && dist(ak, tk) === 1) {
-    att.c--; msg += ' / 창병 반격';
+    att.c--; (S.P[att.o].dead = S.P[att.o].dead || []).push(att.t); msg += ' / 창병 반격';
     if (att.c <= 0) { S.cells[ak].unit = null; alive = false; msg += ` → ${UNITS[att.t].ko} 격파`; }
   }
   log(S, msg);
@@ -399,7 +399,7 @@ function aiDraftPick(pool) {
 function fc(S) {
   const cells = {}, sc = S.cells;
   for (let i = 0; i < ALLKEYS.length; i++) { const k = ALLKEYS[i], c = sc[k], u = c.unit; cells[k] = { loc: c.loc, ctrl: c.ctrl, unit: u ? { o: u.o, t: u.t, c: u.c, id: u.id } : null }; }
-  return { cells, P: S.P.map(P => ({ types: P.types, bag: P.bag.slice(), hand: P.hand.slice(), disc: P.disc.slice(), dn: (P.dn || []).slice(), supply: Object.assign({}, P.supply) })),
+  return { cells, P: S.P.map(P => ({ types: P.types, bag: P.bag.slice(), hand: P.hand.slice(), disc: P.disc.slice(), dn: (P.dn || []).slice(), dead: (P.dead || []).slice(), supply: Object.assign({}, P.supply) })),
     init: S.init, initClaimed: S.initClaimed, cur: S.cur, round: S.round, wpTurn: S.wpTurn,
     pending: S.pending.map(x => Object.assign({}, x, x.ids ? { ids: x.ids.slice() } : {})),
     phase: S.phase, winner: S.winner, log: [], nextId: S.nextId, last: null, sim: true, mode: S.mode };
