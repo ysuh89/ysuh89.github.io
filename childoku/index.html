@@ -45,6 +45,7 @@ h1{font-size:30px}
 .c.new{animation:pop .28s}
 .c .x{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;padding:8%;font-size:.55em;pointer-events:none}
 .c .x i{font-style:normal;display:grid;place-items:center;color:var(--xk);-webkit-text-stroke:1px #1d1a24aa}
+.c .x i.w{background:#1d1a24;border-radius:4px;margin:6%;-webkit-text-stroke:0}
 .c.hl{outline:3px solid #fff;outline-offset:-1px;z-index:2}
 .c.hz{box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 5px var(--ink);z-index:2}
 .c.tg{animation:pulse 1s infinite;z-index:3}
@@ -90,7 +91,7 @@ dialog .sec{background:transparent;color:var(--ink);border:2px solid #1d1a2440}
 </style></head><body><main>
 <header><h1>칠도쿠</h1><div class="hud"><div id="lives" aria-label="남은 기회"></div><span id="time">0:00</span></div></header>
 <button class="lv" id="lvb"><span class="ln">레벨<b id="lvn">1</b></span><span class="sz" id="lvs"></span><span class="chev">고르기 ›</span></button>
-<p class="rules">숫자 = 주변 8칸 중 <b>같은 색</b> 칸 수 · 화살표 = 그 방향 끝까지 같은 색 칸 수. 칠하면 그 칸의 숫자가 드러나요.</p>
+<p class="rules">숫자 = 주변 8칸 중 <b>같은 색</b> 칸 수 · 화살표 = 그 방향 끝까지 같은 색 칸 수. 칠하면 그 칸의 숫자가 드러나요(숫자 없는 칸도 있어요).</p>
 <div id="board" role="grid" aria-label="퍼즐판"></div>
 <div id="say">색을 고르고 빈칸을 눌러 칠하세요.</div>
 <div class="ctl">
@@ -104,12 +105,12 @@ dialog .sec{background:transparent;color:var(--ink);border:2px solid #1d1a2440}
 <dialog id="dOver"><h2>기회를 다 썼어요</h2><p>세 번 틀리면 처음부터 다시예요.<br>막히면 힌트를 써 보세요.</p><button id="oRetry">다시 하기</button></dialog>
 <dialog id="dLv"><h2>레벨 고르기</h2><div class="lvgrid" id="lvg"></div><button class="sec" id="lvClose">닫기</button></dialog>
 <dialog id="dHelp"><h2>규칙</h2>
-<p>빈칸마다 정답 색이 하나씩 있어요. 맞게 칠하면 그 칸의 <b>숫자</b>가 드러나요.</p>
+<p>빈칸마다 정답 색이 하나씩 있어요. 맞게 칠하면 그 칸의 <b>숫자</b>가 드러나요. 숫자가 없는 칸도 있어요.</p>
 <div class="demo"><i style="background:var(--c1)"></i><i style="background:var(--c0)"></i><i></i><i style="background:var(--c1)"></i><i style="background:var(--c0)">2</i><i style="background:var(--c0)"></i><i style="background:var(--c1)"></i><i style="background:var(--c1)"></i><i style="background:var(--c1)"></i></div>
 <p>빨강 2 → 주변 8칸 중 빨강이 2칸. 그래서 빈칸은 빨강이 아니에요.</p>
 <div class="demo row"><i style="background:var(--c1)"><span><span class="ar">▶&#xFE0E;</span>1</span></i><i style="background:var(--c0)"></i><i></i><i style="background:var(--c0)"></i></div>
 <p><span class="ar">▶&#xFE0E;</span>1 → 오른쪽 끝까지 파랑이 1칸. 빈칸은 파랑이에요.</p>
-<p>모든 판은 <b>찍지 않고 논리만으로</b> 풀려요. 틀리면 기회가 하나 줄어요. ✕ 모드로 "이 색은 아님"을 표시해 둘 수 있어요.</p>
+<p>모든 판은 <b>찍지 않고 논리만으로</b> 풀려요. 틀리면 기회가 하나 줄어요. ✕ 모드로 "이 색은 아님"을 표시해 둘 수 있어요. 틀린 색은 검은 칸 ✕로 남아요.</p>
 <button id="hClose">시작</button></dialog>
 
 <script>
@@ -118,15 +119,15 @@ function rng(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15
 const DIRS=[[-1,0],[0,1],[1,0],[0,-1]];
 function nbr8(n,i){const r=i/n|0,c=i%n,o=[];for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){if(!dr&&!dc)continue;const a=r+dr,b=c+dc;if(a>=0&&a<n&&b>=0&&b<n)o.push(a*n+b)}return o}
 function ray(n,i,d){const o=[];let r=(i/n|0)+DIRS[d][0],c=i%n+DIRS[d][1];while(r>=0&&r<n&&c>=0&&c<n){o.push(r*n+c);r+=DIRS[d][0];c+=DIRS[d][1]}return o}
-function area(n,i,t){return t<0?nbr8(n,i):ray(n,i,t)}
+function area(n,i,t){return t===-2?[]:t<0?nbr8(n,i):ray(n,i,t)}
 function spec(L){
- if(L<=10)return{n:4,k:2,ray:0,lv:1,keep:.5,name:'4×4 · 2색 · 입문'};
- if(L<=25)return{n:5,k:2,ray:.2,lv:1,keep:.35,name:'5×5 · 2색 · 쉬움'};
- if(L<=45)return{n:5,k:3,ray:.25,lv:1,keep:.3,name:'5×5 · 3색 · 쉬움'};
- if(L<=70)return{n:6,k:3,ray:.25,lv:2,keep:0,name:'6×6 · 3색 · 보통'};
- if(L<=100)return{n:7,k:3,ray:.25,lv:2,keep:0,name:'7×7 · 3색 · 어려움'};
- if(L<=140)return{n:7,k:4,ray:.25,lv:2,keep:0,name:'7×7 · 4색 · 어려움'};
- return{n:8,k:4,ray:.25,lv:2,keep:0,name:'8×8 · 4색 · 고수'};
+ if(L<=10)return{n:4,k:2,ray:0,none:.15,lv:1,keep:.5,name:'4×4 · 2색 · 입문'};
+ if(L<=25)return{n:5,k:2,ray:.2,none:.25,lv:1,keep:.35,name:'5×5 · 2색 · 쉬움'};
+ if(L<=45)return{n:5,k:3,ray:.25,none:.3,lv:1,keep:.3,name:'5×5 · 3색 · 쉬움'};
+ if(L<=70)return{n:6,k:3,ray:.25,none:.3,lv:2,keep:0,name:'6×6 · 3색 · 보통'};
+ if(L<=100)return{n:7,k:3,ray:.25,none:.3,lv:2,keep:0,name:'7×7 · 3색 · 어려움'};
+ if(L<=140)return{n:7,k:4,ray:.25,none:.3,lv:2,keep:0,name:'7×7 · 4색 · 어려움'};
+ return{n:8,k:4,ray:.25,none:.3,lv:2,keep:0,name:'8×8 · 4색 · 고수'};
 }
 const MAXL=200;
 function makeSol(n,k,R){
@@ -137,7 +138,7 @@ function makeSol(n,k,R){
 }
 function build(n,k,sol,type,given){
  const cons=sol.map((v,i)=>{const cells=area(n,i,type[i]);return{id:i,t:type[i],cells,c:v,n:cells.filter(j=>sol[j]===v).length}});
- const pairs=[];for(let a=0;a<cons.length;a++){const sa=new Set(cons[a].cells);for(let b=a+1;b<cons.length;b++)if(cons[a].c===cons[b].c&&cons[b].cells.some(j=>sa.has(j)))pairs.push([a,b])}
+ const pairs=[];for(let a=0;a<cons.length;a++){const sa=new Set(cons[a].cells);for(let b=a+1;b<cons.length;b++)if(cons[a].cells.length&&cons[a].c===cons[b].c&&cons[b].cells.some(j=>sa.has(j)))pairs.push([a,b])}
  return{n,k,sol,type,given,cons,pairs};
 }
 const single=d=>(d&(d-1))===0;
@@ -169,7 +170,7 @@ function generate(L){
  const S=spec(L),R=rng(L*7919+13),{n,k}=S,N=n*n;let best=null;
  for(let t=0;t<60;t++){
   const sol=makeSol(n,k,R);
-  const type=sol.map((_,i)=>{if(R()>=S.ray)return -1;const ds=[0,1,2,3].filter(d=>ray(n,i,d).length>=2);return ds.length?ds[R()*ds.length|0]:-1});
+  const type=sol.map((_,i)=>{if(R()<S.none)return -2;if(R()>=S.ray/(1-S.none))return -1;const ds=[0,1,2,3].filter(d=>ray(n,i,d).length>=2);return ds.length?ds[R()*ds.length|0]:-1});
   const P=build(n,k,sol,type,null),given=new Array(N).fill(true);
   const ord=[...Array(N).keys()];for(let i=N-1;i>0;i--){const j=R()*(i+1)|0;[ord[i],ord[j]]=[ord[j],ord[i]]}
   let left=N;const floor=Math.max(1,Math.round(N*S.keep*.4));
@@ -190,7 +191,7 @@ const $=s=>document.querySelector(s),board=$('#board'),say=$('#say');
 const NAMES=['빨강','파랑','노랑','초록'],ARROW=['▲\uFE0E','▶\uFE0E','▼\uFE0E','◀\uFE0E'],DNAME=['위','오른쪽','아래','왼쪽'];
 let store={done:{},cur:1};try{store=Object.assign(store,JSON.parse(localStorage.getItem('childoku:v2')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('childoku:v2',JSON.stringify(store))}catch(e){}};
-let L,P,fill,mark,lives,mis,hints,t0,tick,sel=0,xmode=false,hl=-1,over=false,cells=[];
+let L,P,fill,mark,wrong,lives,mis,hints,t0,tick,sel=0,xmode=false,hl=-1,over=false,cells=[];
 const heart='<svg viewBox="0 0 24 24"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z" fill="#ff7d73" stroke="#1d1a24" stroke-width="1.5"/></svg>';
 const fmt=s=>`${s/60|0}:${String(s%60|0).padStart(2,'0')}`;
 const unlocked=()=>{let m=0;for(const k in store.done)m=Math.max(m,+k);return Math.min(MAXL,m+1)};
@@ -200,7 +201,7 @@ function start(l){
  L=l;store.cur=l;save();say.textContent='판을 섞는 중…';
  setTimeout(()=>{
   P=generate(L);const S=spec(L);
-  fill=P.sol.map((v,i)=>P.given[i]?v:-1);mark=new Array(P.n*P.n).fill(0);lives=3;mis=0;hints=0;hl=-1;over=false;sel=0;
+  fill=P.sol.map((v,i)=>P.given[i]?v:-1);mark=new Array(P.n*P.n).fill(0);wrong=new Array(P.n*P.n).fill(0);lives=3;mis=0;hints=0;hl=-1;over=false;sel=0;
   $('#lvn').textContent=L;$('#lvs').textContent=S.name+(store.done[L]?' · 깸':'');
   board.classList.remove('win');board.style.setProperty('--n',P.n);board.innerHTML='';cells=[];
   for(let i=0;i<P.n*P.n;i++){const b=document.createElement('button');b.className='c';b.setAttribute('role','gridcell');b.style.setProperty('--d',(i/P.n|0)+i%P.n);b.onclick=()=>tap(i);board.appendChild(b);cells.push(b)}
@@ -221,11 +222,12 @@ function render(){
   const v=fill[i],C=P.cons[i];b.className='c';
   if(v>=0){b.dataset.k=v;b.style.setProperty('--k',`var(--c${v})`);
    if(C.t>=0)b.classList.add('d'+C.t);
+   if(C.t===-2){b.innerHTML='';b.setAttribute('aria-label',NAMES[v])}else{
    b.innerHTML=`<span>${C.n}</span>`+(C.t>=0?`<span class="ar">${ARROW[C.t]}</span>`:'');
    if(C.cells.every(j=>fill[j]>=0))b.classList.add('ok');
-   b.setAttribute('aria-label',`${NAMES[v]} ${C.t>=0?DNAME[C.t]+' ':''}${C.n}`)}
+   b.setAttribute('aria-label',`${NAMES[v]} ${C.t>=0?DNAME[C.t]+' ':''}${C.n}`)}}
   else{delete b.dataset.k;b.style.removeProperty('--k');
-   b.innerHTML=mark[i]?`<span class="x">${[0,1,2,3].map(c=>`<i style="--xk:var(--c${c})">${mark[i]>>c&1?'✕':''}</i>`).join('')}</span>`:'';
+   b.innerHTML=(mark[i]|wrong[i])?`<span class="x">${[0,1,2,3].map(c=>`<i class="${wrong[i]>>c&1?'w':''}" style="--xk:var(--c${c})">${(mark[i]|wrong[i])>>c&1?'✕':''}</i>`).join('')}</span>`:'';
    b.setAttribute('aria-label','빈칸')}
   if(i===hl)b.classList.add('hl');if(around&&around.has(i))b.classList.add('hz');
  });
@@ -235,13 +237,13 @@ function clueText(i){const C=P.cons[i],have=C.cells.filter(j=>fill[j]===C.c).len
  return `${NAMES[C.c]} ${C.t>=0?ARROW[C.t]:''}${C.n}: ${C.t>=0?DNAME[C.t]+' 끝까지':'주변 8칸에'} ${NAMES[C.c]} ${C.n}칸 · 지금 ${have}칸, 빈칸 ${emp}`}
 function tap(i){
  if(over)return;cells.forEach(b=>b.classList.remove('tg'));
- if(fill[i]>=0){hl=hl===i?-1:i;render();if(hl>=0)setSay(clueText(i));return}
- if(xmode){mark[i]^=1<<sel;render();return}
+ if(fill[i]>=0){if(P.cons[i].t===-2){hl=-1;render();setSay(`${NAMES[fill[i]]} · 숫자 없는 칸이에요.`);return}hl=hl===i?-1:i;render();if(hl>=0)setSay(clueText(i));return}
+ if(xmode){if(wrong[i]>>sel&1)return;mark[i]^=1<<sel;render();return}
  paint(i,sel);
 }
 function paint(i,c){
- if(P.sol[i]===c){fill[i]=c;mark[i]=0;render();cells[i].classList.add('new');if(hl>=0)setSay(clueText(hl));else setSay(`${NAMES[c]} 맞아요. 새 숫자가 드러났어요.`);checkWin()}
- else{lives--;mis++;mark[i]|=1<<c;render();cells[i].classList.add('bad');
+ if(P.sol[i]===c){fill[i]=c;mark[i]=0;wrong[i]=0;render();cells[i].classList.add('new');if(hl>=0)setSay(clueText(hl));else setSay(`${NAMES[c]} 맞아요. 새 숫자가 드러났어요.`);checkWin()}
+ else{lives--;mis++;wrong[i]|=1<<c;render();cells[i].classList.add('bad');
   if(navigator.vibrate)try{navigator.vibrate(80)}catch(e){}
   if(lives<=0){over=true;setTimeout(()=>$('#dOver').showModal(),400)}else setSay(`${eun(NAMES[c])} 아니에요. ✕로 표시해 뒀어요. 기회 ${lives}번 남음.`)}
 }
