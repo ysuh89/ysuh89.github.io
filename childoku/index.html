@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>칠도쿠</title>
+<meta name="claude:search" content="한국어 색깔 논리 퍼즐 게임. 지뢰찾기처럼 숫자 단서를 보고 빈칸의 색을 추리해 칠한다. 숫자는 자기 칸을 포함한 3×3 안에 같은 색 칸이 몇 개인지 알려 준다. 찍기 없이 논리만으로 풀리는 200레벨, 2색부터 4색까지, 이유를 설명해 주는 힌트.">
+<meta name="description" content="숫자 단서로 빈칸의 색을 추리하는 논리 퍼즐">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><meta name="theme-color" content="#1f2a44">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<style>
+/* VOICE occasion, a quiet logic puzzle
+   IDEA a painter's mixing tray: numbers tell you which paint goes where
+   PICTURE the board is a canvas of tiles, the palette is paint blobs
+   COLOUR deep ink-blue studio, four bright paints with patterns for colour-blind play
+   TYPE Jua
+   LAYOUT one phone-width column: level, rules, board, palette, tools */
+:root{color-scheme:dark;--bg:#1f2a44;--deep:#141c31;--ink:#1d1a24;--paper:#fff8ea;--blank:#efe6d3;--hot:#ffd04a;
+ --c0:#ff7d73;--c1:#5aa9f2;--c2:#ffd04a;--c3:#63c97b}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--paper);font:17px/1.45 Jua,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+h1,h2{font-weight:400;line-height:1.05;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+main{max-width:540px;margin:auto;padding:8px 16px calc(24px + env(safe-area-inset-bottom,0px));display:grid;gap:8px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font-size:30px}
+.hud{display:flex;align-items:center;gap:12px}
+#lives{display:flex;gap:3px}#lives svg{width:26px;height:26px}#lives .off{opacity:.2}
+#time{font-variant-numeric:tabular-nums;min-width:3.2em;text-align:right}
+.lv{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 12px;width:100%;min-height:58px;padding:6px 16px;border-radius:14px;background:var(--hot);color:var(--ink);text-align:left;box-shadow:0 4px 0 #b8860b}
+.lv .ln{font-size:19px;line-height:1}.lv .ln b{font-weight:400;font-size:36px;margin-left:4px;font-variant-numeric:tabular-nums}
+.lv .sz{font-size:15px;line-height:1.25}
+.lv .chev{font-size:15px;white-space:nowrap}
+.rules{margin:0;text-align:center;font-size:15px;line-height:1.35;color:#d9def0}
+#board{--n:5;width:min(100%,max(270px,calc(100svh - 380px)));justify-self:center;display:grid;grid-template-columns:repeat(var(--n),1fr);gap:3px;aspect-ratio:1;background:var(--deep);padding:6px;border-radius:14px;user-select:none;-webkit-user-select:none;box-shadow:0 7px 0 #0b1122;container-type:inline-size}
+.c{position:relative;border-radius:5px;background:var(--blank);display:grid;place-items:center;color:var(--ink);font-size:calc(100cqi / var(--n) * .5);line-height:1;font-variant-numeric:tabular-nums}
+.c.e::before{content:'';position:absolute;inset:3px;border:1.5px dashed #1d1a2430;border-radius:4px}
+.c[data-k]{background-color:var(--k)}
+.c[data-k="1"]{background-image:radial-gradient(#1d1a2424 18%,transparent 20%);background-size:9px 9px}
+.c[data-k="2"]{background-image:repeating-linear-gradient(45deg,#1d1a241f 0 2px,transparent 2px 8px)}
+.c[data-k="3"]{background-image:linear-gradient(#1d1a241c 2px,transparent 2px),linear-gradient(90deg,#1d1a241c 2px,transparent 2px);background-size:9px 9px}
+.c.p{box-shadow:inset 0 -4px 0 #1d1a2422}
+.c.q span{text-shadow:0 1px 0 #fff8;}
+.c.ok span{opacity:.3}
+.c.new{animation:pop .28s}
+.c.hl{outline:3px solid #fff;outline-offset:-1px;z-index:2}
+.c.hz{outline:3px dashed var(--paper);outline-offset:-2px;z-index:2}
+.c.tg{animation:pulse 1s infinite;z-index:3}
+.c.bad{animation:shake .35s}
+#board.win .c{animation:hop .45s ease-in-out both;animation-delay:calc(var(--d)*35ms)}
+@keyframes pop{from{transform:scale(.4)}70%{transform:scale(1.1)}}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+@keyframes pulse{50%{box-shadow:0 0 0 4px #fff,0 0 0 8px #ffd04a88}}
+@keyframes hop{50%{transform:translateY(-14%) scale(1.08)}}
+#say{display:flex;align-items:center;gap:10px;background:var(--paper);color:var(--ink);border-radius:12px;padding:6px 14px;min-height:58px;font-size:16px;line-height:1.3}
+#say .go2{margin-left:auto;flex:none;min-height:42px;padding:0 14px;border-radius:10px;background:var(--hot);color:var(--ink)}
+.pal{display:flex;justify-content:center;gap:12px;margin-top:10px}
+.pal button{width:58px;height:58px;border-radius:50% 46% 52% 44%;background:var(--k);box-shadow:0 4px 0 #0b1122;position:relative;transition:transform .12s}
+.pal button[aria-pressed=true]{transform:translateY(-6px) scale(1.06);box-shadow:0 0 0 4px var(--paper),0 8px 0 #0b1122}
+.pal button[data-k="1"]{background-image:radial-gradient(#1d1a2424 18%,transparent 20%);background-size:9px 9px}
+.pal button[data-k="2"]{background-image:repeating-linear-gradient(45deg,#1d1a241f 0 2px,transparent 2px 8px)}
+.pal button[data-k="3"]{background-image:linear-gradient(#1d1a241c 2px,transparent 2px),linear-gradient(90deg,#1d1a241c 2px,transparent 2px);background-size:9px 9px}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tools button{min-height:46px;border-radius:12px;background:var(--deep)}
+#hint{background:var(--hot);color:var(--ink)}
+dialog{max-height:calc(100svh - 24px);overflow:auto;border:0;border-radius:20px;background:var(--paper);color:var(--ink);padding:22px;width:min(380px,calc(100vw - 32px));text-align:center}
+dialog::backdrop{background:#0a0f1ecc}
+dialog h2{font-size:32px;margin:4px 0 8px}
+dialog p{margin:6px 0;line-height:1.45}
+dialog button{min-height:48px;border-radius:12px;background:var(--bg);color:var(--paper);width:100%;margin-top:8px}
+dialog .sec{background:transparent;color:var(--ink);border:2px solid #1d1a2440}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.sum div{background:#f1e6cf;border-radius:12px;padding:8px 4px;line-height:1.2}.sum b{display:block;font-size:24px;font-weight:400}.sum span{font-size:13px}
+.lvgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:8px 0}
+.lvgrid button{margin:0;min-height:44px;font-size:17px;background:#e7dcc4;color:var(--ink);position:relative}
+.lvgrid button.d{background:var(--bg);color:var(--paper)}
+.lvgrid button.cur{box-shadow:0 0 0 3px var(--hot)}
+.lvgrid button:disabled{opacity:.35;cursor:default}
+.lvgrid h3{grid-column:1/-1;font-weight:400;font-size:16px;margin:10px 0 0;text-align:left;color:#5d5568}
+.demo{display:grid;grid-template-columns:repeat(3,44px);gap:3px;justify-content:center;margin:10px 0;background:var(--deep);padding:5px;border-radius:10px;width:max-content;margin-inline:auto}
+.demo i{height:44px;border-radius:5px;display:grid;place-items:center;font-style:normal;font-size:22px;color:var(--ink)}
+</style></head><body><main>
+<header><h1>칠도쿠</h1><div class="hud"><div id="lives" aria-label="남은 기회"></div><span id="time">0:00</span></div></header>
+<button class="lv" id="lvb"><span class="ln">레벨<b id="lvn">1</b></span><span class="sz" id="lvs"></span><span class="chev">고르기 ›</span></button>
+<p class="rules">숫자 = 그 칸을 <b>포함한</b> 3×3 안에 <b>같은 색</b> 칸 수. 빈칸을 알맞은 색으로 칠하세요.</p>
+<div id="board" role="grid" aria-label="퍼즐판"></div>
+<div id="say">색을 고르고 빈칸을 눌러 칠하세요. 숫자를 누르면 범위가 보여요.</div>
+<div class="pal" id="pal" aria-label="물감"></div>
+<div class="tools"><button id="hint">힌트</button><button id="redo">다시</button><button id="help">규칙</button></div>
+</main>
+
+<dialog id="dWin"><h2 id="wT">완성!</h2><div class="sum"><div><b id="wTime"></b><span>시간</span></div><div><b id="wMis"></b><span>실수</span></div><div><b id="wHint"></b><span>힌트</span></div></div><p id="wBest"></p><button id="wNext">다음 레벨</button><button class="sec" id="wStay">판 보기</button></dialog>
+<dialog id="dOver"><h2>기회를 다 썼어요</h2><p>세 번 틀리면 처음부터 다시예요.<br>막히면 힌트를 써 보세요.</p><button id="oRetry">다시 하기</button></dialog>
+<dialog id="dLv"><h2>레벨 고르기</h2><div class="lvgrid" id="lvg"></div><button class="sec" id="lvClose">닫기</button></dialog>
+<dialog id="dHelp"><h2>규칙</h2>
+<p>숫자 칸은 이미 색이 정해진 칸이에요. 숫자는 <b>자기 칸을 포함한 3×3</b> 안에 <b>자기와 같은 색</b>이 몇 칸인지 알려 줘요.</p>
+<div class="demo"><i style="background:var(--c1)"></i><i style="background:var(--c0)"></i><i style="background:var(--c0)"></i><i style="background:var(--c1)"></i><i style="background:var(--c0)">4</i><i style="background:var(--c1)"></i><i style="background:var(--c0)"></i><i style="background:var(--c1)"></i><i style="background:var(--c1)"></i></div>
+<p>가운데 빨강 4 → 3×3 안에 빨강이 자기 포함 4칸.</p>
+<p>모든 판은 <b>찍지 않고 논리만으로</b> 풀려요. 틀리면 기회가 하나 줄고, 세 번 틀리면 다시 시작해요.</p>
+<p>힌트는 다음에 확정할 수 있는 칸과 그 이유를 보여 줘요.</p>
+<button id="hClose">시작</button></dialog>
+
+<script>
+// CORE START
+function rng(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function nbr(n,i){const r=i/n|0,c=i%n,o=[];for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){const a=r+dr,b=c+dc;if(a>=0&&a<n&&b>=0&&b<n)o.push(a*n+b)}return o}
+function spec(L){
+ if(L<=10)return{n:5,k:2,lv:1,b:.45,name:'5×5 · 2색 · 입문'};
+ if(L<=25)return{n:6,k:2,lv:1,b:.55,name:'6×6 · 2색 · 쉬움'};
+ if(L<=40)return{n:7,k:2,lv:2,b:.62,name:'7×7 · 2색 · 보통'};
+ if(L<=60)return{n:6,k:3,lv:1,b:.5,name:'6×6 · 3색 · 쉬움'};
+ if(L<=85)return{n:7,k:3,lv:2,b:.56,name:'7×7 · 3색 · 보통'};
+ if(L<=120)return{n:8,k:3,lv:2,b:.62,name:'8×8 · 3색 · 어려움'};
+ if(L<=160)return{n:8,k:4,lv:2,b:.56,name:'8×8 · 4색 · 어려움'};
+ return{n:9,k:4,lv:2,b:.62,name:'9×9 · 4색 · 고수'};
+}
+const MAXL=200;
+function makeSol(n,k,R){
+ for(;;){let g=Array.from({length:n*n},()=>R()*k|0);
+  g=g.map((v,i)=>{if(R()<.4)return v;const cnt=new Array(k).fill(0);nbr(n,i).forEach(j=>cnt[g[j]]++);let b=v;for(let x=0;x<k;x++)if(cnt[x]>cnt[b])b=x;return b});
+  const cnt=new Array(k).fill(0);g.forEach(v=>cnt[v]++);
+  if(cnt.every(c=>c>=n*n/k*.55))return g;}
+}
+function build(n,k,sol,clue){
+ const num=sol.map((v,i)=>nbr(n,i).filter(j=>sol[j]===v).length);
+ const cons=[];for(let i=0;i<n*n;i++)if(clue[i])cons.push({id:i,cells:nbr(n,i),c:sol[i],n:num[i]});
+ const pairs=[];for(let a=0;a<cons.length;a++)for(let b=a+1;b<cons.length;b++){const A=cons[a],B=cons[b];if(A.c!==B.c)continue;const dr=Math.abs((A.id/n|0)-(B.id/n|0)),dc=Math.abs(A.id%n-B.id%n);if(dr<=2&&dc<=2)pairs.push([a,b])}
+ return{n,k,sol,clue,num,cons,pairs};
+}
+const single=d=>(d&(d-1))===0;
+function propagate(P,dom,lv,trace){
+ const{cons,pairs}=P;const why=trace?dom.map(()=>new Set()):null;const order=[];
+ const set=(i,d,ids,type)=>{if(dom[i]===d)return false;dom[i]=d;if(trace){ids.forEach(x=>why[i].add(x));if(single(d))order.push({cell:i,type,ids:[...why[i]]})}return true};
+ const split=C=>{const b=1<<C.c;let must=0;const may=[];for(const j of C.cells){const d=dom[j];if(d===b)must++;else if(d&b)may.push(j)}return{b,need:C.n-must,may}};
+ for(;;){let ch=false;
+  for(let ci=0;ci<cons.length;ci++){const{b,need,may}=split(cons[ci]);if(!may.length)continue;
+   if(need===0){for(const j of may)ch=set(j,dom[j]&~b,[ci],'elim')||ch}
+   else if(need===may.length){for(const j of may)ch=set(j,b,[ci],'fill')||ch}}
+  if(ch)continue;
+  if(lv>=2){
+   for(const[x,y]of pairs){const A=split(cons[x]),B=split(cons[y]);if(!A.may.length||!B.may.length)continue;
+    const sB=new Set(B.may),I=A.may.filter(j=>sB.has(j));if(!I.length)continue;
+    const sI=new Set(I),a=A.may.filter(j=>!sI.has(j)),bb=B.may.filter(j=>!sI.has(j)),b=A.b;
+    const lo=Math.max(0,A.need-a.length,B.need-bb.length),hi=Math.min(I.length,A.need,B.need),ids=[x,y];
+    const apply=(cells,cl,ch2)=>{if(!cells.length)return;if(cl===cells.length)for(const j of cells)ch=set(j,b,ids,'pair')||ch;else if(ch2===0)for(const j of cells)ch=set(j,dom[j]&~b,ids,'pair')||ch};
+    apply(a,A.need-hi,A.need-lo);apply(bb,B.need-hi,B.need-lo);apply(I,lo,hi);
+    if(ch)break;}
+  }
+  if(!ch)break;
+ }
+ return{solved:dom.every(single),order};
+}
+function solves(P,lv){const full=(1<<P.k)-1;const dom=P.sol.map((v,i)=>P.clue[i]?1<<v:full);return propagate(P,dom,lv,false).solved}
+function generate(L){
+ const S=spec(L),R=rng(L*7919+13),{n,k}=S,N=n*n,target=Math.round(N*S.b);let best=null;
+ for(let t=0;t<40;t++){
+  const sol=makeSol(n,k,R),clue=new Array(N).fill(true);
+  const ord=[...Array(N).keys()];for(let i=N-1;i>0;i--){const j=R()*(i+1)|0;[ord[i],ord[j]]=[ord[j],ord[i]]}
+  let blanks=0;
+  for(const i of ord){if(blanks>=target)break;clue[i]=false;if(solves(build(n,k,sol,clue),S.lv))blanks++;else clue[i]=true}
+  const P=build(n,k,sol,clue);
+  const hard=S.lv<2||!solves(P,1);
+  if(blanks>=target&&hard)return P;
+  if(!best||blanks>best.b)best={P,b:blanks};
+ }
+ return best.P;
+}
+// CORE END
+
+const $=s=>document.querySelector(s),board=$('#board'),say=$('#say');
+const NAMES=['빨강','파랑','노랑','초록'];
+let store={done:{},cur:1};try{store=Object.assign(store,JSON.parse(localStorage.getItem('childoku:v1')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('childoku:v1',JSON.stringify(store))}catch(e){}};
+let L,P,fill,lives,mis,hints,t0,tick,sel=0,hl=-1,over=false,cells=[];
+const heart='<svg viewBox="0 0 24 24"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z" fill="#ff7d73" stroke="#1d1a24" stroke-width="1.5"/></svg>';
+const fmt=s=>`${s/60|0}:${String(s%60|0).padStart(2,'0')}`;
+const unlocked=()=>{let m=0;for(const k in store.done)m=Math.max(m,+k);return Math.min(MAXL,m+1)};
+
+function start(l){
+ L=l;store.cur=l;save();
+ say.textContent='판을 섞는 중…';
+ setTimeout(()=>{
+  P=generate(L);const S=spec(L);
+  fill=P.sol.map((v,i)=>P.clue[i]?v:-1);lives=3;mis=0;hints=0;hl=-1;over=false;sel=0;
+  $('#lvn').textContent=L;$('#lvs').textContent=S.name+(store.done[L]?' · 깸':'');
+  board.classList.remove('win');board.style.setProperty('--n',P.n);
+  board.innerHTML='';cells=[];
+  for(let i=0;i<P.n*P.n;i++){const b=document.createElement('button');b.className='c';b.setAttribute('role','gridcell');b.style.setProperty('--d',(i/P.n|0)+i%P.n);b.onclick=()=>tap(i);board.appendChild(b);cells.push(b)}
+  renderPal();render();setSay('색을 고르고 빈칸을 눌러 칠하세요. 숫자를 누르면 범위가 보여요.');
+  t0=Date.now();clearInterval(tick);tick=setInterval(()=>{if(!over)$('#time').textContent=fmt((Date.now()-t0)/1000)},500);$('#time').textContent='0:00';
+ },20);
+}
+function renderPal(){
+ $('#pal').innerHTML=Array.from({length:P.k},(_,c)=>`<button data-k="${c}" style="--k:var(--c${c})" aria-label="${NAMES[c]}" aria-pressed="${c===sel}"></button>`).join('');
+ $('#pal').querySelectorAll('button').forEach(b=>b.onclick=()=>{sel=+b.dataset.k;renderPal()});
+}
+function render(){
+ $('#lives').innerHTML=[0,1,2].map(i=>`<span class="${i<lives?'':'off'}">${heart}</span>`).join('');
+ const around=hl>=0?new Set(nbr(P.n,hl)):null;
+ cells.forEach((b,i)=>{
+  const v=fill[i];b.classList.toggle('e',v<0);b.classList.toggle('q',!!P.clue[i]);b.classList.toggle('p',v>=0&&!P.clue[i]);
+  if(v>=0){b.dataset.k=v;b.style.setProperty('--k',`var(--c${v})`)}else{delete b.dataset.k;b.style.removeProperty('--k')}
+  if(P.clue[i]){const done=nbr(P.n,i).every(j=>fill[j]>=0);b.innerHTML=`<span>${P.num[i]}</span>`;b.classList.toggle('ok',done);b.setAttribute('aria-label',`${NAMES[v]} ${P.num[i]}`)}
+  else{b.innerHTML='';b.setAttribute('aria-label',v>=0?NAMES[v]:'빈칸')}
+  b.classList.toggle('hl',i===hl);b.classList.toggle('hz',!!around&&around.has(i)&&i!==hl);
+ });
+}
+function clearMarks(){cells.forEach(b=>b.classList.remove('tg'))}
+function setSay(t,btn){say.innerHTML='';const s=document.createElement('span');s.textContent=t;say.appendChild(s);if(btn){const b=document.createElement('button');b.className='go2';b.textContent=btn[0];b.onclick=btn[1];say.appendChild(b)}}
+function tap(i){
+ if(over)return;clearMarks();
+ if(P.clue[i]){hl=hl===i?-1:i;render();if(hl>=0){const C=nbr(P.n,i),c=P.sol[i],have=C.filter(j=>fill[j]===c).length,emp=C.filter(j=>fill[j]<0).length;setSay(`${NAMES[c]} ${P.num[i]}: 지금 ${have}칸, ${P.num[i]-have}칸 더 필요 · 빈칸 ${emp}`)}return}
+ if(fill[i]>=0)return;
+ paint(i,sel);
+}
+function paint(i,c){
+ if(P.sol[i]===c){fill[i]=c;render();cells[i].classList.add('new');setTimeout(()=>cells[i]&&cells[i].classList.remove('new'),300);if(hl<0)setSay('좋아요.');else tap(hl),tap(hl);checkWin()}
+ else{lives--;mis++;cells[i].classList.remove('bad');void cells[i].offsetWidth;cells[i].classList.add('bad');render();
+  if(navigator.vibrate)try{navigator.vibrate(80)}catch(e){}
+  if(lives<=0){over=true;setTimeout(()=>$('#dOver').showModal(),400)}else setSay(`${NAMES[c]}이 아니에요. 기회 ${lives}번 남았어요.`)}
+}
+function checkWin(){
+ if(fill.some(v=>v<0))return;over=true;clearInterval(tick);hl=-1;render();
+ const sec=Math.round((Date.now()-t0)/1000),prev=store.done[L];
+ const better=!prev||sec<prev.t;store.done[L]={t:better?sec:prev.t,h:prev?Math.min(prev.h,hints):hints};save();
+ board.classList.add('win');
+ $('#wTime').textContent=fmt(sec);$('#wMis').textContent=mis;$('#wHint').textContent=hints;
+ $('#wBest').textContent=prev?(better?`최고 기록 경신! (이전 ${fmt(prev.t)})`:`최고 기록 ${fmt(prev.t)}`):'';
+ $('#wT').textContent=hints===0&&mis===0?'완벽해요!':'완성!';
+ $('#wNext').hidden=L>=MAXL;
+ setTimeout(()=>$('#dWin').showModal(),900);
+}
+function hint(){
+ if(over)return;clearMarks();hl=-1;
+ const full=(1<<P.k)-1,dom=fill.map(v=>v>=0?1<<v:full);
+ const{order}=propagate(P,dom,2,true);const st=order.find(o=>fill[o.cell]<0);
+ if(!st){setSay('여기서는 힌트를 못 찾았어요.');return}
+ hints++;render();
+ const i=st.cell,c=P.sol[i],ids=st.ids.map(x=>P.cons[x].id);
+ ids.forEach(x=>cells[x].classList.add('hl'));cells[i].classList.add('tg');
+ let t;
+ if(st.type==='fill'){const C=P.cons[st.ids[st.ids.length-1]];t=`${NAMES[C.c]} ${C.n}: 남은 빈칸을 모두 ${NAMES[C.c]}으로 칠해야 ${C.n}칸이 돼요.`}
+ else if(st.type==='pair')t=`표시된 두 숫자를 겹쳐 보세요. 겹치는 칸에 들어갈 수 있는 개수를 따지면 이 칸은 ${NAMES[c]}이에요.`;
+ else{const no=[...new Set(st.ids.map(x=>P.cons[x].c))].filter(x=>x!==c).map(x=>NAMES[x]);t=`표시된 숫자는 이미 다 찼어요. 이 칸은 ${no.join('·')}이 될 수 없으니 ${NAMES[c]}이에요.`}
+ setSay(t,['칠하기',()=>{clearMarks();render();paint(i,c)}]);
+}
+$('#hint').onclick=hint;
+$('#redo').onclick=()=>start(L);
+$('#help').onclick=()=>$('#dHelp').showModal();$('#hClose').onclick=()=>$('#dHelp').close();
+$('#oRetry').onclick=()=>{$('#dOver').close();start(L)};
+$('#wNext').onclick=()=>{$('#dWin').close();start(Math.min(MAXL,L+1))};
+$('#wStay').onclick=()=>$('#dWin').close();
+$('#lvb').onclick=()=>{
+ const u=unlocked();let h='',last='';
+ for(let l=1;l<=MAXL;l++){const nm=spec(l).name;if(nm!==last){h+=`<h3>${nm}</h3>`;last=nm}h+=`<button class="${store.done[l]?'d':''} ${l===L?'cur':''}" ${l>u&&!store.done[l]?'disabled':''} data-l="${l}">${l}</button>`}
+ $('#lvg').innerHTML=h;$('#lvg').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('#dLv').close();start(+b.dataset.l)});
+ $('#dLv').showModal();const c=$('#lvg .cur');if(c)c.scrollIntoView({block:'center'});
+};
+$('#lvClose').onclick=()=>$('#dLv').close();
+start(Math.min(store.cur||1,unlocked()));
+if(!Object.keys(store.done).length)$('#dHelp').showModal();
+</script>
+<script data-goatcounter="https://ysuh89.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body></html>

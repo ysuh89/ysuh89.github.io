@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>게임 모음</title>
-<meta name="claude:search" content="웹 게임들을 한곳에 모은 게임 선반 페이지. 여기냥, 수들, 벽바둑, 바둑, 기즈모, 워체스트, 포인트 오목을 카드로 보여 주고 누르면 바로 플레이한다. 보드게임 상자가 진열된 선반처럼 생긴 게임 런처.">
+<meta name="claude:search" content="웹 게임들을 한곳에 모은 게임 선반 페이지. 여기냥, 수들, 벽바둑, 바둑, 기즈모, 워체스트, 포인트 오목, 칠도쿠를 카드로 보여 주고 누르면 바로 플레이한다. 보드게임 상자가 진열된 선반처럼 생긴 게임 런처.">
 <meta name="description" content="웹 게임 모음">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2317302f'/%3E%3Ccircle cx='22' cy='22' r='9' fill='%23ff7d73'/%3E%3Ccircle cx='42' cy='22' r='9' fill='%23ffd04a'/%3E%3Ccircle cx='22' cy='42' r='9' fill='%235aa9f2'/%3E%3Ccircle cx='42' cy='42' r='9' fill='%23fff8ea'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gothic+A1:wght@400;700&display=swap">
@@ -60,7 +60,9 @@ pointomok:()=>{let s='<rect width="320" height="180" fill="#141519"/><rect x="60
  s+='<rect x="98" y="78" width="124" height="24" rx="8" fill="#e5493a33" stroke="#e5493a" stroke-width="3"/>';
  const st=[[110,90,0],[130,90,1],[150,90,0],[170,90,0],[190,90,1],[210,90,0],[130,50,0],[170,130,1],[150,130,1],[110,130,0]];
  s+=st.map(([x,y,w])=>`<circle cx="${x}" cy="${y}" r="8.5" fill="${w?'#f4f1ea':'#121214'}"/>`).join('');
- return s+[[38,60],[282,120]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="17" fill="#f2c14e" stroke="#a8781a" stroke-width="3"/><circle cx="${x}" cy="${y}" r="9" fill="none" stroke="#a8781a" stroke-width="2.5"/>`).join('')}};
+ return s+[[38,60],[282,120]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="17" fill="#f2c14e" stroke="#a8781a" stroke-width="3"/><circle cx="${x}" cy="${y}" r="9" fill="none" stroke="#a8781a" stroke-width="2.5"/>`).join('')},
+childoku:()=>{const k=['#ff7d73','#5aa9f2','#ffd04a','#63c97b'],V=[0,0,1,1,2,2,1,3,3,0,0,0,1,2,3,3,3,1,0,1,1,1,2,2,3,1,1,2,2,0,1,1,2,2,3,3,2,2,0,0,0,1,3,3,3],S={1:'3',4:'5',11:'6',15:'4',21:'2',25:'5',31:'4',38:'3',43:'5'},E=[7,13,19,27,33,40];
+ return`<rect width="320" height="180" fill="#1f2a44"/><rect x="14" y="10" width="292" height="164" rx="10" fill="#141c31"/>${sq((r,c)=>{const i=r*9+c,x=19+c*31.6,y=15+r*30.8;return E.includes(i)?`<rect x="${x+1}" y="${y+1}" width="29.6" height="28.8" rx="4" fill="#efe6d3"/>`:`<rect x="${x+1}" y="${y+1}" width="29.6" height="28.8" rx="4" fill="${k[V[i]]}"/>${S[i]?`<text x="${x+15.8}" y="${y+22}" text-anchor="middle" font-size="19" font-family="Jua,sans-serif" fill="#1d1a24">${S[i]}</text>`:''}`})}`}};
 const G=[
  ['herecat','여기냥','고양이 퍼즐','색깔·행·열마다 고양이 한 마리. 서로 붙지 않게 놓으세요.',['600레벨','힌트','두 마리 모드']],
  ['sudle','수들','수식 맞히기','9칸 수식의 숫자와 기호 자리를 색 힌트로 맞혀요.',['오늘의 문제','온라인 대결']],
@@ -68,6 +70,7 @@ const G=[
  ['baduk','바둑','AI 대국','브라우저에서 도는 KataGo와 두고 추천수를 보며 연습해요.',['KataGo','온라인 대국']],
  ['gizmos','기즈모','엔진빌딩','에너지를 모아 기즈모를 짓고 연쇄 반응을 만들어요.',['AI 대전']],
  ['warchest','워체스트','주머니 전략','동전 주머니로 부대를 꺼내 싸우는 2인 전략 게임.',['AI 대전','1:1','드래프트']],
+ ['childoku','칠도쿠','색깔 추리','숫자 단서만 보고 빈칸의 색을 맞혀 칠하세요. 찍기 없이 논리로 풀려요.',['200레벨','힌트','4색']],
  ['pointomok','포인트 오목','비밀 입찰','세 칸에 포인트를 몰래 걸어 정확히 5목을 먼저 만드세요.',['AI 대전','온라인 매칭']]];
 document.getElementById('grid').innerHTML=G.map(([id,n,k,d,t])=>`<a class="g" href="../${id}/"><span class="art"><svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${ART[id]()}</svg></span><span class="t"><h2>${n}<small>${k}</small></h2><p>${d}</p><span class="tags">${t.map(x=>`<span>${x}</span>`).join('')}</span></span></a>`).join('');
 }
