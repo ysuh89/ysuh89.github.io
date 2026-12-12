@@ -46,6 +46,7 @@ h1{font-size:30px}
 .c .x{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;padding:8%;font-size:.55em;pointer-events:none}
 .c .x i{font-style:normal;display:grid;place-items:center;color:var(--xk);-webkit-text-stroke:1px #1d1a24aa}
 .c .x i.w{background:#1d1a24;border-radius:4px;margin:6%;-webkit-text-stroke:0}
+.c.pv::after{content:'';position:absolute;left:0;right:0;bottom:0;height:17%;background:var(--pk);border-radius:60% 40% 6px 6px / 100% 100% 6px 6px;pointer-events:none}
 .c.hl{outline:3px solid #fff;outline-offset:-1px;z-index:2}
 .c.hz{box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 5px var(--ink);z-index:2}
 .c.tg{animation:pulse 1s infinite;z-index:3}
@@ -68,9 +69,10 @@ h1{font-size:30px}
 .pal button[data-k="1"]{background-image:radial-gradient(#1d1a2424 18%,transparent 20%);background-size:9px 9px}
 .pal button[data-k="2"]{background-image:repeating-linear-gradient(45deg,#1d1a241f 0 2px,transparent 2px 8px)}
 .pal button[data-k="3"]{background-image:linear-gradient(#1d1a241c 2px,transparent 2px),linear-gradient(90deg,#1d1a241c 2px,transparent 2px);background-size:9px 9px}
-.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
 .tools button{min-height:46px;border-radius:12px;background:var(--deep)}
 #hint{background:var(--hot);color:var(--ink)}
+#auto{background:var(--paper);color:var(--ink)}#auto:disabled{opacity:.35;cursor:default}
 dialog{max-height:calc(100svh - 24px);overflow:auto;border:0;border-radius:20px;background:var(--paper);color:var(--ink);padding:22px;width:min(380px,calc(100vw - 32px));text-align:center}
 dialog::backdrop{background:#0a0f1ecc}
 dialog h2{font-size:32px;margin:4px 0 8px}
@@ -98,7 +100,7 @@ dialog .sec{background:transparent;color:var(--ink);border:2px solid #1d1a2440}
  <div class="mode" role="group" aria-label="모드"><button id="mPaint" aria-pressed="true" aria-label="칠하기"><span class="sq"></span></button><button id="mX" aria-pressed="false" aria-label="X 표시">✕</button></div>
  <div class="pal" id="pal" aria-label="물감"></div>
 </div>
-<div class="tools"><button id="hint">힌트</button><button id="redo">다시</button><button id="help">규칙</button></div>
+<div class="tools"><button id="hint">힌트</button><button id="auto" disabled>칠하기</button><button id="redo">다시</button><button id="help">규칙</button></div>
 </main>
 
 <dialog id="dWin"><h2 id="wT">완성!</h2><div class="sum"><div><b id="wTime"></b><span>시간</span></div><div><b id="wMis"></b><span>실수</span></div><div><b id="wHint"></b><span>힌트</span></div></div><p id="wBest"></p><button id="wNext">다음 레벨</button><button class="sec" id="wStay">판 보기</button></dialog>
@@ -110,7 +112,7 @@ dialog .sec{background:transparent;color:var(--ink);border:2px solid #1d1a2440}
 <p>빨강 2 → 주변 8칸 중 빨강이 2칸. 그래서 빈칸은 빨강이 아니에요.</p>
 <div class="demo row"><i style="background:var(--c1)"><span><span class="ar">▶&#xFE0E;</span>1</span></i><i style="background:var(--c0)"></i><i></i><i style="background:var(--c0)"></i></div>
 <p><span class="ar">▶&#xFE0E;</span>1 → 오른쪽 끝까지 파랑이 1칸. 빈칸은 파랑이에요.</p>
-<p>모든 판은 <b>찍지 않고 논리만으로</b> 풀려요. 틀리면 기회가 하나 줄어요. ✕ 모드로 "이 색은 아님"을 표시해 둘 수 있어요. 틀린 색은 검은 칸 ✕로 남아요.</p>
+<p>모든 판은 <b>찍지 않고 논리만으로</b> 풀려요. 틀리면 기회가 하나 줄어요. ✕ 모드로 "이 색은 아님"을 표시해 두세요. 한 색만 남은 칸은 아래에 그 색 띠가 생기고, <b>칠하기</b> 버튼으로 한꺼번에 칠할 수 있어요. 틀린 색은 검은 칸 ✕로 남아요.</p>
 <button id="hClose">시작</button></dialog>
 
 <script>
@@ -121,13 +123,13 @@ function nbr8(n,i){const r=i/n|0,c=i%n,o=[];for(let dr=-1;dr<=1;dr++)for(let dc=
 function ray(n,i,d){const o=[];let r=(i/n|0)+DIRS[d][0],c=i%n+DIRS[d][1];while(r>=0&&r<n&&c>=0&&c<n){o.push(r*n+c);r+=DIRS[d][0];c+=DIRS[d][1]}return o}
 function area(n,i,t){return t===-2?[]:t<0?nbr8(n,i):ray(n,i,t)}
 function spec(L){
- if(L<=10)return{n:4,k:2,ray:0,none:.15,lv:1,keep:.5,name:'4×4 · 2색 · 입문'};
- if(L<=25)return{n:5,k:2,ray:.2,none:.25,lv:1,keep:.35,name:'5×5 · 2색 · 쉬움'};
- if(L<=45)return{n:5,k:3,ray:.25,none:.3,lv:1,keep:.3,name:'5×5 · 3색 · 쉬움'};
- if(L<=70)return{n:6,k:3,ray:.25,none:.3,lv:2,keep:0,name:'6×6 · 3색 · 보통'};
- if(L<=100)return{n:7,k:3,ray:.25,none:.3,lv:2,keep:0,name:'7×7 · 3색 · 어려움'};
- if(L<=140)return{n:7,k:4,ray:.25,none:.3,lv:2,keep:0,name:'7×7 · 4색 · 어려움'};
- return{n:8,k:4,ray:.25,none:.3,lv:2,keep:0,name:'8×8 · 4색 · 고수'};
+ if(L<=2)return{n:4,k:2,ray:0,none:.15,lv:1,keep:.5,name:'4×4 · 2색 · 입문'};
+ if(L<=4)return{n:5,k:3,ray:.2,none:.25,lv:1,keep:.3,name:'5×5 · 3색 · 쉬움'};
+ if(L<=15)return{n:6,k:3,ray:.25,none:.3,lv:2,keep:0,name:'6×6 · 3색 · 보통'};
+ if(L<=40)return{n:7,k:3,ray:.25,none:.3,lv:2,keep:0,name:'7×7 · 3색 · 어려움'};
+ if(L<=80)return{n:7,k:4,ray:.25,none:.3,lv:2,keep:0,name:'7×7 · 4색 · 어려움'};
+ if(L<=130)return{n:8,k:4,ray:.25,none:.3,lv:2,keep:0,name:'8×8 · 4색 · 고수'};
+ return{n:9,k:4,ray:.25,none:.3,lv:2,keep:0,name:'9×9 · 4색 · 고수'};
 }
 const MAXL=200;
 function makeSol(n,k,R){
@@ -216,6 +218,7 @@ function renderPal(){
 function setMode(x){xmode=x;$('#mPaint').setAttribute('aria-pressed',!x);$('#mX').setAttribute('aria-pressed',x)}
 $('#mPaint').onclick=()=>setMode(false);$('#mX').onclick=()=>setMode(true);
 function render(){
+ const pend=fill.filter((v,i)=>v<0&&onlyColor(i)>=0).length;$('#auto').disabled=pend===0;$('#auto').textContent=pend?`칠하기 ${pend}`:'칠하기';
  $('#lives').innerHTML=[0,1,2].map(i=>`<span class="${i<lives?'':'off'}">${heart}</span>`).join('');
  const around=hl>=0?new Set(P.cons[hl].cells):null;
  cells.forEach((b,i)=>{
@@ -228,10 +231,15 @@ function render(){
    b.setAttribute('aria-label',`${NAMES[v]} ${C.t>=0?DNAME[C.t]+' ':''}${C.n}`)}}
   else{delete b.dataset.k;b.style.removeProperty('--k');
    b.innerHTML=(mark[i]|wrong[i])?`<span class="x">${[0,1,2,3].map(c=>`<i class="${wrong[i]>>c&1?'w':''}" style="--xk:var(--c${c})">${(mark[i]|wrong[i])>>c&1?'✕':''}</i>`).join('')}</span>`:'';
-   b.setAttribute('aria-label','빈칸')}
+   const pc=onlyColor(i);if(pc>=0){b.classList.add('pv');b.style.setProperty('--pk',`var(--c${pc})`)}
+   b.setAttribute('aria-label',pc>=0?`빈칸, ${NAMES[pc]}만 남음`:'빈칸')}
   if(i===hl)b.classList.add('hl');if(around&&around.has(i))b.classList.add('hz');
  });
 }
+function onlyColor(i){if(fill[i]>=0)return -1;const left=((1<<P.k)-1)&~(mark[i]|wrong[i]);return left&&single(left)?Math.log2(left):-1}
+function autoFill(){if(over)return;const todo=fill.map((v,i)=>v<0&&onlyColor(i)>=0?i:-1).filter(i=>i>=0);let bad=0;
+ for(const i of todo){if(over)break;const c=onlyColor(i);if(P.sol[i]!==c)bad++;paint(i,c)}
+ if(!over&&!bad&&todo.length)setSay(`${todo.length}칸을 칠했어요.`)}
 function setSay(t,btn){say.innerHTML='';const s=document.createElement('span');s.textContent=t;say.appendChild(s);if(btn){const b=document.createElement('button');b.className='go2';b.textContent=btn[0];b.onclick=btn[1];say.appendChild(b)}}
 function clueText(i){const C=P.cons[i],have=C.cells.filter(j=>fill[j]===C.c).length,emp=C.cells.filter(j=>fill[j]<0).length;
  return `${NAMES[C.c]} ${C.t>=0?ARROW[C.t]:''}${C.n}: ${C.t>=0?DNAME[C.t]+' 끝까지':'주변 8칸에'} ${NAMES[C.c]} ${C.n}칸 · 지금 ${have}칸, 빈칸 ${emp}`}
@@ -272,7 +280,7 @@ function hint(){
  else{const no=[...new Set(st.ids.map(x=>P.cons[x].c))].filter(x=>x!==c).map(x=>NAMES[x]);t=`표시된 숫자는 이미 다 찼어요. 이 칸은 ${no.join('·')}이 될 수 없으니 ${NAMES[c]}이에요.`}
  setSay(t,['칠하기',()=>paint(i,c)]);
 }
-$('#hint').onclick=hint;
+$('#hint').onclick=hint;$('#auto').onclick=autoFill;
 $('#redo').onclick=()=>start(L);
 $('#help').onclick=()=>$('#dHelp').showModal();$('#hClose').onclick=()=>$('#dHelp').close();
 $('#oRetry').onclick=()=>{$('#dOver').close();start(L)};
