@@ -107,6 +107,7 @@ dialog .sec{background:transparent;color:var(--ink);border:2px solid #1d1a2440}
 
 <dialog id="dWin"><h2 id="wT">완성!</h2><div class="sum"><div><b id="wTime"></b><span>시간</span></div><div><b id="wMis"></b><span>실수</span></div><div><b id="wHint"></b><span>힌트</span></div></div><p id="wBest"></p><button id="wNext">다음 레벨</button><button class="sec" id="wStay">판 보기</button></dialog>
 <dialog id="dOver"><h2>기회를 다 썼어요</h2><p>세 번 틀리면 처음부터 다시예요.<br>막히면 힌트를 써 보세요.</p><button id="oRetry">다시 하기</button></dialog>
+<dialog id="dIntro"><h2 id="iT"></h2><div id="iB"></div><button id="iClose">해 볼게요</button></dialog>
 <dialog id="dLv"><h2>레벨 고르기</h2><div class="lvgrid" id="lvg"></div><button class="sec" id="lvClose">닫기</button></dialog>
 <dialog id="dHelp"><h2>규칙</h2>
 <p>빈칸마다 정답 색이 하나씩 있어요. 맞게 칠하면 그 칸의 <b>숫자</b>가 드러나요. 숫자가 없는 칸도 있어요.</p>
@@ -115,7 +116,7 @@ dialog .sec{background:transparent;color:var(--ink);border:2px solid #1d1a2440}
 <div class="demo row"><i style="background:var(--c1)"><span><span class="ar">▶&#xFE0E;</span>1</span></i><i style="background:var(--c0)"></i><i></i><i style="background:var(--c0)"></i></div>
 <p><span class="ar">▶&#xFE0E;</span>1 → 오른쪽 끝까지 파랑이 1칸. 빈칸은 파랑이에요.</p>
 <div class="demo"><i style="background:var(--c0)"></i><i style="background:var(--c2)"></i><i style="background:var(--c1)"></i><i></i><i></i><i></i><i style="background:var(--c2)"></i><i style="background:var(--c0)"><span><span class="ar" style="display:inline-block;width:18px;height:18px;vertical-align:-2px"><svg viewBox="0 0 24 24"><path d="M6 21h12v-2.2c0-3.4-1.1-6.3-2.4-8.6l1.2-2.6-1.3-3.8-2.6 1.9C9.6 5.4 7.6 7 6.6 9.6L5 13.2l2.2 1.6 2.9-2.3c.4 2.2-1.6 4.1-3.2 6.3z" fill="currentColor"/></svg></span>1</span></i><i style="background:var(--c0)"></i></div>
-<p><span class="ar">♞&#xFE0E;</span>1 → 체스 나이트가 갈 수 있는 칸(두 칸 가고 옆으로 한 칸) 중 같은 색 수. 7×7부터 나와요.</p>
+<p><span class="ar">♞&#xFE0E;</span>1 → 체스 나이트가 갈 수 있는 칸(두 칸 가고 옆으로 한 칸) 중 같은 색 수. </p>
 <p>숫자 주변이 다 칠해지면 그 숫자는 사라져요.</p>
 <p>모든 판은 <b>찍지 않고 논리만으로</b> 풀려요. 틀리면 기회가 하나 줄어요. ✕ 모드로 "이 색은 아님"을 표시해 두세요. 한 색만 남은 칸은 아래에 그 색 띠가 생기고, <b>칠하기</b> 버튼으로 한꺼번에 칠할 수 있어요. 틀린 색은 검은 칸 ✕로 남아요.</p>
 <button id="hClose">시작</button></dialog>
@@ -129,14 +130,18 @@ function ray(n,i,d){const o=[];let r=(i/n|0)+DIRS[d][0],c=i%n+DIRS[d][1];while(r
 const KN=[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
 function knight(n,i){const r=i/n|0,c=i%n;return KN.map(([a,b])=>[r+a,c+b]).filter(([a,b])=>a>=0&&a<n&&b>=0&&b<n).map(([a,b])=>a*n+b)}
 function area(n,i,t){return t===-2?[]:t===4?knight(n,i):t<0?nbr8(n,i):ray(n,i,t)}
+// Each new clue type gets a short taster that climbs 4×4→7×7, then the main ladder mixes everything.
+const TASTE=[
+ {ch:'맛보기 · 기본',ray:0,kn:0},
+ {ch:'맛보기 · 화살표',ray:.45,kn:0,intro:'ray'},
+ {ch:'맛보기 · 나이트',ray:0,kn:.4,intro:'kn'}];
+const TS=[[4,2],[5,2],[6,3],[7,3]];
 function spec(L){
- if(L<=2)return{n:4,k:2,ray:0,none:.15,lv:1,keep:.5,name:'4×4 · 2색 · 입문'};
- if(L<=4)return{n:5,k:3,ray:.2,none:.25,lv:1,keep:.3,name:'5×5 · 3색 · 쉬움'};
- if(L<=15)return{n:6,k:3,ray:.25,none:.3,lv:2,keep:0,name:'6×6 · 3색 · 보통'};
- if(L<=40)return{n:7,k:3,ray:.25,none:.3,lv:2,keep:0,kn:.12,name:'7×7 · 3색 · 어려움'};
- if(L<=80)return{n:7,k:4,ray:.25,none:.3,lv:2,keep:0,kn:.15,name:'7×7 · 4색 · 어려움'};
- if(L<=130)return{n:8,k:4,ray:.25,none:.3,lv:2,keep:0,kn:.15,name:'8×8 · 4색 · 고수'};
- return{n:9,k:4,ray:.25,none:.3,lv:2,keep:0,kn:.15,name:'9×9 · 4색 · 고수'};
+ if(L<=12){const t=TASTE[(L-1)>>2],[n,k]=TS[(L-1)&3];
+  return{n,k,ray:t.ray,kn:t.kn,none:.2,lv:1,keep:n<=5?.4:0,ch:t.ch,intro:(L-1)%4===0?t.intro:null,name:`${n}×${n} · ${k}색 · ${t.ch.split(' · ')[1]}`}}
+ const M=[[30,5,3,'쉬움'],[60,6,3,'보통'],[100,7,3,'어려움'],[140,7,4,'어려움'],[170,8,4,'고수'],[200,9,4,'고수']].find(m=>L<=m[0]);
+ const[,n,k,d]=M;const nm=`${n}×${n} · ${k}색 · ${d}`;
+ return{n,k,ray:.22,kn:.13,none:.3,lv:L<=30?1:2,keep:0,ch:nm,name:nm};
 }
 const MAXL=200;
 function makeSol(n,k,R){
@@ -197,9 +202,12 @@ function generate(L){
 // CORE END
 
 const $=s=>document.querySelector(s),board=$('#board'),say=$('#say');
+const INTRO={
+ ray:['새 단서: 화살표','<div class="demo row"><i style="background:var(--c1)"><span><span class="ar">▶&#xFE0E;</span>1</span></i><i style="background:var(--c0)"></i><i></i><i style="background:var(--c0)"></i></div><p>화살표 숫자는 주변 8칸 대신 <b>그 방향 끝까지</b> 같은 색이 몇 칸인지 알려 줘요.</p><p>▶1이면 오른쪽 줄에 파랑이 딱 1칸 → 빈칸은 파랑.</p>'],
+ kn:['새 단서: 나이트','<div class="demo"><i style="background:var(--c0)"></i><i style="background:var(--c1)"></i><i style="background:var(--c1)"></i><i></i><i></i><i></i><i style="background:var(--c1)"></i><i style="background:var(--c0)"><span>♞&#xFE0E;1</span></i><i style="background:var(--c0)"></i></div><p>말 모양 숫자는 <b>체스 나이트가 갈 수 있는 칸</b>(두 칸 가고 옆으로 한 칸) 중 같은 색 칸 수예요.</p><p>바로 옆 칸은 세지 않아요. 칸을 누르면 세는 칸이 표시돼요.</p>']};
 const KSVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21h12v-2.2c0-3.4-1.1-6.3-2.4-8.6l1.2-2.6-1.3-3.8-2.6 1.9C9.6 5.4 7.6 7 6.6 9.6L5 13.2l2.2 1.6 2.9-2.3c.4 2.2-1.6 4.1-3.2 6.3z" fill="currentColor"/><circle cx="11.6" cy="8.4" r="1" fill="#fff"/></svg>';
 const NAMES=['빨강','파랑','노랑','초록'],ARROW=['▲\uFE0E','▶\uFE0E','▼\uFE0E','◀\uFE0E','♞\uFE0E'],DNAME=['위','오른쪽','아래','왼쪽','나이트'];
-let store={done:{},cur:1};try{store=Object.assign(store,JSON.parse(localStorage.getItem('childoku:v2')||'{}'))}catch(e){}
+let store={done:{},cur:1,seen:{}};try{store=Object.assign(store,JSON.parse(localStorage.getItem('childoku:v2')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('childoku:v2',JSON.stringify(store))}catch(e){}};
 let L,P,fill,mark,wrong,lives,mis,hints,t0,tick,sel=0,xmode=false,hl=-1,over=false,cells=[];
 const heart='<svg viewBox="0 0 24 24"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z" fill="#ff7d73" stroke="#1d1a24" stroke-width="1.5"/></svg>';
@@ -216,6 +224,7 @@ function start(l){
   board.classList.remove('win');board.style.setProperty('--n',P.n);board.innerHTML='';cells=[];
   for(let i=0;i<P.n*P.n;i++){const b=document.createElement('button');b.className='c';b.setAttribute('role','gridcell');b.style.setProperty('--d',(i/P.n|0)+i%P.n);b.onclick=()=>tap(i);board.appendChild(b);cells.push(b)}
   renderPal();render();setSay(S.ray?'화살표 숫자는 그 방향 끝까지 같은 색 칸 수예요.':'색을 고르고 빈칸을 눌러 칠하세요. 숫자를 누르면 범위가 보여요.');
+  if(S.intro&&!(store.seen||{})[S.intro]){store.seen=Object.assign({},store.seen,{[S.intro]:1});save();$('#iT').textContent=INTRO[S.intro][0];$('#iB').innerHTML=INTRO[S.intro][1];setTimeout(()=>$('#dIntro').showModal(),300)}
   t0=Date.now();clearInterval(tick);tick=setInterval(()=>{if(!over)$('#time').textContent=fmt((Date.now()-t0)/1000)},500);$('#time').textContent='0:00';
  },20);
 }
@@ -296,10 +305,11 @@ $('#wNext').onclick=()=>{$('#dWin').close();start(Math.min(MAXL,L+1))};
 $('#wStay').onclick=()=>$('#dWin').close();
 $('#lvb').onclick=()=>{
  const u=unlocked();let h='',last='';
- for(let l=1;l<=MAXL;l++){const nm=spec(l).name;if(nm!==last){h+=`<h3>${nm}</h3>`;last=nm}h+=`<button class="${store.done[l]?'d':''} ${l===L?'cur':''}" ${l>u&&!store.done[l]?'disabled':''} data-l="${l}">${l}</button>`}
+ for(let l=1;l<=MAXL;l++){const nm=spec(l).ch;if(nm!==last){h+=`<h3>${nm}</h3>`;last=nm}h+=`<button class="${store.done[l]?'d':''} ${l===L?'cur':''}" ${l>u&&!store.done[l]?'disabled':''} data-l="${l}">${l}</button>`}
  $('#lvg').innerHTML=h;$('#lvg').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('#dLv').close();start(+b.dataset.l)});
  $('#dLv').showModal();const c=$('#lvg .cur');if(c)c.scrollIntoView({block:'center'});
 };
+$('#iClose').onclick=()=>$('#dIntro').close();
 $('#lvClose').onclick=()=>$('#dLv').close();
 start(Math.min(store.cur||1,unlocked()));
 if(!Object.keys(store.done).length)$('#dHelp').showModal();
