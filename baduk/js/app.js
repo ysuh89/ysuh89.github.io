@@ -1,5 +1,5 @@
 import { Game, BLACK, WHITE, EMPTY, PASS, opp, scoreTerritory, estimateDead, chainAt, coordName } from './go.js';
-import { Engine } from './engine.js?v=20261207d';
+import { Engine } from './engine.js?v=20261214a';
 import { KOMI, LEVELS } from './config.js';
 
 const $ = (id) => document.getElementById(id);
@@ -7,7 +7,7 @@ const canvas = $('board'), ctx = canvas.getContext('2d');
 const graph = $('graph'), gctx = graph.getContext('2d');
 
 // ---------- 설정 ----------
-const opts = { aiSize: '19', aiColor: '1', aiLevel: 'strong', onSize: '19', backend: 'auto', confirm: 'auto', think: 'auto' };
+const opts = { aiSize: '19', aiColor: '1', aiLevel: 'strong', onSize: '19', backend: 'auto', confirm: 'auto', think: 'auto', resign: 'late' };
 try { Object.assign(opts, JSON.parse(localStorage.getItem('baduk-opts') || '{}')); } catch (e) {}
 const saveOpts = () => { try { localStorage.setItem('baduk-opts', JSON.stringify(opts)); localStorage.setItem('baduk-backend', opts.backend); } catch (e) {} };
 const segSyncs = [];
@@ -223,8 +223,11 @@ async function aiTurn(fb) {
     if (fb) moveFeedback(fb, res);
     const aiWr = g.toMove === BLACK ? res.winrateBlack : 1 - res.winrateBlack;
     const A = g.N * g.N;
-    if (aiWr < 0.03 && g.moves.length > A * 0.35) S.aiLow++; else S.aiLow = 0;
-    if (S.aiLow >= 3) { finish(`${colorName(S.myColor)} 불계승 (AI 기권)`, true); return; }
+    // AI 기권: 종반(판 크기의 60% 이상 진행)에 승률 1% 미만 + 큰 집 차이로 5수 연속 뒤질 때만
+    const aiLead = g.toMove === BLACK ? res.leadBlack : -res.leadBlack;
+    const bigDeficit = aiLead < -Math.max(8, 25 * A / 361);
+    if (opts.resign !== 'never' && aiWr < 0.01 && bigDeficit && g.moves.length > A * 0.6) S.aiLow++; else S.aiLow = 0;
+    if (S.aiLow >= 5) { finish(`${colorName(S.myColor)} 불계승 (AI 기권)`, true); return; }
     let mv = chooseMove(res, lv);
     const wait = 350 - (performance.now() - t0);
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
