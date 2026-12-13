@@ -3,106 +3,127 @@
 <title>칠도쿠</title>
 <meta name="claude:search" content="한국어 색깔 논리 퍼즐 게임 칠도쿠. 지뢰찾기처럼 칸을 칠하면 그 칸의 숫자가 드러나고, 숫자는 주변 8칸 중 같은 색 칸 수, 화살표 숫자는 그 방향 끝까지 같은 색 칸 수를 알려 준다. 찍기 없이 논리만으로 풀리는 200레벨, 2색부터 4색까지, X 표시, 이유를 설명해 주는 힌트.">
 <meta name="description" content="칠하면 숫자가 드러나는 색깔 추리 퍼즐">
-<link rel="icon" href="icon.svg" type="image/svg+xml"><meta name="theme-color" content="#1f2a44">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><meta name="theme-color" content="#f4f1ec">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 /* VOICE occasion, a quiet logic puzzle
-   IDEA a painter's mixing tray: every tile you paint reveals the next clue
-   PICTURE the board is a canvas of tiles, the palette is paint blobs
-   COLOUR deep ink-blue studio, four bright paints with patterns for colour-blind play
-   TYPE Jua
-   LAYOUT one phone-width column: level, rules, board, mode + palette, tools */
-:root{color-scheme:dark;--bg:#1f2a44;--deep:#141c31;--ink:#1d1a24;--paper:#fff8ea;--blank:#efe6d3;--hot:#ffd04a;
- --c0:#ff7d73;--c1:#5aa9f2;--c2:#ffd04a;--c3:#63c97b}
+   IDEA a painter's swatch card: calm paper, four inks, every painted tile reveals the next clue
+   PICTURE soft paper board, tiles like pressed swatches, pill-shaped inks below
+   COLOUR warm off-white paper, deep ink text, coral / navy / mustard / sage inks with subtle patterns for colour-blind play
+   TYPE Pretendard, tabular numbers
+   LAYOUT one phone-width column: top bar, board, message line, mode + inks, icon toolbar */
+:root{color-scheme:light;--bg:#f4f1ec;--card:#fff;--ink:#22262f;--mute:#8a8f99;--line:#e6e1d8;--blank:#e9e4dc;
+ --c0:#ee6a4d;--c1:#2f3b5c;--c2:#efbf4b;--c3:#72ae8f;--hot:#22262f}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--paper);font:17px/1.45 Jua,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
-:focus-visible{outline:3px solid #fff;outline-offset:2px}
-h1,h2{font-weight:400;line-height:1.05;margin:0}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+h1,h2{font-weight:700;line-height:1.1;margin:0;letter-spacing:-.02em}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-main{max-width:540px;margin:auto;padding:8px 16px calc(24px + env(safe-area-inset-bottom,0px));display:grid;gap:8px}
-header{display:flex;align-items:center;justify-content:space-between;gap:10px}
-h1{font-size:30px}
-.hud{display:flex;align-items:center;gap:12px}
-#lives{display:flex;gap:3px}#lives svg{width:26px;height:26px}#lives .off{opacity:.2}
-#time{font-variant-numeric:tabular-nums;min-width:3.2em;text-align:right}
-.lv{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 12px;width:100%;min-height:58px;padding:6px 16px;border-radius:14px;background:var(--hot);color:var(--ink);text-align:left;box-shadow:0 4px 0 #b8860b}
-.lv .ln{font-size:19px;line-height:1}.lv .ln b{font-weight:400;font-size:36px;margin-left:4px;font-variant-numeric:tabular-nums}
-.lv .sz{font-size:15px;line-height:1.25}
-.lv .chev{font-size:15px;white-space:nowrap}
-.rules{margin:0;text-align:center;font-size:15px;line-height:1.35;color:#d9def0}
-#board{--n:5;width:min(100%,max(270px,calc(100svh - 420px)));justify-self:center;display:grid;grid-template-columns:repeat(var(--n),1fr);grid-template-rows:repeat(var(--n),1fr);gap:4px;aspect-ratio:1;background:var(--deep);padding:6px;border-radius:14px;user-select:none;-webkit-user-select:none;box-shadow:0 7px 0 #0b1122;container-type:inline-size}
-.c{position:relative;border-radius:6px;background:var(--blank);display:flex;align-items:center;justify-content:center;gap:2%;color:var(--ink);font-size:calc(100cqi / var(--n) * .46);line-height:1;font-variant-numeric:tabular-nums}
-.c[data-k]{background-color:var(--k)}
-.c[data-k="1"]{background-image:radial-gradient(#1d1a2424 18%,transparent 20%);background-size:9px 9px}
-.c[data-k="2"]{background-image:repeating-linear-gradient(45deg,#1d1a241f 0 2px,transparent 2px 8px)}
-.c[data-k="3"]{background-image:linear-gradient(#1d1a241c 2px,transparent 2px),linear-gradient(90deg,#1d1a241c 2px,transparent 2px);background-size:9px 9px}
-.ar{font-size:.62em;font-variant-emoji:text}
-.c.d0,.c.d2{flex-direction:column;gap:0}
+main{max-width:520px;min-height:100svh;margin:auto;padding:12px 20px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.lv{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:4px 0}
+.lv .ln{font-size:13px;color:var(--mute);font-weight:600;letter-spacing:.02em}
+.lv .ln b{display:inline;font-size:28px;color:var(--ink);font-weight:800;margin:0 6px 0 5px;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.lv .ln{display:flex;align-items:baseline}
+.lv .sz{font-size:13px;color:var(--mute)}
+.lv .chev{display:none}
+.brand{font-size:15px;font-weight:800;letter-spacing:-.01em}
+.hud{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+#lives{display:flex;gap:4px}#lives svg{width:20px;height:20px;display:block}#lives .off{opacity:.18;filter:grayscale(1)}
+#time{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:start}
+.top .brand{justify-self:center;padding-top:6px}
+.top .hud{justify-self:end}
+.rules{display:none}
+.stage{flex:1;display:grid;place-items:center;min-height:0}
+#board{--n:5;width:min(100%,max(260px,calc(100svh - 330px)));display:grid;grid-template-columns:repeat(var(--n),1fr);grid-template-rows:repeat(var(--n),1fr);gap:calc(28px / var(--n) + 2px);aspect-ratio:1;user-select:none;-webkit-user-select:none;container-type:inline-size}
+.c{position:relative;border-radius:calc(60px / var(--n) + 3px);background:var(--blank);display:flex;align-items:center;justify-content:center;gap:3%;color:var(--ink);font-size:calc(100cqi / var(--n) * .4);font-weight:600;line-height:1;font-variant-numeric:tabular-nums;transition:background-color .2s,transform .12s;overflow:hidden}
+.c:active{transform:scale(.96)}
+.c[data-k]{background-color:var(--k);box-shadow:inset 0 -3px 0 #0000001a}
+.c[data-k="1"]{color:#fff;background-image:radial-gradient(#ffffff26 16%,transparent 19%);background-size:8px 8px}
+.c[data-k="2"]{background-image:repeating-linear-gradient(45deg,#22262f14 0 2px,transparent 2px 8px)}
+.c[data-k="3"]{background-image:linear-gradient(#22262f12 1.5px,transparent 1.5px),linear-gradient(90deg,#22262f12 1.5px,transparent 1.5px);background-size:8px 8px}
+.ar{font-size:.6em;font-variant-emoji:text}
+.c.d0,.c.d2{flex-direction:column;gap:2%}
 .c.d2 .ar{order:2}.c.d3 .ar{order:-1}
+.c.d4 .ar{order:-1;font-size:1em;width:.78em;height:.78em}.c.d4 .ar svg{width:100%;height:100%;display:block}
 .c>span:not(.x){transition:opacity .5s}
 .c.ok>*{opacity:0}
-.c.d4 .ar{order:-1;font-size:1em;width:.8em;height:.8em}.c.d4 .ar svg{width:100%;height:100%;display:block}
-.c.new{animation:pop .28s}
-.c .x{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;padding:8%;font-size:.55em;pointer-events:none}
-.c .x i{font-style:normal;display:grid;place-items:center;color:var(--xk);-webkit-text-stroke:1px #1d1a24aa}
-.c .x i.w{background:#1d1a24;border-radius:4px;margin:6%;-webkit-text-stroke:0}
-.c.pv::after{content:'';position:absolute;left:0;right:0;bottom:0;height:17%;background:var(--pk);border-radius:60% 40% 6px 6px / 100% 100% 6px 6px;pointer-events:none}
-.c.hl{outline:3px solid #fff;outline-offset:-1px;z-index:2}
-.c.hz{box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 5px var(--ink);z-index:2}
-.c.tg{animation:pulse 1s infinite;z-index:3}
+.c.new{animation:pop .3s cubic-bezier(.3,1.6,.6,1)}
+.c .x{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;padding:10%;font-size:.6em;font-weight:700;pointer-events:none}
+.c .x i{font-style:normal;display:grid;place-items:center;color:var(--xk)}
+.c .x i.w{background:var(--ink);color:#fff;border-radius:4px;margin:8%;font-size:.8em}
+.c.pv::after{content:'';position:absolute;left:0;right:0;bottom:0;height:16%;background:var(--pk);border-radius:50% 50% 0 0 / 100% 100% 0 0;pointer-events:none}
+.c.hl{box-shadow:0 0 0 2.5px var(--bg),0 0 0 5px var(--ink);z-index:2}
+.c.hz{box-shadow:inset 0 0 0 2.5px var(--ink);z-index:2}
+.c.tg{animation:pulse 1.1s infinite;z-index:3}
 .c.bad{animation:shake .35s}
-#board.win .c{animation:hop .45s ease-in-out both;animation-delay:calc(var(--d)*35ms)}
-@keyframes pop{from{transform:scale(.4)}70%{transform:scale(1.1)}}
-@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
-@keyframes pulse{50%{box-shadow:0 0 0 4px #fff,0 0 0 8px #ffd04a88}}
-@keyframes hop{50%{transform:translateY(-14%) scale(1.08)}}
-#say{display:flex;align-items:center;gap:10px;background:var(--paper);color:var(--ink);border-radius:12px;padding:6px 14px;min-height:58px;font-size:16px;line-height:1.3}
-#say .go2{margin-left:auto;flex:none;min-height:42px;padding:0 14px;border-radius:10px;background:var(--hot);color:var(--ink)}
-.ctl{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;margin-top:6px}
-.mode{display:flex;background:var(--deep);border-radius:99px;padding:4px}
-.mode button{width:50px;height:44px;border-radius:99px;display:grid;place-items:center;font-size:24px}
-.mode button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
-.mode .sq{width:20px;height:20px;border-radius:4px;background:currentColor}
-.pal{display:flex;gap:10px}
-.pal button{width:46px;height:46px;border-radius:50% 46% 52% 44%;background:var(--k);box-shadow:0 4px 0 #0b1122;transition:transform .12s}
-.pal button[aria-pressed=true]{transform:translateY(-5px) scale(1.06);box-shadow:0 0 0 4px var(--paper),0 8px 0 #0b1122}
-.pal button[data-k="1"]{background-image:radial-gradient(#1d1a2424 18%,transparent 20%);background-size:9px 9px}
-.pal button[data-k="2"]{background-image:repeating-linear-gradient(45deg,#1d1a241f 0 2px,transparent 2px 8px)}
-.pal button[data-k="3"]{background-image:linear-gradient(#1d1a241c 2px,transparent 2px),linear-gradient(90deg,#1d1a241c 2px,transparent 2px);background-size:9px 9px}
-.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
-.tools button{min-height:46px;border-radius:12px;background:var(--deep)}
-#hint{background:var(--hot);color:var(--ink)}
-#auto{background:var(--paper);color:var(--ink)}#auto:disabled{opacity:.35;cursor:default}
-dialog{max-height:calc(100svh - 24px);overflow:auto;border:0;border-radius:20px;background:var(--paper);color:var(--ink);padding:22px;width:min(380px,calc(100vw - 32px));text-align:center}
-dialog::backdrop{background:#0a0f1ecc}
-dialog h2{font-size:32px;margin:4px 0 8px}
-dialog p{margin:6px 0;line-height:1.45}
-dialog button{min-height:48px;border-radius:12px;background:var(--bg);color:var(--paper);width:100%;margin-top:8px}
-dialog .sec{background:transparent;color:var(--ink);border:2px solid #1d1a2440}
-.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
-.sum div{background:#f1e6cf;border-radius:12px;padding:8px 4px;line-height:1.2}.sum b{display:block;font-size:24px;font-weight:400}.sum span{font-size:13px}
+#board.win .c{animation:hop .5s ease-in-out both;animation-delay:calc(var(--d)*35ms)}
+@keyframes pop{from{transform:scale(.6)}}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+@keyframes pulse{50%{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--c0)}}
+@keyframes hop{50%{transform:translateY(-10%)}}
+#say{display:flex;align-items:center;justify-content:center;gap:12px;min-height:48px;padding:0 4px;font-size:14.5px;line-height:1.35;color:#4a4f59;text-align:center}
+#say.card{background:var(--card);border-radius:14px;padding:10px 12px 10px 16px;text-align:left;justify-content:space-between;box-shadow:0 6px 20px #22262f12}
+#say .go2{flex:none;min-height:38px;padding:0 16px;border-radius:99px;background:var(--ink);color:#fff;font-weight:600;font-size:14px}
+.ctl{display:flex;align-items:center;justify-content:center;gap:14px}
+.mode{display:flex;background:var(--line);border-radius:99px;padding:3px}
+.mode button{width:48px;height:38px;border-radius:99px;display:grid;place-items:center;font-size:17px;font-weight:700;color:var(--mute);transition:background .15s,color .15s}
+.mode button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px #22262f22}
+.mode .sq{width:16px;height:16px;border-radius:4px;background:currentColor}
+.pal{display:flex;gap:8px}
+.pal button{width:46px;height:38px;border-radius:99px;background:var(--k);transition:transform .15s,box-shadow .15s;box-shadow:inset 0 -3px 0 #0000001a}
+.pal button[aria-pressed=true]{transform:translateY(-3px);box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--ink)}
+.pal button[data-k="1"]{background-image:radial-gradient(#ffffff26 16%,transparent 19%);background-size:8px 8px}
+.pal button[data-k="2"]{background-image:repeating-linear-gradient(45deg,#22262f14 0 2px,transparent 2px 8px)}
+.pal button[data-k="3"]{background-image:linear-gradient(#22262f12 1.5px,transparent 1.5px),linear-gradient(90deg,#22262f12 1.5px,transparent 1.5px);background-size:8px 8px}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;background:var(--card);border-radius:20px;padding:8px;box-shadow:0 6px 24px #22262f10}
+.tools button{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 6px;border-radius:14px;font-size:12px;font-weight:600;color:#4a4f59}
+.tools button svg{width:24px;height:24px;display:block}
+.tools button:hover{background:var(--bg)}
+.tools button:disabled{opacity:.35;cursor:default;background:none}
+.tools .badge{position:absolute;top:2px;left:calc(50% + 8px);min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--c0);color:#fff;font-size:11px;line-height:18px;font-weight:700}
+.tools .badge:empty{display:none}
+dialog{max-height:calc(100svh - 24px);overflow:auto;border:0;border-radius:24px;background:var(--card);color:var(--ink);padding:24px 22px 20px;width:min(380px,calc(100vw - 32px));text-align:center;box-shadow:0 20px 60px #0003}
+dialog::backdrop{background:#22262f66;backdrop-filter:blur(3px)}
+dialog h2{font-size:24px;margin:2px 0 10px}
+dialog p{margin:8px 0;line-height:1.55;font-size:15px;color:#4a4f59}
+dialog b{color:var(--ink)}
+dialog button{min-height:48px;border-radius:14px;background:var(--ink);color:#fff;width:100%;margin-top:10px;font-weight:600}
+dialog .sec{background:var(--bg);color:var(--ink)}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.sum div{background:var(--bg);border-radius:14px;padding:10px 4px;line-height:1.2}.sum b{display:block;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}.sum span{font-size:12px;color:var(--mute)}
 .lvgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:8px 0}
-.lvgrid button{margin:0;min-height:44px;font-size:17px;background:#e7dcc4;color:var(--ink)}
-.lvgrid button.d{background:var(--bg);color:var(--paper)}
-.lvgrid button.cur{box-shadow:0 0 0 3px var(--hot)}
+.lvgrid button{margin:0;min-height:42px;font-size:15px;background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
+.lvgrid button.d{background:var(--ink);color:#fff}
+.lvgrid button.cur{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--c0)}
 .lvgrid button:disabled{opacity:.35;cursor:default}
-.lvgrid h3{grid-column:1/-1;font-weight:400;font-size:16px;margin:10px 0 0;text-align:left;color:#5d5568}
-.demo{display:grid;grid-template-columns:repeat(3,44px);gap:3px;margin:10px auto;background:var(--deep);padding:5px;border-radius:10px;width:max-content}
+.lvgrid h3{grid-column:1/-1;font-weight:700;font-size:13px;margin:12px 0 0;text-align:left;color:var(--mute)}
+.demo{display:grid;grid-template-columns:repeat(3,44px);gap:4px;margin:12px auto;width:max-content}
 .demo.row{grid-template-columns:repeat(4,44px)}
-.demo i{height:44px;border-radius:5px;display:grid;place-items:center;font-style:normal;font-size:20px;color:var(--ink);background:var(--blank)}
+.demo i[style*="--c1"]{color:#fff}
+.demo i{height:44px;border-radius:9px;display:grid;place-items:center;font-style:normal;font-size:17px;font-weight:600;color:var(--ink);background:var(--blank)}
 </style></head><body><main>
-<header><h1>칠도쿠</h1><div class="hud"><div id="lives" aria-label="남은 기회"></div><span id="time">0:00</span></div></header>
-<button class="lv" id="lvb"><span class="ln">레벨<b id="lvn">1</b></span><span class="sz" id="lvs"></span><span class="chev">고르기 ›</span></button>
-<p class="rules">숫자 = 주변 8칸 중 <b>같은 색</b> 칸 수 · 화살표 = 그 방향 끝까지 · 말 = 나이트 자리. 칠하면 숫자가 드러나고, 다 맞추면 사라져요.</p>
-<div id="board" role="grid" aria-label="퍼즐판"></div>
+<header class="top">
+ <button class="lv" id="lvb" aria-label="레벨 고르기"><span class="ln">레벨<b id="lvn">1</b>›</span><span class="sz" id="lvs"></span><span class="chev"></span></button>
+ <span class="brand">칠도쿠</span>
+ <div class="hud"><div id="lives" aria-label="남은 기회"></div><span id="time">0:00</span></div>
+</header>
+<p class="rules"></p>
+<div class="stage"><div id="board" role="grid" aria-label="퍼즐판"></div></div>
 <div id="say">색을 고르고 빈칸을 눌러 칠하세요.</div>
 <div class="ctl">
  <div class="mode" role="group" aria-label="모드"><button id="mPaint" aria-pressed="true" aria-label="칠하기"><span class="sq"></span></button><button id="mX" aria-pressed="false" aria-label="X 표시">✕</button></div>
  <div class="pal" id="pal" aria-label="물감"></div>
 </div>
-<div class="tools"><button id="hint">힌트</button><button id="auto" disabled>칠하기</button><button id="redo">다시</button><button id="help">규칙</button></div>
+<nav class="tools">
+ <button id="hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>힌트</button>
+ <button id="auto" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 4H7a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM20 7h1v5h-9v3"/><rect x="10" y="15" width="4" height="6" rx="1"/></svg>칠하기<span class="badge" id="autoN"></span></button>
+ <button id="redo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5M4 4v4.5h4.5"/></svg>다시</button>
+ <button id="help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>규칙</button>
+</nav>
 </main>
 
 <dialog id="dWin"><h2 id="wT">완성!</h2><div class="sum"><div><b id="wTime"></b><span>시간</span></div><div><b id="wMis"></b><span>실수</span></div><div><b id="wHint"></b><span>힌트</span></div></div><p id="wBest"></p><button id="wNext">다음 레벨</button><button class="sec" id="wStay">판 보기</button></dialog>
@@ -114,7 +135,7 @@ dialog .sec{background:transparent;color:var(--ink);border:2px solid #1d1a2440}
 <div class="demo"><i style="background:var(--c1)"></i><i style="background:var(--c0)"></i><i></i><i style="background:var(--c1)"></i><i style="background:var(--c0)">2</i><i style="background:var(--c0)"></i><i style="background:var(--c1)"></i><i style="background:var(--c1)"></i><i style="background:var(--c1)"></i></div>
 <p>빨강 2 → 주변 8칸 중 빨강이 2칸. 그래서 빈칸은 빨강이 아니에요.</p>
 <div class="demo row"><i style="background:var(--c1)"><span><span class="ar">▶&#xFE0E;</span>1</span></i><i style="background:var(--c0)"></i><i></i><i style="background:var(--c0)"></i></div>
-<p><span class="ar">▶&#xFE0E;</span>1 → 오른쪽 끝까지 파랑이 1칸. 빈칸은 파랑이에요.</p>
+<p><span class="ar">▶&#xFE0E;</span>1 → 오른쪽 끝까지 남색이 1칸. 빈칸은 남색이에요.</p>
 <div class="demo"><i style="background:var(--c0)"></i><i style="background:var(--c2)"></i><i style="background:var(--c1)"></i><i></i><i></i><i></i><i style="background:var(--c2)"></i><i style="background:var(--c0)"><span><span class="ar" style="display:inline-block;width:18px;height:18px;vertical-align:-2px"><svg viewBox="0 0 24 24"><path d="M6 21h12v-2.2c0-3.4-1.1-6.3-2.4-8.6l1.2-2.6-1.3-3.8-2.6 1.9C9.6 5.4 7.6 7 6.6 9.6L5 13.2l2.2 1.6 2.9-2.3c.4 2.2-1.6 4.1-3.2 6.3z" fill="currentColor"/></svg></span>1</span></i><i style="background:var(--c0)"></i></div>
 <p><span class="ar">♞&#xFE0E;</span>1 → 체스 나이트가 갈 수 있는 칸(두 칸 가고 옆으로 한 칸) 중 같은 색 수. </p>
 <p>숫자 주변이 다 칠해지면 그 숫자는 사라져요.</p>
@@ -203,14 +224,14 @@ function generate(L){
 
 const $=s=>document.querySelector(s),board=$('#board'),say=$('#say');
 const INTRO={
- ray:['새 단서: 화살표','<div class="demo row"><i style="background:var(--c1)"><span><span class="ar">▶&#xFE0E;</span>1</span></i><i style="background:var(--c0)"></i><i></i><i style="background:var(--c0)"></i></div><p>화살표 숫자는 주변 8칸 대신 <b>그 방향 끝까지</b> 같은 색이 몇 칸인지 알려 줘요.</p><p>▶1이면 오른쪽 줄에 파랑이 딱 1칸 → 빈칸은 파랑.</p>'],
+ ray:['새 단서: 화살표','<div class="demo row"><i style="background:var(--c1)"><span><span class="ar">▶&#xFE0E;</span>1</span></i><i style="background:var(--c0)"></i><i></i><i style="background:var(--c0)"></i></div><p>화살표 숫자는 주변 8칸 대신 <b>그 방향 끝까지</b> 같은 색이 몇 칸인지 알려 줘요.</p><p>▶1이면 오른쪽 줄에 남색이 딱 1칸 → 빈칸은 남색.</p>'],
  kn:['새 단서: 나이트','<div class="demo"><i style="background:var(--c0)"></i><i style="background:var(--c1)"></i><i style="background:var(--c1)"></i><i></i><i></i><i></i><i style="background:var(--c1)"></i><i style="background:var(--c0)"><span>♞&#xFE0E;1</span></i><i style="background:var(--c0)"></i></div><p>말 모양 숫자는 <b>체스 나이트가 갈 수 있는 칸</b>(두 칸 가고 옆으로 한 칸) 중 같은 색 칸 수예요.</p><p>바로 옆 칸은 세지 않아요. 칸을 누르면 세는 칸이 표시돼요.</p>']};
 const KSVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21h12v-2.2c0-3.4-1.1-6.3-2.4-8.6l1.2-2.6-1.3-3.8-2.6 1.9C9.6 5.4 7.6 7 6.6 9.6L5 13.2l2.2 1.6 2.9-2.3c.4 2.2-1.6 4.1-3.2 6.3z" fill="currentColor"/><circle cx="11.6" cy="8.4" r="1" fill="#fff"/></svg>';
-const NAMES=['빨강','파랑','노랑','초록'],ARROW=['▲\uFE0E','▶\uFE0E','▼\uFE0E','◀\uFE0E','♞\uFE0E'],DNAME=['위','오른쪽','아래','왼쪽','나이트'];
+const NAMES=['빨강','남색','노랑','초록'],ARROW=['▲\uFE0E','▶\uFE0E','▼\uFE0E','◀\uFE0E','♞\uFE0E'],DNAME=['위','오른쪽','아래','왼쪽','나이트'];
 let store={done:{},cur:1,seen:{}};try{store=Object.assign(store,JSON.parse(localStorage.getItem('childoku:v2')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('childoku:v2',JSON.stringify(store))}catch(e){}};
 let L,P,fill,mark,wrong,lives,mis,hints,t0,tick,sel=0,xmode=false,hl=-1,over=false,cells=[];
-const heart='<svg viewBox="0 0 24 24"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z" fill="#ff7d73" stroke="#1d1a24" stroke-width="1.5"/></svg>';
+const heart='<svg viewBox="0 0 24 24"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z" fill="#ee6a4d"/></svg>';
 const fmt=s=>`${s/60|0}:${String(s%60|0).padStart(2,'0')}`;
 const unlocked=()=>{let m=0;for(const k in store.done)m=Math.max(m,+k);return Math.min(MAXL,m+1)};
 const eun=w=>w+'은';
@@ -235,7 +256,7 @@ function renderPal(){
 function setMode(x){xmode=x;$('#mPaint').setAttribute('aria-pressed',!x);$('#mX').setAttribute('aria-pressed',x)}
 $('#mPaint').onclick=()=>setMode(false);$('#mX').onclick=()=>setMode(true);
 function render(){
- const pend=fill.filter((v,i)=>v<0&&onlyColor(i)>=0).length;$('#auto').disabled=pend===0;$('#auto').textContent=pend?`칠하기 ${pend}`:'칠하기';
+ const pend=fill.filter((v,i)=>v<0&&onlyColor(i)>=0).length;$('#auto').disabled=pend===0;$('#autoN').textContent=pend||'';
  $('#lives').innerHTML=[0,1,2].map(i=>`<span class="${i<lives?'':'off'}">${heart}</span>`).join('');
  const around=hl>=0?new Set(P.cons[hl].cells):null;
  cells.forEach((b,i)=>{
@@ -257,7 +278,7 @@ function onlyColor(i){if(fill[i]>=0)return -1;const left=((1<<P.k)-1)&~(mark[i]|
 function autoFill(){if(over)return;const todo=fill.map((v,i)=>v<0&&onlyColor(i)>=0?i:-1).filter(i=>i>=0);let bad=0;
  for(const i of todo){if(over)break;const c=onlyColor(i);if(P.sol[i]!==c)bad++;paint(i,c)}
  if(!over&&!bad&&todo.length)setSay(`${todo.length}칸을 칠했어요.`)}
-function setSay(t,btn){say.innerHTML='';const s=document.createElement('span');s.textContent=t;say.appendChild(s);if(btn){const b=document.createElement('button');b.className='go2';b.textContent=btn[0];b.onclick=btn[1];say.appendChild(b)}}
+function setSay(t,btn){say.innerHTML='';say.classList.toggle('card',!!btn);const s=document.createElement('span');s.textContent=t;say.appendChild(s);if(btn){const b=document.createElement('button');b.className='go2';b.textContent=btn[0];b.onclick=btn[1];say.appendChild(b)}}
 function clueText(i){const C=P.cons[i],have=C.cells.filter(j=>fill[j]===C.c).length,emp=C.cells.filter(j=>fill[j]<0).length;
  return `${NAMES[C.c]} ${C.t>=0?ARROW[C.t]:''}${C.n}: ${C.t===4?'나이트 자리 칸에':C.t>=0?DNAME[C.t]+' 끝까지':'주변 8칸에'} ${NAMES[C.c]} ${C.n}칸 · 지금 ${have}칸, 빈칸 ${emp}`}
 function tap(i){
