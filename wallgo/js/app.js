@@ -156,7 +156,8 @@ function autoResolve(){const pick=a=>a[Math.floor(Math.random()*a.length)],sels=
   const v=b?withBreak(S,t.id,b):S,[r,c]=ui.dest&&ui.sel===t.id?ui.dest:[t.r,t.c];
   push(apply(S,t.id,r,c,pick(wallOpts(v,r,c)),b));toast('시간 초과 · 벽이 자동으로 세워졌어요');}
 
-function push(n,{remote=false}={}){hist.push(S);S=n;resetUi();hideResult=false;if(S.phase==='play')startTurn();
+function push(n,{remote=false}={}){const was=S.phase;hist.push(S);S=n;resetUi();hideResult=false;if(S.phase==='play')startTurn();
+  if(G.kind==='online'&&S.phase==='over'&&was!=='over')logM('finished',on.room);
   if(G.kind==='online'&&!remote)send({t:'state',s:S});
   if(S.skipped&&S.skipped.length&&S.phase==='play')toast(`${S.skipped.map(p=>PNAME[p]).join(', ')}은 움직일 말이 없어 차례를 건너뛰어요`);
   render();scheduleAi();}
@@ -180,7 +181,7 @@ $('svg').addEventListener('click',e=>{const el=e.target;if(!canAct())return;
     if(t&&sels.includes(t)&&t.id!==ui.sel)choose(t.id);else if(!ui.brk)ui.sel=null;render();return;}
   if(t&&sels.includes(t)){choose(t.id);render();}});
 function onWall(d){if(!ui.dest||!canAct())return;push(apply(S,ui.sel,ui.dest[0],ui.dest[1],d,ui.brk));}
-function goHome(){if(on.kind)closeNet();show('home');}
+function goHome(){if(on.kind){logLeave();closeNet();}show('home');}
 function undo(){if(!hist.length||aiBusy)return;S=hist.pop();while(hist.length&&S.turn!==G.me&&S.phase!=='over')S=hist.pop();
   resetUi();hideResult=false;if(S.phase==='play')startTurn();render();scheduleAi();}
 function again(){if(G.kind==='ai'){startAi();return;}
@@ -195,7 +196,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   if(b.dataset.brk&&b.closest('#pick')){ui.brk=b.dataset.brk;ui.brkMode=false;render();return;}
   const act=b.dataset.act;
   if(act==='again')again();else if(act==='look'){hideResult=true;closeOv();}else if(act==='home')goHome();else if(act==='close')closeOv();
-  else if(act==='rematchNew'){closeOv();findMatch(on.np||S.np);}else if(act==='cancel'){closeNet();show('home');}
+  else if(act==='rematchNew'){closeOv();findMatch(on.np||S.np);}else if(act==='cancel'){logLeave();closeNet();show('home');}
   else if(act==='share')shareInvite();
   else if(act==='brkOn'){ui.brkMode=true;render();}else if(act==='brkOff'){ui.brkMode=false;render();}else if(act==='brkUndo'){ui.brk=null;ui.dest=null;render();}
   switch(b.id){
@@ -218,13 +219,20 @@ function loadSb(){if(sb)return Promise.resolve(sb);
     sc.onload=()=>{try{sb=window.supabase.createClient(SB_URL,SB_KEY);ok(sb);}catch(e){no(e);}};sc.onerror=()=>no(new Error('load'));document.head.appendChild(sc);});}
 const send=m=>{try{room&&room.send({type:'broadcast',event:'m',payload:{...m,from:CID}});}catch(e){}};
 const seated=id=>Object.prototype.hasOwnProperty.call(on.seats,id);
+// 빠른 매칭 기록(wallgo_matches): 대기·매칭·종료·이탈을 한 줄씩 남겨요. 실패해도 게임에는 영향 없어요
+function logM(event,room,wait){if(on.kind!=='match')return;
+  try{fetch(SB_URL+'/rest/v1/wallgo_matches',{method:'POST',keepalive:true,headers:{apikey:SB_KEY,'Content-Type':'application/json',Prefer:'return=minimal'},
+    body:JSON.stringify({game:on.np===3?'wallgo3':'wallgo',event,room:room||null,wait_secs:wait==null?null:Math.min(3600,Math.max(0,Math.round(wait)))})}).catch(()=>{});}catch(e){}}
+const waited=()=>on.q0?(Date.now()-on.q0)/1000:null;
+function logLeave(){const w=['searching','joining','gathering'].includes(on.st);
+  if(w||(on.st==='connected'&&S.phase!=='over'))logM('left',on.room,w?waited():null);}
 function netChanged(){
   if(on.st==='connected')leaveLobby();
   if(on.st==='connected'&&screen()!=='game'){G={kind:'online',timer:true};startTurn();show('game');return;}
   if(screen()==='lobby')paintLobby();else if(screen()==='game')render();else paintHome();}
 function fail(msg){const k=on.kind;closeNet();on.kind=k;on.st='error';on.err=msg;netChanged();}
 function lost(){if(on.st==='connected'){on.st='lost';hideResult=false;netChanged();}}
-function hostStart(){S=newGame(on.np);hist=[];resetUi();hideResult=false;on.st='connected';clearTimeout(matchT);
+function hostStart(){S=newGame(on.np);hist=[];resetUi();hideResult=false;on.st='connected';clearTimeout(matchT);logM('matched',on.room,waited());
   send({t:'state',s:S,seats:on.seats,full:1});netChanged();}
 function onMsg(m){
   if(m.to&&m.to!==CID)return;
@@ -241,7 +249,7 @@ function onMsg(m){
   if(m.t==='bye'){if(seated(m.from)&&m.from!==CID)lost();return;}
   if(m.t==='state'){
     if(m.seats){if(on.role==='guest'){if(!Object.prototype.hasOwnProperty.call(m.seats,CID)){if(on.st!=='connected')fail('방이 이미 찼어요');return;}
-        on.seats=m.seats;on.color=m.seats[CID];on.np=m.s.np;if(on.st!=='connected'){on.st='connected';clearInterval(helloT);clearTimeout(matchT);}}}
+        on.seats=m.seats;on.color=m.seats[CID];on.np=m.s.np;if(on.st!=='connected'){on.st='connected';clearInterval(helloT);clearTimeout(matchT);logM('matched',on.room,waited());}}}
     else if(!seated(m.from)||on.st!=='connected')return;
     if(m.full||m.reset){hist=[];S=m.s;resetUi();hideResult=false;closeOv();if(S.phase==='play')startTurn();netChanged();return;}
     push(m.s,{remote:true});}}
@@ -266,8 +274,8 @@ async function join(code){code=(code||'').trim().toLowerCase();
   if(!/^[a-z0-9]{5}$/.test(code)){on.kind='code';on.err='코드 5자리를 입력하세요';paintHome();return;}
   if(!await begin('code','guest',{code,st:'joining'}))return;joinRoom('c-'+code);}
 // 빠른 매칭: 인원별 대기실. 가장 먼저 온 사람이 앞에서부터 np명을 묶어 초대를 보내고, 묶인 사람은 연결될 때까지 '매칭 중'으로 표시돼요
-async function findMatch(np){if(!await begin('match',null,{np,st:'searching',since:Date.now()}))return;
-  on.t0=Date.now();
+async function findMatch(np,q0){if(!await begin('match',null,{np,st:'searching',since:Date.now(),q0:q0||Date.now()}))return;
+  on.t0=Date.now();if(!q0)logM('queued');
   lobby=sb.channel(np===3?'wallgo:lobby3':'wallgo:lobby',{config:{broadcast:{self:false},presence:{key:CID,enabled:true}}});
   lobby.on('presence',{event:'sync'},onLobby);
   lobby.on('broadcast',{event:'match'},({payload:m})=>{if(on.st==='searching'&&m.members.includes(CID))startGroup(m.members);});
@@ -280,11 +288,11 @@ function onLobby(){if(on.st!=='searching'||!lobby)return;const np=on.np;
     try{lobby.send({type:'broadcast',event:'match',payload:{members}});}catch(e){}startGroup(members);return;}
   paintLobby();}
 function startGroup(members){const np=on.np;
-  on.members=members;on.role=members[0]===CID?'host':'guest';on.st='joining';on.hello={};
+  on.members=members;on.role=members[0]===CID?'host':'guest';on.st='joining';on.hello={};on.room='m-'+members.join('-');
   try{lobby.track({t:on.t0,busy:1});}catch(e){} // 연결될 때까지 대기실에는 '매칭 중'으로 남아요
   if(on.role==='host'){const colors=[...Array(np).keys()].sort(()=>Math.random()-.5);on.seats={};members.forEach((k,j)=>on.seats[k]=colors[j]);on.color=on.seats[CID];}
   joinRoom('m-'+members.join('-'));
-  matchT=setTimeout(()=>{if(on.st!=='connected')findMatch(np);},12000); // 다 모이지 않으면 다시 대기
+  const q0=on.q0;matchT=setTimeout(()=>{if(on.st!=='connected')findMatch(np,q0);},12000); // 다 모이지 않으면 다시 대기
   paintLobby();}
 function leaveLobby(){if(lobby){try{lobby.untrack();sb.removeChannel(lobby);}catch(e){}lobby=null;}}
 function paintLobby(){if(screen()!=='lobby')return;
@@ -304,7 +312,7 @@ function paintLobby(){if(screen()!=='lobby')return;
 async function shareInvite(){const url=location.origin+location.pathname+'#'+on.code,text=`벽바둑${on.np===3?' 3인':''} 한 판 해요! 방 코드 ${on.code.toUpperCase()}`;
   if(matchMedia('(pointer:coarse)').matches&&navigator.share){try{await navigator.share({text,url});return;}catch(e){if(e&&e.name==='AbortError')return;}}
   try{await navigator.clipboard.writeText(`${text}\n${url}`);toast('초대 링크를 복사했어요');}catch(e){toast(url);}}
-window.addEventListener('pagehide',()=>{if(on.st==='connected')send({t:'bye'});});
+window.addEventListener('pagehide',()=>{logLeave();if(on.st==='connected')send({t:'bye'});});
 function hashJoin(){const x=location.hash.slice(1).toLowerCase();if(/^[a-z0-9]{5}$/.test(x)&&on.code!==x){try{history.replaceState(null,'',location.pathname);}catch(e){}CFG.mode='friend';join(x);}}
 window.addEventListener('hashchange',hashJoin);
 
