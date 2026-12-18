@@ -49,7 +49,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .lc[data-k="1"]{color:#fff}
 .lc.ok{opacity:0;pointer-events:none}
 .lc{position:relative}
-.lc.hl{transform:scale(1.08)}
+.lc.hl{box-shadow:0 0 0 2.5px var(--bg),0 0 0 5.5px var(--ink)}
 .ar{font-size:.6em;font-variant-emoji:text}
 .c.d0,.c.d2{flex-direction:column;gap:2%}
 .c.d2 .ar{order:2}.c.d3 .ar{order:-1}
@@ -64,9 +64,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .c.pv::before{content:'';position:absolute;left:0;right:0;bottom:0;height:24%;background:var(--pk);opacity:.35;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 12' preserveAspectRatio='none'%3E%3Cpath d='M0 6Q10 0 20 6T40 6V12H0z'/%3E%3C/svg%3E") 0 0/50% 100% repeat-x;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 12' preserveAspectRatio='none'%3E%3Cpath d='M0 6Q10 0 20 6T40 6V12H0z'/%3E%3C/svg%3E") 0 0/50% 100% repeat-x;animation:pvw 3.4s linear infinite reverse;transform:translateY(-18%);pointer-events:none}
 @keyframes pvw{to{-webkit-mask-position:100% 0;mask-position:100% 0}}
 @keyframes pvb{to{height:30%}}
-.c.hl{z-index:3;transform:translateY(-2px);box-shadow:0 8px 16px #22262f30}
-.c.hz{z-index:2}
-#board.spot .c:not(.hl):not(.hz):not(.tg),#board.spot .lc:not(.hl):not(.ok){opacity:.22}
+.c.hl{z-index:3;box-shadow:0 0 0 2.5px var(--bg),0 0 0 6px var(--ink)}
+.c.hz{z-index:2;box-shadow:0 0 0 2px var(--bg),0 0 0 4.5px var(--ink)}
 .c.tg{animation:pulse 1.1s infinite;z-index:3}
 .c.bad{animation:shake .35s}
 #board.win .c{animation:hop .5s ease-in-out both;animation-delay:calc(var(--d)*35ms)}
@@ -287,7 +286,6 @@ function render(){
  const pend=fill.filter((v,i)=>v<0&&onlyColor(i)>=0).length;$('#auto').disabled=pend===0;$('#autoN').textContent=pend||'';
  $('#lives').innerHTML=[0,1,2].map(i=>`<span class="${i<lives?'':'off'}">${heart}</span>`).join('');
  const around=hl>=0?new Set(P.cons[hl].cells):null,N=P.n*P.n;
- board.classList.toggle('spot',hl>=0);
  lineEls.forEach((b,li)=>{const C=P.cons[N+li];b.textContent=C.n;b.classList.toggle('ok',C.cells.every(j=>fill[j]>=0));b.classList.toggle('hl',hl===N+li);b.setAttribute('aria-label',`${lineName(C.line)} ${NAMES[C.c]} ${C.n}칸`)});
  cells.forEach((b,i)=>{
   const v=fill[i],C=P.cons[i];b.className='c';
@@ -354,7 +352,7 @@ function hint(){
  if(!st){setSay('여기서는 힌트를 못 찾았어요.');return}
  hints++;
  const i=st.cell,c=P.sol[i];
- const NN=P.n*P.n;st.ids.forEach(x=>(x<NN?cells[x]:lineEls[x-NN]).classList.add('hl'));board.classList.add('spot');cells[i].classList.add('tg');
+ const NN=P.n*P.n;st.ids.forEach(x=>(x<NN?cells[x]:lineEls[x-NN]).classList.add('hl'));cells[i].classList.add('tg');
  const lab=x=>{const C=P.cons[x];if(C.line)return`${lineName(C.line)} ${NAMES[C.c]} ${C.n}`;return`${NAMES[C.c]} ${C.t>=0?ARROW[C.t]:''}${C.n}`};
  let t;
  if(st.type==='fill'){const C=P.cons[st.ids[st.ids.length-1]];t=`${lab(C.id)}: 남은 빈칸을 모두 ${NAMES[C.c]}으로 칠해야 ${C.n}칸이 돼요.`}
