@@ -184,6 +184,8 @@ main{flex:1;overflow-y:auto;padding-bottom:12px}
 <script src="js/logic.js?v=3"></script>
 <script src="js/app.js?v=3"></script>
 <!-- 방문자 통계 (GoatCounter, 쿠키 없음) -->
+<script>/* 방문 기록: 페이지를 열 때 site_visits에 한 줄(게임 이름 + 브라우저마다 무작위 id) */
+(function(){try{if(location.hostname!=='ysuh89.github.io')return;var v=localStorage.getItem('visit_id');if(!v){v=crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,function(c){return(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16)});localStorage.setItem('visit_id',v)}fetch('https://jftjdzrhuxvqbxsnuxky.supabase.co/rest/v1/site_visits',{method:'POST',keepalive:true,headers:{apikey:'sb_publishable_nvYsR8i-ONL2Mhdk9sbF-w_iziMiSvd','Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({game:'wallgo',vid:v})}).catch(function(){})}catch(e){}})();</script>
 <script data-goatcounter="https://ysuh89.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
