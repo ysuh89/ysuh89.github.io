@@ -1,0 +1,198 @@
+// 봉화성 엔진: 화면과 무관한 규칙·수치만 둔다. Node에서도 그대로 돌아간다(balance.js 참고).
+const G = (() => {
+  const CLS = { inf: '보병', cav: '기병', arc: '궁병' };
+  const BEATS = { inf: 'cav', cav: 'arc', arc: 'inf' };           // 보병 > 기병 > 궁병 > 보병
+  const ADV = 1.3, DIS = 0.8;
+
+  // hp/atk: 1레벨 능력치, iv: 공격 간격(초)
+  const HEROES = {
+    dol:   { n: '돌쇠', r: 'R',   c: 'inf', hp: 620, atk: 43, iv: 1.5, u: { k: 'stun',  n: '떡메치기',   m: 2.4, d: '앞의 적 하나를 크게 때리고 2초 동안 기절시킵니다.' } },
+    baram: { n: '바람', r: 'R',   c: 'cav', hp: 490, atk: 53, iv: 1.2, u: { k: 'nuke',  n: '질풍 돌파',   m: 3.9, d: '체력이 가장 낮은 적에게 돌진합니다.' } },
+    cho:   { n: '초롱', r: 'R',   c: 'arc', hp: 420, atk: 58, iv: 1.3, u: { k: 'row',   n: '불화살',     m: 1.9, d: '앞줄의 적 모두에게 불화살을 쏩니다.' } },
+    muso:  { n: '무소', r: 'SR',  c: 'inf', hp: 760, atk: 40, iv: 1.6, u: { k: 'shield',n: '철벽진',     m: 3.0, d: '아군 모두에게 피해를 막는 보호막을 씌웁니다.' } },
+    maru:  { n: '마루', r: 'SR',  c: 'cav', hp: 570, atk: 54, iv: 1.2, u: { k: 'drain', n: '범의 이빨',   m: 4.0, d: '적 하나를 물어뜯고 준 피해의 절반만큼 회복합니다.' } },
+    sol:   { n: '솔개', r: 'SR',  c: 'arc', hp: 450, atk: 64, iv: 1.3, u: { k: 'snipe', n: '매의 눈',     m: 4.6, d: '공격력이 가장 높은 적을 꿰뚫습니다.' } },
+    yeon:  { n: '연두', r: 'SR',  c: 'arc', hp: 500, atk: 50, iv: 1.3, u: { k: 'heal',  n: '약초 달이기', m: 3.2, d: '아군 모두의 체력을 회복합니다.' } },
+    dan:   { n: '단야', r: 'SSR', c: 'inf', hp: 800, atk: 57, iv: 1.3, u: { k: 'row',   n: '달구벼락',   m: 2.8, d: '앞줄의 적 모두를 달군 칼로 벱니다.' } },
+    seori: { n: '서리', r: 'SSR', c: 'cav', hp: 600, atk: 62, iv: 1.1, u: { k: 'nuke',  n: '서릿발 창',   m: 5.0, d: '체력이 가장 낮은 적을 꿰뚫습니다.' } },
+    hani:  { n: '하늬', r: 'SSR', c: 'arc', hp: 530, atk: 64, iv: 1.2, u: { k: 'all',   n: '별똥 화살비', m: 1.8, d: '모든 적에게 화살비를 내립니다.' } },
+  };
+  const RATE = { R: 0.6, SR: 0.32, SSR: 0.08 }, PITY = 20;
+  const STAR_COST = [1, 2, 3, 4, 5];
+
+  const FOES = {
+    inf: { n: '방망이 도깨비', c: 'inf', hp: 560, atk: 40, iv: 1.5, u: { k: 'stun', n: '방망이질', m: 2 } },
+    cav: { n: '멧돼지 도깨비', c: 'cav', hp: 450, atk: 46, iv: 1.2, u: { k: 'nuke', n: '들이받기', m: 3.2 } },
+    arc: { n: '돌팔매 도깨비', c: 'arc', hp: 360, atk: 50, iv: 1.3, u: { k: 'snipe', n: '왕돌 던지기', m: 3.2 } },
+  };
+  const CH = ['솔숲 고개', '안개 나루', '붉은 협곡', '얼음 고원', '무너진 성터', '도깨비 궁'];
+
+  const BLD = {
+    castle: { n: '본성',   d: '모든 건물과 영웅의 최고 레벨을 올립니다.', cost: { wood: 120, iron: 60 },  t: 6 },
+    field:  { n: '논',     d: '군량을 거둡니다.',        res: 'food', cost: { wood: 60 },            t: 3 },
+    lumber: { n: '벌목장', d: '목재를 모읍니다.',        res: 'wood', cost: { food: 60, wood: 25 },  t: 3 },
+    mine:   { n: '철광',   d: '철을 캡니다.',            res: 'iron', cost: { food: 50, wood: 50 },  t: 3 },
+    camp:   { n: '병영',   d: '모든 영웅의 능력치를 올립니다.', cost: { food: 80, iron: 50 },         t: 4 },
+    school: { n: '서당',   d: '영웅을 키우는 병서를 씁니다.', res: 'book', cost: { food: 70, wood: 70 }, t: 4 },
+  };
+  const RES = { food: '군량', wood: '목재', iron: '철', book: '병서' };
+  const BASE = { food: 90, wood: 80, iron: 50, book: 30 };          // 1레벨 분당 생산량
+  const T = { maxB: 15, costG: 1.72, prodG: 1.34, timeG: 1.85, lvG: 1.085, bookG: 1.17, star: .16, camp: .06,
+              foeE: 1.16, foeG: 1.08, foeBase: .5, rewG: 1.06, timeM: 2, questG: 1.2, offline: 8 * 3600e3, free: 30 * 60e3 };
+
+  const newState = now => ({ v: 1, res: { food: 200, wood: 260, iron: 120, book: 60 }, token: 2,
+    b: { castle: 1, field: 1, lumber: 1, mine: 1, camp: 1, school: 1 }, q: [],
+    h: { dol: { lv: 1, star: 0, dup: 0 }, baram: { lv: 1, star: 0, dup: 0 }, cho: { lv: 1, star: 0, dup: 0 } },
+    team: ['dol', null, 'cho', 'baram', null], stage: 0, last: now, freeAt: now, pity: 0, pulls: 0, quest: 0, auto: true, spd: 1 });
+
+  const rate = (S, r) => { const id = Object.keys(BLD).find(k => BLD[k].res === r); return BASE[r] * T.prodG ** (S.b[id] - 1); };
+  function accrue(S, t) {
+    const dt = Math.min(Math.max(0, t - S.last), T.offline) / 60e3;
+    for (const r in RES) S.res[r] += rate(S, r) * dt;
+    S.last = Math.max(S.last, t);
+  }
+  function settle(S, now) {                                         // 자리를 비운 사이의 생산과 공사 완료를 순서대로 반영
+    const done = [];
+    S.q.sort((a, b) => a.end - b.end);
+    while (S.q.length && S.q[0].end <= now) { const j = S.q.shift(); accrue(S, j.end); S.b[j.id]++; done.push(j.id); }
+    accrue(S, now);
+    return done;
+  }
+  const slots = S => S.b.castle >= 5 ? 2 : 1;
+  const cost = (S, id) => Object.fromEntries(Object.entries(BLD[id].cost).map(([r, v]) => [r, Math.round(v * T.costG ** (S.b[id] - 1))]));
+  const time = (S, id) => Math.round(BLD[id].t * (S.b[id] > 1 ? T.timeM : 1) * T.timeG ** (S.b[id] - 1)) * 1e3;
+  const can = (S, c) => Object.entries(c).every(([r, v]) => S.res[r] >= v);
+  const pay = (S, c) => { for (const r in c) S.res[r] -= c[r]; };
+  const others = S => Object.keys(BLD).reduce((a, k) => a + (k === 'castle' ? 0 : S.b[k]), 0);
+  const needSum = S => S.b.castle * 5 - 1;
+  function block(S, id) {                                            // 지을 수 없는 이유. 없으면 ''
+    if (S.b[id] >= T.maxB) return '최고 레벨';
+    if (S.q.some(j => j.id === id)) return '공사 중';
+    if (id !== 'castle' && S.b[id] >= S.b.castle) return `본성 ${S.b.castle + 1}레벨 필요`;
+    if (id === 'castle' && others(S) < needSum(S)) return `다른 건물 레벨 합 ${needSum(S)} 필요 (지금 ${others(S)})`;
+    if (S.q.length >= slots(S)) return '일꾼이 모두 공사 중';
+    if (!can(S, cost(S, id))) return '자원 부족';
+    return '';
+  }
+  function build(S, id, now) { if (block(S, id)) return false; const t = time(S, id); pay(S, cost(S, id)); S.q.push({ id, end: now + t, t }); return true; }
+
+  const cap = S => S.b.castle * 5;
+  const lvCost = lv => ({ book: Math.round(14 * T.bookG ** (lv - 1)), food: Math.round(18 * T.bookG ** (lv - 1)) });
+  function levelUp(S, id) { const h = S.h[id], c = lvCost(h.lv); if (h.lv >= cap(S) || !can(S, c)) return false; pay(S, c); h.lv++; return true; }
+  function starUp(S, id) { const h = S.h[id], c = STAR_COST[h.star]; if (!c || h.dup < c) return false; h.dup -= c; h.star++; return true; }
+  const mult = (S, id) => T.lvG ** (S.h[id].lv - 1) * (1 + T.star * S.h[id].star) * (1 + T.camp * (S.b.camp - 1));
+  const stat = (S, id) => { const m = mult(S, id), d = HEROES[id]; return { hp: d.hp * m, atk: d.atk * m }; };
+  const pw = d => Math.sqrt(d.hp * d.atk / d.iv) * 1.6;
+  const power = (S, id) => Math.round(pw(HEROES[id]) * mult(S, id));
+  const teamPower = S => S.team.reduce((a, id) => a + (id ? power(S, id) : 0), 0);
+  function autoTeam(S, st) {                                         // 다음 적과의 상성까지 고려한 추천 편성
+    const foes = st ? st.foes.map(f => f.c) : [];
+    const val = id => power(S, id) * (1 + foes.reduce((a, c) => a + (BEATS[HEROES[id].c] === c ? .05 : BEATS[c] === HEROES[id].c ? -.05 : 0), 0));
+    const best = Object.keys(S.h).sort((a, b) => val(b) - val(a)).slice(0, 5).sort((a, b) => stat(S, b).hp - stat(S, a).hp);
+    S.team = [0, 1, 2, 3, 4].map(i => best[i] || null);
+  }
+
+  function pull(S, rnd) {
+    S.pulls++; S.pity++;
+    let r, id;
+    const lack = ['yeon', 'muso'].filter(k => !S.h[k]);
+    if (S.pulls <= 2 && lack.length) id = lack[0];                    // 처음 두 번은 회복·방패 영웅 확정
+    else {
+      const x = rnd();
+      r = S.pity >= PITY || x < RATE.SSR ? 'SSR' : x < RATE.SSR + RATE.SR ? 'SR' : 'R';
+      const l = Object.keys(HEROES).filter(k => HEROES[k].r === r); id = l[Math.floor(rnd() * l.length)];
+    }
+    if (HEROES[id].r === 'SSR') S.pity = 0;
+    const isNew = !S.h[id];
+    if (isNew) { S.h[id] = { lv: 1, star: 0, dup: 0 }; const e = HEROES[id].c === 'arc' ? S.team.lastIndexOf(null) : S.team.indexOf(null); if (e >= 0) S.team[e] = id; }
+    else S.h[id].dup++;
+    return { id, isNew };
+  }
+
+  const MIX = [['inf','inf','arc'], ['cav','inf','cav','arc'], ['inf','arc','arc','arc'], ['cav','cav','cav','inf','arc'], ['inf','inf','inf','arc','cav'], ['arc','inf','arc','cav','arc'], ['cav','cav','arc','cav','inf']];
+  function stage(n) {
+    const boss = n % 10 === 0, base = T.foeBase * T.foeE ** Math.min(n - 1, 20) * T.foeG ** Math.max(0, n - 21);
+    let mix = n < 3 ? MIX[0].slice(0, 2) : n < 6 ? MIX[(n - 3) % 3].slice(0, 3) : n < 10 ? MIX[n % 7].slice(0, 4) : MIX[n % 7].concat('inf', 'arc').slice(0, 5);
+    let foes = mix.map(c => ({ ...FOES[c], hp: FOES[c].hp * base, atk: FOES[c].atk * base }));
+    if (boss) {
+      const c = ['inf', 'cav', 'arc'][(n / 10) % 3], f = FOES[c];
+      foes = foes.slice(0, 4);
+      foes[0] = { ...f, n: '대장 ' + f.n, boss: true, hp: f.hp * base * 2.3, atk: f.atk * base * 1.35, u: { k: 'all', n: '도깨비불', m: 1.2 } };
+    }
+    const w = T.rewG ** (n - 1);
+    return { n, boss, foes, ch: n > 60 ? '끝없는 전선' : CH[Math.floor((n - 1) / 10)], power: Math.round(foes.reduce((a, f) => a + pw(f), 0)),
+      reward: { food: Math.round(90 * w), wood: Math.round(90 * w), iron: Math.round(60 * w), book: Math.round(50 * w), token: boss ? 3 : 1 } };
+  }
+  function win(S, st) { if (st.n !== S.stage + 1) return; S.stage = st.n; for (const r in RES) S.res[r] += st.reward[r]; S.token += st.reward.token; }
+
+  function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+  // 전투: step(dt)이 그 사이 일어난 일(ev)을 돌려준다
+  function battle(A, B, seed, auto = true) {
+    const R = rng(seed), us = [];
+    const add = (d, side, slot) => us.push({ i: us.length, d, side, slot, row: slot < 2 ? 0 : 1, c: d.c, max: d.hp, hp: d.hp, atk: d.atk, cd: .4 + R() * d.iv, rage: 0, stun: 0, sh: 0, dmg: 0 });
+    A.forEach((d, i) => d && add(d, 0, i)); B.forEach((d, i) => d && add(d, 1, i));
+    const o = { us, t: 0, over: false, win: false, auto };
+    let ev = [];
+    const live = s => us.filter(u => u.side === s && u.hp > 0);
+    const front = s => { const l = live(s), f = l.filter(u => u.row === 0); return f.length ? f : l; };
+    const pick = l => l[Math.floor(R() * l.length)];
+    function hit(a, b, m, ult) {
+      if (!b || b.hp <= 0) return 0;
+      const adv = BEATS[a.c] === b.c ? 1 : BEATS[b.c] === a.c ? -1 : 0, crit = R() < .12;
+      let v = a.atk * m * (adv > 0 ? ADV : adv < 0 ? DIS : 1) * (.92 + R() * .16) * (crit ? 1.5 : 1);
+      a.dmg += v; const s = Math.min(b.sh, v); b.sh -= s; b.hp -= v - s;
+      b.rage = Math.min(100, b.rage + v / b.max * 60);
+      ev.push({ k: 'hit', a: a.i, b: b.i, v, adv, crit, ult });
+      if (b.hp <= 0) { b.hp = 0; ev.push({ k: 'die', b: b.i }); }
+      return v;
+    }
+    function ult(a) {
+      const u = a.d.u, e = 1 - a.side, l = live(e); if (!l.length) return;
+      a.rage = 0; ev.push({ k: 'ult', a: a.i, n: u.n });
+      const low = [...l].sort((x, y) => x.hp / x.max - y.hp / y.max)[0];
+      if (u.k === 'all') l.forEach(b => hit(a, b, u.m, 1));
+      else if (u.k === 'row') front(e).forEach(b => hit(a, b, u.m, 1));
+      else if (u.k === 'stun') { const b = pick(front(e)); hit(a, b, u.m, 1); b.stun = 2; }
+      else if (u.k === 'nuke') hit(a, low, u.m, 1);
+      else if (u.k === 'snipe') hit(a, [...l].sort((x, y) => y.atk - x.atk)[0], u.m, 1);
+      else if (u.k === 'drain') { const v = hit(a, pick(front(e)), u.m, 1); a.hp = Math.min(a.max, a.hp + v / 2); ev.push({ k: 'heal', b: a.i, v: v / 2 }); }
+      else if (u.k === 'heal') live(a.side).forEach(b => { const v = Math.min(b.max - b.hp, a.atk * u.m); b.hp += v; ev.push({ k: 'heal', b: b.i, v }); });
+      else if (u.k === 'shield') live(a.side).forEach(b => { b.sh = Math.max(b.sh, a.atk * u.m); ev.push({ k: 'shield', b: b.i }); });
+    }
+    o.cast = i => { const a = us[i]; if (a.hp > 0 && a.rage >= 100 && !a.stun && !o.over) { a.want = true; } };
+    o.step = dt => {
+      ev = []; if (o.over) return ev; o.t += dt;
+      for (const a of us) {
+        if (a.hp <= 0) continue;
+        if (a.stun > 0) { a.stun = Math.max(0, a.stun - dt); continue; }
+        if (a.rage >= 100 && (a.side === 1 || o.auto || a.want)) { a.want = false; ult(a); a.cd = Math.max(a.cd, .5); continue; }
+        a.cd -= dt;
+        if (a.cd <= 0) {
+          a.cd += a.d.iv; a.rage = Math.min(100, a.rage + 17);
+          const e = 1 - a.side, back = live(e).filter(u => u.row === 1);
+          hit(a, a.c === 'cav' && back.length && R() < .5 ? pick(back) : pick(front(e)), 1);    // 기병은 절반 확률로 뒷줄을 노린다
+        }
+      }
+      if (!live(1).length) { o.over = o.win = true; } else if (!live(0).length || o.t >= 90) o.over = true;
+      return ev;
+    };
+    o.run = () => { while (!o.over) o.step(.05); return o; };
+    return o;
+  }
+  const army = S => S.team.map(id => id && { ...HEROES[id], id, ...stat(S, id) });
+
+  const Q = [
+    ['본성을 2레벨로 올리기', S => S.b.castle >= 2, 'land'], ['영웅 1명 영입하기', S => S.pulls >= 1, 'pull'], ['1단계 돌파하기', S => S.stage >= 1, 'war'],
+    ['영웅을 3레벨로 키우기', S => Object.values(S.h).some(h => h.lv >= 3), 'hero'], ['영웅 5명 모으기', S => Object.keys(S.h).length >= 5, 'pull'],
+    ['논을 2레벨로 올리기', S => S.b.field >= 2, 'land'], ['5단계 돌파하기', S => S.stage >= 5, 'war'], ['병영을 3레벨로 올리기', S => S.b.camp >= 3, 'land'],
+    ['영웅을 10레벨로 키우기', S => Object.values(S.h).some(h => h.lv >= 10), 'hero'], ['10단계 대장 쓰러뜨리기', S => S.stage >= 10, 'war'],
+    ['영웅 별 1개 올리기', S => Object.values(S.h).some(h => h.star), 'hero'], ['본성을 5레벨로 올려 일꾼 2명 쓰기', S => S.b.castle >= 5, 'land'],
+  ];
+  const quest = S => { const q = Q[S.quest], n = S.quest - Q.length; const [t, f, tab] = q || [`${15 + n * 5}단계 돌파하기`, s => s.stage >= 15 + n * 5, 'war'];
+    const w = T.questG ** Math.min(S.quest, 24); return { t, done: f(S), tab, reward: { food: Math.round(80 * w), wood: Math.round(100 * w), iron: Math.round(50 * w), book: Math.round(35 * w), token: 1 } }; };
+  function claim(S) { const q = quest(S); if (!q.done) return null; for (const r in RES) S.res[r] += q.reward[r]; S.token += q.reward.token; S.quest++; return q.reward; }
+
+  return { CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
+})();
+if (typeof module !== 'undefined') module.exports = G;
