@@ -2,16 +2,19 @@
 const G = (() => {
   const CLS = { inf: '보병', cav: '기병', arc: '궁병' };
   const BEATS = { inf: 'cav', cav: 'arc', arc: 'inf' };           // 보병 > 기병 > 궁병 > 보병
-  const ADV = 1.3, DIS = 0.8;
+  const ADV = 1.6, DIS = 0.65;
+  // 진형 보너스: 병종을 어떻게 모았는지에 따라 팀 전체가 강해진다. [공격, 체력]
+  const FORMS = { 5: ['외길진', .2, .2], 41: ['외길진', .2, .2], 32: ['쌍두진', .15, .15], 311: ['세모진', .15, 0], 221: ['균형진', 0, .15], 4: ['외길진', .2, .2], 3: ['세모진', .15, 0] };
+  const formOf = t => { const c = {}; for (const id of t) if (id) c[HEROES[id].c] = (c[HEROES[id].c] || 0) + 1; const k = Object.values(c).sort((a, b) => b - a), key = k.join(''); const f = FORMS[key] || (k[0] >= 3 ? FORMS[3] : null); return f ? { n: f[0], atk: f[1], hp: f[2] } : { n: '', atk: 0, hp: 0 }; };
 
   // hp/atk: 1레벨 능력치, iv: 공격 간격(초), p: 실제 승률에 맞춘 전투력 보정(보호막·회복 같은 가치를 반영)
   const HEROES = {
-    dol:   { n: '돌쇠', r: 'R',   c: 'inf', hp: 705, atk: 49, iv: 1.5, p: 1.03, u: { k: 'stun',  n: '떡메치기',   m: 2.4, d: '앞의 적 하나를 크게 때리고 2초 동안 기절시킵니다.' } },
+    dol:   { n: '돌쇠', r: 'R',   c: 'inf', hp: 705, atk: 49, iv: 1.5, p: 1.03, u: { k: 'stun',  n: '떡메치기',   m: 2.4, d: '앞의 적이나 주술사를 크게 때려 2초 기절시키고 기력을 없앱니다.' } },
     baram: { n: '바람', r: 'R',   c: 'cav', hp: 515, atk: 56, iv: 1.2, p: 1.05, u: { k: 'nuke',  n: '질풍 돌파',   m: 3.9, d: '체력이 가장 낮은 적에게 돌진합니다.' } },
     cho:   { n: '초롱', r: 'R',   c: 'arc', hp: 500, atk: 68, iv: 1.3, p: 0.99, u: { k: 'row',   n: '불화살',     m: 1.9, d: '앞줄의 적 모두에게 불화살을 쏩니다.' } },
     muso:  { n: '무소', r: 'SR',  c: 'inf', hp: 815, atk: 42.5, iv: 1.6, p: 1.25, u: { k: 'shield',n: '철벽진',     m: 2.7, d: '아군 모두에게 피해를 막는 보호막을 씌웁니다.' } },
     maru:  { n: '마루', r: 'SR',  c: 'cav', hp: 650, atk: 61, iv: 1.2, p: 0.98, u: { k: 'drain', n: '범의 이빨',   m: 4.0, d: '적 하나를 물어뜯고 준 피해의 절반만큼 회복합니다.' } },
-    sol:   { n: '솔개', r: 'SR',  c: 'arc', hp: 550, atk: 79, iv: 1.3, p: 1.00, u: { k: 'snipe', n: '매의 눈',     m: 4.6, d: '공격력이 가장 높은 적을 꿰뚫습니다.' } },
+    sol:   { n: '솔개', r: 'SR',  c: 'arc', hp: 550, atk: 79, iv: 1.3, p: 1.00, u: { k: 'snipe', n: '매의 눈',     m: 4.6, d: '주술사나 공격력이 가장 높은 적을 꿰뚫습니다.' } },
     yeon:  { n: '연두', r: 'SR',  c: 'arc', hp: 620, atk: 61.5, iv: 1.3, p: 1.04, u: { k: 'heal',  n: '약초 달이기', m: 3.2, d: '아군 모두의 체력을 회복합니다.' } },
     dan:   { n: '단야', r: 'SSR', c: 'inf', hp: 920, atk: 65.5, iv: 1.3, p: 0.96, u: { k: 'row',   n: '달구벼락',   m: 2.8, d: '앞줄의 적 모두를 달군 칼로 벱니다.' } },
     seori: { n: '서리', r: 'SSR', c: 'cav', hp: 740, atk: 75.5, iv: 1.1, p: 0.90, u: { k: 'nuke',  n: '서릿발 창',   m: 5.0, d: '체력이 가장 낮은 적을 꿰뚫습니다.' } },
@@ -27,6 +30,14 @@ const G = (() => {
     cav: { n: '멧돼지 도깨비', c: 'cav', hp: 450, atk: 46, iv: 1.2, u: { k: 'nuke', n: '들이받기', m: 3.2 } },
     arc: { n: '돌팔매 도깨비', c: 'arc', hp: 360, atk: 50, iv: 1.3, u: { k: 'snipe', n: '왕돌 던지기', m: 3.2 } },
   };
+  FOES.sha = { n: '주술사 도깨비', c: 'arc', art: 'sha', sha: 1, hp: 420, atk: 38, iv: 1.4, u: { k: 'heal', n: '도깨비 부적', m: 4 } };
+  // 적 특성: 11단계부터 단계마다 하나씩. d는 효과, tip은 두 번 진 뒤에 보여주는 풀이
+  const TRAITS = {
+    raid: { n: '돌격대', d: '앞줄을 지나쳐 뒷줄부터 공격합니다.', tip: '뒷줄에도 튼튼한 영웅을 두거나, 무소의 보호막과 연두의 회복으로 버텨 보세요.' },
+    fury: { n: '광폭', d: '12초가 지나면 공격력이 두 배가 됩니다.', tip: '오래 끌면 집니다. 서리, 솔개, 하늬처럼 공격이 강한 영웅으로 빨리 끝내 보세요.' },
+    sha: { n: '주술사', d: '뒤에 숨은 주술사가 동료를 계속 회복시킵니다.', tip: '돌쇠의 떡메치기는 주술사를 기절시켜 기술을 끊고, 솔개의 매의 눈은 주술사부터 노립니다.' },
+    wall: { n: '밀집 대형', d: '앞줄이 받는 피해가 60% 줄어듭니다.', tip: '단야와 초롱의 앞줄 기술은 대형을 무시합니다. 기병은 뒷줄을 먼저 칠 수 있습니다.' },
+  };
   const CH = ['솔숲 고개', '안개 나루', '붉은 협곡', '얼음 고원', '무너진 성터', '도깨비 궁'];
 
   const BLD = {
@@ -40,7 +51,7 @@ const G = (() => {
   const RES = { food: '군량', wood: '목재', iron: '철', book: '병서' };
   const BASE = { food: 90, wood: 80, iron: 50, book: 30 };          // 1레벨 분당 생산량
   const T = { maxB: 15, costG: 1.72, prodG: 1.34, timeG: 1.85, lvG: 1.085, bookG: 1.17, star: .16, aw: .05, awC: 6, awG: 1.17, ultUp: .15, rage0: 20, camp: .06,
-              twA: 12, twB: 1.6, twF: 40, dayM: 10, twS: 1, exp: .15, foeE: 1.16, foeG: 1.08, foeBase: .53, rewG: 1.06, timeM: 2, questG: 1.2, offline: 8 * 3600e3, free: 30 * 60e3 };
+              fury: 12, twA: 12, twB: 1.6, twF: 40, dayM: 10, twS: 1, exp: .15, foeE: 1.16, foeG: 1.08, foeBase: .53, rewG: 1.06, timeM: 2, questG: 1.2, offline: 8 * 3600e3, free: 30 * 60e3 };
 
   // 나중에 생긴 항목을 예전 저장에도 채운다
   const migrate = S => { S.soul ??= 0; S.exp ??= {}; S.tower ??= 0; S.tteam ??= []; S.day ??= { k: '', c: {}, got: [], total: 0 }; return meltAll(S); };
@@ -82,7 +93,7 @@ const G = (() => {
 
   const cap = S => S.b.castle * 5;
   const lvCost = lv => ({ book: Math.round(14 * T.bookG ** (lv - 1)), food: Math.round(18 * T.bookG ** (lv - 1)) });
-  function levelUp(S, id) { const h = S.h[id], c = lvCost(h.lv); if (h.lv >= cap(S) || !can(S, c)) return false; pay(S, c); h.lv++; return true; }
+  function levelUp(S, id) { const h = S.h[id], c = lvCost(h.lv); if (h.lv >= cap(S) || synced(S, id) || !can(S, c)) return false; pay(S, c); h.lv++; return true; }
   function starUp(S, id) { const h = S.h[id], c = STAR_COST[h.star]; if (!c || h.dup < c) return false; h.dup -= c; h.star++; melt(S, id); return true; }
   function melt(S, id) { const h = S.h[id]; if (h.star < 5 || !h.dup) return 0; const n = h.dup * SOUL[HEROES[id].r]; S.soul = (S.soul || 0) + n; h.dup = 0; return n; }
   const meltAll = S => Object.keys(S.h).reduce((a, id) => a + melt(S, id), 0);
@@ -90,11 +101,15 @@ const G = (() => {
   const awCost = h => Math.round(T.awC * T.awG ** (h.aw || 0));
   const tier = h => h && h.aw ? Math.min(3, Math.ceil(h.aw / 5)) : 0;       // 겉모습 단계: 각성 1, 6, 11에서 바뀐다
   function awaken(S, id) { const h = S.h[id], c = awCost(h); if (h.star < 5 || (S.soul || 0) < c) return false; S.soul -= c; h.aw = (h.aw || 0) + 1; return true; }
-  const mult = (S, id) => T.lvG ** (S.h[id].lv - 1) * (1 + T.star * S.h[id].star + T.aw * (S.h[id].aw || 0)) * (1 + T.camp * (S.b.camp - 1));
+  // 레벨 공명: 가장 높은 다섯 명 중 막내의 레벨까지 나머지 영웅이 따라온다. 그래서 편성을 마음껏 바꿀 수 있다
+  const syncLv = S => Object.values(S.h).map(h => h.lv).sort((a, b) => b - a)[4] || 1;
+  const lvOf = (S, id) => Math.max(S.h[id].lv, syncLv(S));
+  const synced = (S, id) => S.h[id].lv < syncLv(S);
+  const mult = (S, id) => T.lvG ** (lvOf(S, id) - 1) * (1 + T.star * S.h[id].star + T.aw * (S.h[id].aw || 0)) * (1 + T.camp * (S.b.camp - 1));
   const stat = (S, id) => { const m = mult(S, id), d = HEROES[id]; return { hp: d.hp * m, atk: d.atk * m }; };
   const pw = d => Math.sqrt(d.hp * d.atk / d.iv) * 1.6;
   const power = (S, id) => Math.round(pw(HEROES[id]) * HEROES[id].p * mult(S, id));
-  const teamPower = S => S.team.reduce((a, id) => a + (id ? power(S, id) : 0), 0);
+  const teamPower = (S, t = S.team) => { const f = formOf(t); return Math.round(t.reduce((a, id) => a + (id ? power(S, id) : 0), 0) * Math.sqrt((1 + f.atk) * (1 + f.hp))); };
   // 파견: 출전하지 않는 영웅을 보내 자원과 혼을 얻는다. 어울리는 병종이면 30% 더 얻는다
   const PLACES = { mine: { n: '버려진 광산', c: 'inf', res: ['wood', 'iron'] }, road: { n: '역참 길', c: 'cav', res: ['food', 'book'] }, shrine: { n: '달빛 사당', c: 'arc', soul: 1 } };
   const HOURS = { 1: 1, 4: 3.6, 8: 6.4 }, SOUL_H = { 1: 1, 4: 3, 8: 5 };       // 자주 보낼수록 시간당 조금 더 얻는다
@@ -125,10 +140,10 @@ const G = (() => {
 
   // 도깨비 탑: 층마다 편성 조건이 다르다. f는 조건에 맞는 팀의 세기에 맞춘 적 보정(balance.js의 rules)
   const RULES = [
-    { t: '세 명만', max: 3, foes: ['inf', 'cav', 'arc'], f: 0.95 }, { t: '보병만', c: 'inf', foes: ['cav', 'cav', 'inf', 'cav'], f: 0.47 }, { t: 'SSR 없이', r: ['R', 'SR'], foes: ['inf', 'cav', 'arc', 'arc', 'cav'], f: 0.97 },
-    { t: '궁병만', c: 'arc', foes: ['inf', 'inf', 'inf', 'cav'], f: 0.74 }, { t: '제한 없음', boss: 'inf', foes: ['inf', 'inf', 'arc', 'arc'], f: 1.01 },
-    { t: '기병만', c: 'cav', foes: ['arc', 'arc', 'arc', 'inf'], f: 0.59 }, { t: 'R 영웅만', r: ['R'], foes: ['cav', 'inf', 'arc'], f: 0.83 }, { t: '두 명만', max: 2, foes: ['arc', 'cav'], f: 0.99 },
-    { t: '병종마다 한 명씩', one: 1, max: 3, foes: ['inf', 'inf', 'cav', 'arc'], f: 0.76 }, { t: '세 명만', max: 3, boss: 'cav', foes: ['cav', 'inf', 'arc'], f: 0.72 }];
+    { t: '세 명만', max: 3, foes: ['inf', 'cav', 'arc'], f: 0.99 }, { t: '보병만', c: 'inf', foes: ['cav', 'cav', 'inf', 'cav'], f: 0.59 }, { t: 'SSR 없이', r: ['R', 'SR'], foes: ['inf', 'cav', 'arc', 'arc', 'cav'], f: 1.11 },
+    { t: '궁병만', c: 'arc', foes: ['inf', 'inf', 'inf', 'cav'], f: 0.87 }, { t: '제한 없음', boss: 'inf', foes: ['inf', 'inf', 'arc', 'arc'], f: 1.25 },
+    { t: '기병만', c: 'cav', foes: ['arc', 'arc', 'arc', 'inf'], f: 0.67 }, { t: 'R 영웅만', r: ['R'], foes: ['cav', 'inf', 'arc'], f: 0.87 }, { t: '두 명만', max: 2, foes: ['arc', 'cav'], f: 1.22 },
+    { t: '병종마다 한 명씩', one: 1, max: 3, foes: ['inf', 'inf', 'cav', 'arc'], f: 0.76 }, { t: '세 명만', max: 3, boss: 'cav', foes: ['cav', 'inf', 'arc'], f: 0.76 }];
   const TOWER_AT = 10;
   const curve = n => T.foeBase * T.foeE ** Math.min(n - 1, 20) * T.foeG ** Math.max(0, n - 21);
   function mkFoes(list, base, boss) { return list.map((c, i) => { const f = FOES[c]; return i || !boss ? { ...f, hp: f.hp * base, atk: f.atk * base } : { ...FOES[boss], n: '대장 ' + FOES[boss].n, boss: true, hp: FOES[boss].hp * base * 2.3, atk: FOES[boss].atk * base * 1.35, u: { k: 'all', n: '도깨비불', m: 1.2 } }; }); }
@@ -139,13 +154,12 @@ const G = (() => {
   }
   const fits = (rule, id) => (!rule.c || HEROES[id].c === rule.c) && (!rule.r || rule.r.includes(HEROES[id].r));
   const okTeam = (S, rule, t) => t.length > 0 && t.length <= (rule.max || 5) && t.every(id => S.h[id] && fits(rule, id)) && (!rule.one || new Set(t.map(id => HEROES[id].c)).size === t.length);
-  function towerTeam(S, fl) {                                         // 조건에 맞는 추천 편성
-    const foe = fl.foes.map(f => f.c), val = id => power(S, id) * (1 + foe.reduce((a, c) => a + (BEATS[HEROES[id].c] === c ? .05 : BEATS[c] === HEROES[id].c ? -.05 : 0), 0));
-    const t = []; for (const id of Object.keys(S.h).filter(id => fits(fl.rule, id)).sort((a, b) => val(b) - val(a))) if (okTeam(S, fl.rule, [...t, id])) t.push(id);
+  function towerTeam(S, fl) {                                         // 조건에 맞는 영웅을 전투력 순으로 채운다. 상성은 플레이어가 고민할 몫이라 반영하지 않는다
+    const val = id => power(S, id), t = []; for (const id of Object.keys(S.h).filter(id => fits(fl.rule, id)).sort((a, b) => val(b) - val(a))) if (okTeam(S, fl.rule, [...t, id])) t.push(id);
     return t;
   }
   const lineup = (S, t) => [...t].sort((a, b) => stat(S, b).hp - stat(S, a).hp);
-  const units = (S, t) => t.map(id => id && { ...HEROES[id], id, tier: tier(S.h[id]), ...stat(S, id) });
+  const units = (S, t) => { const f = formOf(t); return t.map(id => { if (!id) return id; const s = stat(S, id); return { ...HEROES[id], id, tier: tier(S.h[id]), hp: s.hp * (1 + f.hp), atk: s.atk * (1 + f.atk) }; }); };
   const odds = (us, foes, n = 30) => { let w = 0; for (let i = 0; i < n; i++) w += battle(us, foes, i * 7919 + 13).run().win; return w / n; };
   function winTower(S, fl) { if (fl.n !== S.tower + 1) return; S.tower = fl.n; S.tteam = []; gain(S, fl.reward); }
 
@@ -174,17 +188,23 @@ const G = (() => {
   }
 
   const MIX = [['inf','inf','arc'], ['cav','inf','cav','arc'], ['inf','arc','arc','arc'], ['cav','cav','cav','inf','arc'], ['inf','inf','inf','arc','cav'], ['arc','inf','arc','cav','arc'], ['cav','cav','arc','cav','inf']];
+  // 병종·특성마다 다른 난이도를 고르게 하는 보정: [없음, 돌격대, 광폭, 주술사, 밀집 대형]
+  const DIFF = {cav: [1.19, 1.02, 1.12, 1.13, 1], inf: [1.28, 1.29, 1.21, 1.22, 1.02], arc: [1.22, 1.21, 1.14, 1.21, 0.93]};
   function stage(n) {
-    const boss = n % 10 === 0, base = T.foeBase * T.foeE ** Math.min(n - 1, 20) * T.foeG ** Math.max(0, n - 21);
-    let mix = n < 3 ? MIX[0].slice(0, 2) : n < 6 ? MIX[(n - 3) % 3].slice(0, 3) : n < 10 ? MIX[n % 7].slice(0, 4) : MIX[n % 7].concat('inf', 'arc').slice(0, 5);
+    const boss = n % 10 === 0, k = n - 11, dom = ['cav', 'inf', 'arc'][((k % 3) + 3) % 3], tr = n > 10 && !boss ? ['', 'raid', 'fury', 'sha', 'wall'][n % 5] : '';
+    const base = T.foeBase * T.foeE ** Math.min(n - 1, 20) * T.foeG ** Math.max(0, n - 21) * (n > 10 ? DIFF[dom][['', 'raid', 'fury', 'sha', 'wall'].indexOf(tr)] : 1);
+    // 11단계부터는 한 병종이 셋이나 넷으로 몰려 나온다. 둘째 병종은 그 병종의 천적을 노리는 쪽이라 한 병종만 몰기 어렵다
+    const alt = BEATS[BEATS[dom]], mix = n < 3 ? MIX[0].slice(0, 2) : n < 6 ? MIX[(n - 3) % 3].slice(0, 3) : n < 11 ? MIX[n % 7].concat('inf').slice(0, n < 10 ? 4 : 5) : n % 2 ? [dom, dom, dom, dom, alt] : [dom, dom, dom, alt, alt];
     let foes = mix.map(c => ({ ...FOES[c], hp: FOES[c].hp * base, atk: FOES[c].atk * base }));
+    if (tr === 'sha') foes[4] = { ...FOES.sha, hp: FOES.sha.hp * base, atk: FOES.sha.atk * base };
+    else if (tr) foes.forEach(f => f[tr] = 1);
     if (boss) {
-      const c = ['inf', 'cav', 'arc'][(n / 10) % 3], f = FOES[c];
+      const c = n > 10 ? dom : ['inf', 'cav', 'arc'][(n / 10) % 3], f = FOES[c];
       foes = foes.slice(0, 4);
       foes[0] = { ...f, n: '대장 ' + f.n, boss: true, hp: f.hp * base * 2.3, atk: f.atk * base * 1.35, u: { k: 'all', n: '도깨비불', m: 1.2 } };
     }
     const w = T.rewG ** (n - 1);
-    return { n, boss, foes, ch: n > 60 ? '끝없는 전선' : CH[Math.floor((n - 1) / 10)], power: Math.round(foes.reduce((a, f) => a + pw(f), 0)),
+    return { n, boss, foes, dom, trait: tr, ch: n > 60 ? '끝없는 전선' : CH[Math.floor((n - 1) / 10)], power: Math.round(foes.reduce((a, f) => a + pw(f), 0)),
       reward: { food: Math.round(90 * w), wood: Math.round(90 * w), iron: Math.round(60 * w), book: Math.round(50 * w), token: boss ? 3 : 1 } };
   }
   function win(S, st) { if (st.n !== S.stage + 1) return; S.stage = st.n; for (const r in RES) S.res[r] += st.reward[r]; S.token += st.reward.token; }
@@ -204,10 +224,11 @@ const G = (() => {
     function hit(a, b, m, ult) {
       if (!b || b.hp <= 0) return 0;
       const adv = BEATS[a.c] === b.c ? 1 : BEATS[b.c] === a.c ? -1 : 0, crit = R() < .12;
-      let v = a.atk * m * (adv > 0 ? ADV : adv < 0 ? DIS : 1) * (.92 + R() * .16) * (crit ? 1.5 : 1);
+      let v = a.atk * m * (adv > 0 ? ADV : adv < 0 ? DIS : 1) * (.92 + R() * .16) * (crit ? 1.5 : 1) * (a.d.fury && o.t >= T.fury ? 2 : 1), wall = b.d.wall && b.row === 0 && ult !== 2;
+      if (wall) v *= .4;
       a.dmg += v; const s = Math.min(b.sh, v); b.sh -= s; b.hp -= v - s;
       b.rage = Math.min(100, b.rage + v / b.max * 60);
-      ev.push({ k: 'hit', a: a.i, b: b.i, v, adv, crit, ult });
+      ev.push({ k: 'hit', a: a.i, b: b.i, v, adv, crit, ult, wall });
       if (b.hp <= 0) { b.hp = 0; ev.push({ k: 'die', b: b.i }); }
       return v;
     }
@@ -216,10 +237,10 @@ const G = (() => {
       a.rage = 0; ev.push({ k: 'ult', a: a.i, n: u.n });
       const low = [...l].sort((x, y) => x.hp / x.max - y.hp / y.max)[0];
       if (u.k === 'all') l.forEach(b => hit(a, b, m, 1));
-      else if (u.k === 'row') front(e).forEach(b => hit(a, b, m, 1));
-      else if (u.k === 'stun') { const b = pick(front(e)); hit(a, b, m, 1); b.stun = 2; }
+      else if (u.k === 'row') front(e).forEach(b => hit(a, b, m, 2));
+      else if (u.k === 'stun') { const b = l.find(x => x.d.sha) || pick(front(e)); hit(a, b, m, 1); b.stun = 2; b.rage = 0; }
       else if (u.k === 'nuke') hit(a, low, m, 1);
-      else if (u.k === 'snipe') hit(a, [...l].sort((x, y) => y.atk - x.atk)[0], m, 1);
+      else if (u.k === 'snipe') hit(a, l.find(x => x.d.sha) || [...l].sort((x, y) => y.atk - x.atk)[0], m, 1);
       else if (u.k === 'drain') { const v = hit(a, pick(front(e)), m, 1); a.hp = Math.min(a.max, a.hp + v / 2); ev.push({ k: 'heal', b: a.i, v: v / 2 }); }
       else if (u.k === 'heal') live(a.side).forEach(b => { const v = Math.min(b.max - b.hp, a.atk * m); b.hp += v; ev.push({ k: 'heal', b: b.i, v }); });
       else if (u.k === 'shield') live(a.side).forEach(b => { b.sh = Math.max(b.sh, a.atk * m); ev.push({ k: 'shield', b: b.i }); });
@@ -227,6 +248,7 @@ const G = (() => {
     o.cast = i => { const a = us[i]; if (a.hp > 0 && a.rage >= 100 && !a.stun && !o.over) { a.want = true; } };
     o.step = dt => {
       ev = []; if (o.over) return ev; o.t += dt;
+      if (o.t >= T.fury && o.t - dt < T.fury && live(1).some(u => u.d.fury)) ev.push({ k: 'fury' });
       for (const a of us) {
         if (a.hp <= 0) continue;
         if (a.stun > 0) { a.stun = Math.max(0, a.stun - dt); continue; }
@@ -235,7 +257,7 @@ const G = (() => {
         if (a.cd <= 0) {
           a.cd += a.d.iv; a.rage = Math.min(100, a.rage + 17);
           const e = 1 - a.side, back = live(e).filter(u => u.row === 1);
-          hit(a, a.c === 'cav' && back.length && R() < .5 ? pick(back) : pick(front(e)), 1);    // 기병은 절반 확률로 뒷줄을 노린다
+          hit(a, back.length && R() < (a.d.raid ? .85 : a.c === 'cav' ? .5 : 0) ? pick(back) : pick(front(e)), 1);    // 기병은 절반, 돌격대는 대부분 뒷줄을 노린다
         }
       }
       if (!live(1).length) { o.over = o.win = true; } else if (!live(0).length || o.t >= 90) o.over = true;
@@ -263,6 +285,6 @@ const G = (() => {
   const gift = (S, now) => GIFTS.find(g => now >= g.from && now < g.to && !S.gift?.[g.id]);
   function takeGift(S, now) { const g = gift(S, now); if (g) { (S.gift ??= {})[g.id] = 1; S.token += g.token; } return g; }
 
-  return { migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
+  return { lvOf, syncLv, synced, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
 })();
 if (typeof module !== 'undefined') module.exports = G;

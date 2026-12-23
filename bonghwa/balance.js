@@ -1,6 +1,6 @@
 // node balance.js : 탐욕적인 봇이 처음부터 플레이해 성장 속도를 재고, 영웅끼리의 균형을 잰다
 const G=require('./engine.js');const T=G.T;Object.assign(T,JSON.parse(process.env.K||'{}'));const NS=+process.env.N||15;
-function play(seed,hours,sess){const R=G.rng(seed);let now=0,S=G.newState(0),at={},fails=0,cas={},tries=0,aw={},tw={},NC=!process.env.OLD;
+function play(seed,hours,sess){const R=G.rng(seed);let now=0,S=G.newState(0),at={},fails=0,cas={},tries=0,aw={},tw={},NC=!process.env.OLD,stuck=0,look=0;
  while(now<hours*3600e3){
   // sess: 접속 20분 / 휴식 100분 반복
   now+=20e3; if(sess&&(now%7200e3)>1200e3){now=Math.ceil(now/7200e3)*7200e3}
@@ -12,12 +12,14 @@ function play(seed,hours,sess){const R=G.rng(seed);let now=0,S=G.newState(0),at=
   for(const id of ['dan','hani','seori','muso','yeon'])if(S.h[id])while(S.h[id].star<5&&G.buyDup(S,id))G.starUp(S,id);
   for(const id of S.team)if(id&&S.h[id].star>4)while(G.awaken(S,id))aw[id]??=now/3600e3;
   for(let k=0;k<2;k++){const o=['castle','camp','school','field','lumber','mine'].filter(i=>!G.block(S,i)).sort((a,b)=>(a=='castle'?-9:0)-(b=='castle'?-9:0)||S.b[a]-S.b[b]);if(o[0]){G.build(S,o[0],now);G.count(S,now,'grow')}}
-  const st=G.stage(S.stage+1);G.autoTeam(S,st);
-  for(let g=1;g;){g=0;const l=S.team.filter(Boolean).sort((a,b)=>S.h[a].lv-S.h[b].lv);if(l[0]&&G.levelUp(S,l[0])){g=1;G.count(S,now,'grow')}}
+  const st=G.stage(S.stage+1);
+  // SMART: 막히면 10분마다 가진 영웅의 모든 조합을 견줘 가장 나은 편성을 쓴다. 아니면 전투력 순
+  if(process.env.SMART&&stuck>2){if(now-look>6e5){look=now;const l=Object.keys(S.h).filter(i=>!G.away(S,i)),c=[];(function f(i,a){if(a.length==Math.min(5,l.length)){c.push(G.lineup(S,a));return}for(;i<l.length;i++)f(i+1,[...a,l[i]])})(0,[]);S.team=c.map(t=>[G.odds(G.units(S,t),st.foes,4),t]).sort((a,b)=>b[0]-a[0]).slice(0,8).map(([,t])=>[G.odds(G.units(S,t),st.foes,20),t]).sort((a,b)=>b[0]-a[0])[0][1];while(S.team.length<5)S.team.push(null)}}else G.autoTeam(S);
+  for(let g=1;g;){g=0;const l=Object.keys(S.h).sort((a,b)=>S.h[b].lv-S.h[a].lv).slice(0,5).reverse();if(l[0]&&G.levelUp(S,l[0])){g=1;G.count(S,now,'grow')}}
   // 주력이 최고 레벨이면 남는 병서로 나머지를 키우고 탑에 오른다
-  if(NC&&S.stage>=G.TOWER_AT){if(S.team.every(i=>!i||S.h[i].lv>=G.cap(S)-1))for(const id in S.h)while(G.levelUp(S,id));
+  if(NC&&S.stage>=G.TOWER_AT){
    const fl=G.floor(S.tower+1),t=G.lineup(S,G.towerTeam(S,fl));if(t.length&&now%60e3<20e3&&G.odds(G.units(S,t),fl.foes,5)>.3){G.count(S,now,'fight');if(G.battle(G.units(S,t),fl.foes,(R()*1e9)|0).run().win){G.winTower(S,fl);tw[S.tower]=now/60e3}}}
-  if(G.teamPower(S)>st.power*.7){tries++;G.count(S,now,'fight');const b=G.battle(G.army(S),st.foes,(R()*1e9)|0).run();if(b.win){G.win(S,st);at[S.stage]=now/60e3}else fails++}
+  if(G.teamPower(S)>st.power*.7){tries++;G.count(S,now,'fight');const b=G.battle(G.army(S),st.foes,(R()*1e9)|0).run();if(b.win){G.win(S,st);at[S.stage]=now/60e3;stuck=0}else{fails++;stuck++}}
   cas[S.b.castle]??=now/60e3;
  }return{tw,aw,at,S,fails,cas,tries}}
 const med=a=>a.sort((x,y)=>x-y)[a.length>>1];

@@ -52,6 +52,7 @@ const ART = (() => {
     cav: { c: '#3f3a55', t: '#c9a8e0', skin: '#5c8fd0', skin2: '#2f5a99', w: 'spear', horse: '#5a4438', horn: '<path d="M30 24q-9-10-5-22 9 6 13 17zM66 24q9-10 5-22-9 6-13 17z" fill="#f4e6c0"/><path d="M27 30q20-17 42 0-6-16-21-16t-21 16" fill="#20202c"/>' },
     arc: { c: '#6a5530', t: '#f0dca0', skin: '#79b061', skin2: '#46793a', w: 'rock', horn: '<path d="M42 23q-9-7-7-18 11 4 13 16 2-12 13-16 2 11-7 18z" fill="#f4e6c0"/><path d="m23 40-12-9 3 16zm50 0 12-9-3 16z" fill="#79b061"/>' },
   };
+  F.sha = { c: '#4a2f6b', t: '#8fd8ff', skin: '#c79be0', skin2: '#8a5cae', w: 'staff', horn: '<path d="M20 48q-4-40 28-42t29 42q-8-14-29-14T20 48" fill="#33204d"/><path d="M30 16q-10-6-8-17 10 3 14 13zM66 16q10-6 8-17-10 3-14 13z" fill="#f4e6c0"/><circle cx="48" cy="20" r="5" fill="#8fd8ff"/>' };
   const svg = (o, crop) => `<svg viewBox="${crop ? '14 -3 70 70' : '-4 -6 112 124'}" aria-hidden="true">${body(o)}</svg>`;
   // 각성 단계별 겉모습: 1 불꽃 기운, 2 하늘 비단, 3 해무리 관. 앞 단계의 것도 함께 남는다
   const TIER = [null, ['#ff5a34', '#ffc65c'], ['#2f9be8', '#b8f1ff'], ['#9a55e8', '#f3d2ff']];
