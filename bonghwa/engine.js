@@ -39,7 +39,7 @@ const G = (() => {
   };
   const RES = { food: '군량', wood: '목재', iron: '철', book: '병서' };
   const BASE = { food: 90, wood: 80, iron: 50, book: 30 };          // 1레벨 분당 생산량
-  const T = { maxB: 15, costG: 1.72, prodG: 1.34, timeG: 1.85, lvG: 1.085, bookG: 1.17, star: .16, aw: .05, awC: 6, awG: 1.17, camp: .06,
+  const T = { maxB: 15, costG: 1.72, prodG: 1.34, timeG: 1.85, lvG: 1.085, bookG: 1.17, star: .16, aw: .05, awC: 6, awG: 1.17, ultUp: .15, rage0: 20, camp: .06,
               foeE: 1.16, foeG: 1.08, foeBase: .5, rewG: 1.06, timeM: 2, questG: 1.2, offline: 8 * 3600e3, free: 30 * 60e3 };
 
   const newState = now => ({ v: 1, res: { food: 200, wood: 260, iron: 120, book: 60 }, token: 2, soul: 0,
@@ -138,7 +138,7 @@ const G = (() => {
   // 전투: step(dt)이 그 사이 일어난 일(ev)을 돌려준다
   function battle(A, B, seed, auto = true) {
     const R = rng(seed), us = [];
-    const add = (d, side, slot) => us.push({ i: us.length, d, side, slot, row: slot < 2 ? 0 : 1, c: d.c, max: d.hp, hp: d.hp, atk: d.atk, cd: .4 + R() * d.iv, rage: 0, stun: 0, sh: 0, dmg: 0 });
+    const add = (d, side, slot) => us.push({ i: us.length, d, side, slot, row: slot < 2 ? 0 : 1, c: d.c, max: d.hp, hp: d.hp, atk: d.atk, cd: .4 + R() * d.iv, rage: d.tier > 2 ? T.rage0 : 0, stun: 0, sh: 0, dmg: 0 });
     A.forEach((d, i) => d && add(d, 0, i)); B.forEach((d, i) => d && add(d, 1, i));
     const o = { us, t: 0, over: false, win: false, auto };
     let ev = [];
@@ -156,17 +156,17 @@ const G = (() => {
       return v;
     }
     function ult(a) {
-      const u = a.d.u, e = 1 - a.side, l = live(e); if (!l.length) return;
+      const u = a.d.u, m = u.m * (a.d.tier > 1 ? 1 + T.ultUp : 1), e = 1 - a.side, l = live(e); if (!l.length) return;
       a.rage = 0; ev.push({ k: 'ult', a: a.i, n: u.n });
       const low = [...l].sort((x, y) => x.hp / x.max - y.hp / y.max)[0];
-      if (u.k === 'all') l.forEach(b => hit(a, b, u.m, 1));
-      else if (u.k === 'row') front(e).forEach(b => hit(a, b, u.m, 1));
-      else if (u.k === 'stun') { const b = pick(front(e)); hit(a, b, u.m, 1); b.stun = 2; }
-      else if (u.k === 'nuke') hit(a, low, u.m, 1);
-      else if (u.k === 'snipe') hit(a, [...l].sort((x, y) => y.atk - x.atk)[0], u.m, 1);
-      else if (u.k === 'drain') { const v = hit(a, pick(front(e)), u.m, 1); a.hp = Math.min(a.max, a.hp + v / 2); ev.push({ k: 'heal', b: a.i, v: v / 2 }); }
-      else if (u.k === 'heal') live(a.side).forEach(b => { const v = Math.min(b.max - b.hp, a.atk * u.m); b.hp += v; ev.push({ k: 'heal', b: b.i, v }); });
-      else if (u.k === 'shield') live(a.side).forEach(b => { b.sh = Math.max(b.sh, a.atk * u.m); ev.push({ k: 'shield', b: b.i }); });
+      if (u.k === 'all') l.forEach(b => hit(a, b, m, 1));
+      else if (u.k === 'row') front(e).forEach(b => hit(a, b, m, 1));
+      else if (u.k === 'stun') { const b = pick(front(e)); hit(a, b, m, 1); b.stun = 2; }
+      else if (u.k === 'nuke') hit(a, low, m, 1);
+      else if (u.k === 'snipe') hit(a, [...l].sort((x, y) => y.atk - x.atk)[0], m, 1);
+      else if (u.k === 'drain') { const v = hit(a, pick(front(e)), m, 1); a.hp = Math.min(a.max, a.hp + v / 2); ev.push({ k: 'heal', b: a.i, v: v / 2 }); }
+      else if (u.k === 'heal') live(a.side).forEach(b => { const v = Math.min(b.max - b.hp, a.atk * m); b.hp += v; ev.push({ k: 'heal', b: b.i, v }); });
+      else if (u.k === 'shield') live(a.side).forEach(b => { b.sh = Math.max(b.sh, a.atk * m); ev.push({ k: 'shield', b: b.i }); });
     }
     o.cast = i => { const a = us[i]; if (a.hp > 0 && a.rage >= 100 && !a.stun && !o.over) { a.want = true; } };
     o.step = dt => {

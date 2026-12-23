@@ -68,9 +68,21 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .fl.ult.a1,.fl.ult.a2,.fl.ult.a3{background:var(--a);box-shadow:0 0 0 3px var(--b);font-size:25px;padding:5px 16px}.ar.a1,.ar.a2,.ar.a3{background:var(--b);height:6px;width:32px;box-shadow:0 0 0 2px var(--a)}
 .bst{position:absolute;width:90px;height:90px;border-radius:50%;border:8px solid var(--b);background:var(--a);z-index:3;pointer-events:none}.swp{position:absolute;inset:0;background:var(--a);opacity:0;pointer-events:none}
 .ceremony{text-align:center}.ceremony p{margin:6px 0;font-size:18px}.stage{position:relative;height:min(46vh,340px);border-radius:18px;overflow:hidden;margin-bottom:14px;background:radial-gradient(circle,var(--a),var(--d) 75%)}.rays{position:absolute;left:50%;top:50%;width:760px;height:760px;margin:-380px;fill:var(--b);opacity:.35;animation:spin 14s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}
-.stage .old,.stage .new{position:absolute;inset:8% 0 4%}.stage .old svg,.stage .new svg{height:100%;overflow:visible}.stage .new{animation:pop .5s backwards}.stage .new.late{animation-delay:.75s}.stage .old{animation:shake .75s forwards}.flash{position:absolute;inset:0;background:#fff;opacity:0;animation:fla .6s}.flash.late{animation-delay:.6s}
+.stage .old,.stage .new{position:absolute;inset:8% 0 4%}.stage .old svg,.stage .new svg{height:100%;overflow:visible}.stage .new{animation:pop .5s backwards}.stage .new.late{animation-delay:1.55s}.stage .old{animation:shake 1.55s forwards}.flash{position:absolute;inset:0;background:#fff;opacity:0;animation:fla .6s}.flash.late{animation-delay:1.4s}
 @keyframes pop{from{transform:scale(.6);opacity:0}60%{transform:scale(1.12);opacity:1}}@keyframes shake{0%,100%{transform:none}20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}99%{opacity:1}100%{opacity:0}}@keyframes fla{30%{opacity:1}}
-@media (prefers-reduced-motion:reduce){.stage .old{display:none}}
+.fx,.dark{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.fx .jet,.fx .ice,.fx .shard,.fx .sun,.fx .moon,.fx .ring{transform-box:fill-box;transform-origin:50% 50%}
+.fx .jet{transform-origin:50% 100%;animation:jet 1.7s both}.fx.mini .jet{animation-duration:.8s}@keyframes jet{0%{transform:scaleY(0)}45%{transform:scaleY(.7)}60%{transform:scaleY(.62)}82%{transform:scaleY(1.12);opacity:1}100%{transform:scaleY(1.5);opacity:0}}
+.fx .ice{animation:ice 1.5s both}@keyframes ice{0%{transform:scale(.4) translateY(40%);opacity:0}30%,68%{transform:none;opacity:1}74%,86%{transform:translateX(-2%)}80%,92%{transform:translateX(2%)}99%{opacity:1}100%{opacity:0}}
+.fx .crack{stroke-dasharray:420;animation:crk 1.5s both}@keyframes crk{0%,50%{stroke-dashoffset:420}95%,100%{stroke-dashoffset:0}}
+.fx .shard{animation:shd .8s 1.45s both cubic-bezier(.1,.7,.4,1)}@keyframes shd{0%{transform:scale(0);opacity:0}5%{transform:scale(1.5);opacity:1}100%{transform:translateY(-175px) rotate(200deg) scale(.9);opacity:0}}
+.fx .silk{stroke-dasharray:38 100;animation:slk 1.3s 1.6s both ease-in-out}@keyframes slk{0%{stroke-dashoffset:38;opacity:1}90%{opacity:1}100%{stroke-dashoffset:-100;opacity:0}}
+.fx.mini .ice{display:none}.fx.mini .shard,.fx.mini .silk{animation-delay:0s}
+.dark{background:#0a0416;animation:drk 1.9s both}@keyframes drk{0%,100%{opacity:0}45%,75%{opacity:.86}}
+.fx .sun{animation:sun 1.6s both}@keyframes sun{0%{transform:scale(.5);opacity:0}25%,90%{transform:none;opacity:1}100%{transform:scale(1.3);opacity:0}}
+.fx .moon{animation:mon 1.6s both}@keyframes mon{0%,15%{transform:translate(-190%,-40%)}68%,92%{transform:none;opacity:1}100%{transform:none;opacity:0}}
+.fx .ring{animation:rng 1.1s 1.5s both}@keyframes rng{0%{transform:scale(.3) rotate(-60deg);opacity:0}25%{opacity:1}100%{transform:scale(1.7) rotate(20deg);opacity:0}}
+.fx.mini .sun,.fx.mini .moon,.dark.mini{display:none}.fx.mini .ring{animation-delay:0s}.perk{color:var(--b);font-weight:800}
+@media (prefers-reduced-motion:reduce){.stage .old,.fx,.dark{display:none}}
 </style>
 <main id="main"></main><nav id="nav"></nav>
 <style>
@@ -88,7 +100,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 </style>
 <section id="war" hidden></section><div id="dlg" hidden></div><div id="toast" role="status" hidden></div>
 </div>
-<script src="engine.js?v=4"></script><script src="art.js?v=2"></script><script src="ui.js?v=4"></script>
+<script src="engine.js?v=5"></script><script src="art.js?v=2"></script><script src="ui.js?v=5"></script>
 <!-- 방문자 통계 (GoatCounter, 쿠키 없음) -->
 <script>/* 방문 기록: 페이지를 열 때 site_visits에 한 줄(게임 이름 + 브라우저마다 무작위 id) */
 (function(){try{if(location.hostname!=='ysuh89.github.io')return;var v=localStorage.getItem('visit_id');if(!v){v=crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,function(c){return(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16)});localStorage.setItem('visit_id',v)}fetch('https://jftjdzrhuxvqbxsnuxky.supabase.co/rest/v1/site_visits',{method:'POST',keepalive:true,headers:{apikey:'sb_publishable_nvYsR8i-ONL2Mhdk9sbF-w_iziMiSvd','Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({game:'bonghwa',vid:v})}).catch(function(){})}catch(e){}})();</script>
