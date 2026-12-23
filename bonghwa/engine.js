@@ -193,6 +193,11 @@ const G = (() => {
     const w = T.questG ** Math.min(S.quest, 24); return { t, done: f(S), tab, reward: { food: Math.round(80 * w), wood: Math.round(100 * w), iron: Math.round(50 * w), book: Math.round(35 * w), token: 1 } }; };
   function claim(S) { const q = quest(S); if (!q.done) return null; for (const r in RES) S.res[r] += q.reward[r]; S.token += q.reward.token; S.quest++; return q.reward; }
 
-  return { CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
+  // 기간 선물: 한 줄 추가하면 기간 안에 접속한 사람이 저장마다 한 번씩 받는다. 받은 기록은 S.gift[id]
+  const GIFTS = [{ id: 'xmas2026', n: '크리스마스 선물', token: 10, from: Date.parse('2026-12-23T00:00+09:00'), to: Date.parse('2027-01-01T00:00+09:00'), until: '12월 31일까지' }];
+  const gift = (S, now) => GIFTS.find(g => now >= g.from && now < g.to && !S.gift?.[g.id]);
+  function takeGift(S, now) { const g = gift(S, now); if (g) { (S.gift ??= {})[g.id] = 1; S.token += g.token; } return g; }
+
+  return { gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
 })();
 if (typeof module !== 'undefined') module.exports = G;
