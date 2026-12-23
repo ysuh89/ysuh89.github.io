@@ -102,7 +102,20 @@ const ART = (() => {
     const [a, b, c] = CHP[ch % 6];
     return `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${sky(a, b, 'fk')}<rect width="400" height="300" fill="url(#fk)"/><circle cx="90" cy="52" r="24" fill="#fff" opacity=".55"/><path d="M0 120 60 62l44 46 50-72 60 76 54-48 52 50 40-34 40 40v80H0z" fill="${a}" opacity=".7"/><path d="M0 142q70-40 140-10 80-36 140 0 60-24 120 0v60H0z" fill="${c}" opacity=".7"/><path d="M0 150q200-26 400 0v150H0z" fill="${c}"/><path d="M0 206q200-20 400 0v94H0z" fill="#000" opacity=".12"/>${ch === 4 ? '<path d="M20 140v-34h14v-12h16v20h14v28zM330 142v-46h18v14h12v-8h16v40z" fill="#4b4650"/>' : ch === 5 ? '<path d="m40 146 8-50 10 30 8-46 14 66zM330 146l10-60 10 36 10-26 12 50z" fill="#2a1836"/>' : pine(30, 158, 1.1, ch === 3 ? '#8fb5bd' : ch === 2 ? '#6d3a2c' : '#1f5b50') + pine(368, 160, 1.25, ch === 3 ? '#8fb5bd' : ch === 2 ? '#6d3a2c' : '#1f5b50')}</svg>`;
   }
+  // 도깨비 탑: 아래에서 위로 다섯 층. 지금 도전할 층만 불이 켜져 있다
+  function tower(cur, label) {
+    const lo = Math.max(1, cur - 1); let s = '';
+    for (let i = 0; i < 5; i++) { const n = lo + i, w = 214 - i * 17, x = 200 - w / 2, y = 236 - i * 47, on = n === cur, dn = n < cur;
+      s += `<g><rect x="${x}" y="${y}" width="${w}" height="31" fill="${on ? '#ffd36b' : dn ? '#6a5a86' : '#43305f'}"/><rect x="${x + w * .72}" y="${y}" width="${w * .28}" height="31" fill="#000" opacity=".16"/>${[0, 1].map(k => `<rect x="${x + k * (w - 7)}" y="${y}" width="7" height="31" fill="#a8362c"/>`).join('')}<text x="200" y="${y + 21}" text-anchor="middle" font-size="15" font-weight="800" fill="${on ? '#3a1408' : '#efe4ff'}">${n}층 ${label(n)}${dn ? ' 돌파' : ''}</text>${roof(x, y + 2, w, 17, on ? '#c2321f' : '#241638')}</g>`; }
+    return `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" role="img" aria-label="도깨비 탑 ${cur}층 도전">${sky('#1d1136', '#a33a62', 'tk')}<rect y="-300" width="400" height="301" fill="#1d1136"/><rect width="400" height="300" fill="url(#tk)"/><circle cx="66" cy="62" r="25" fill="#ffe9b8"/><circle cx="76" cy="55" r="22" fill="#2b1840"/><g fill="#fff"><circle cx="126" cy="34" r="1.800"/><circle cx="330" cy="50" r="2"/><circle cx="356" cy="112" r="1.500"/><circle cx="30" cy="128" r="1.500"/><circle cx="292" cy="22" r="1.500"/></g><path d="M0 214q60-58 118-22 90-40 168 0 60-34 114 4v104H0z" fill="#35204d"/><path d="M0 268q200-26 400 0v32H0z" fill="#1a0f2b"/><path d="M60 270h280l14 30H46z" fill="#5b4c6e"/>${s}<g class="fire"><path d="M52 262q14 14 6 24H44q-8-11 8-24M348 262q14 14 6 24h-14q-8-11 8-24" fill="#5c8fff"/></g></svg>`;
+  }
+  // 파견지 세 곳
+  const place = k => `<svg viewBox="0 0 200 110" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${k === 'mine' ? '<path d="M0 0h200v110H0z" fill="#d9825c"/><path d="M40 110 78 26l38-18 44 22 40 44v36z" fill="#6f6573"/><path d="m116 8 44 22 40 44v36h-54z" fill="#544b5a"/><path d="M98 110V74a24 24 0 0 1 48 0v36z" fill="#1c151b"/><path d="M95 110V70h7v40m40 0V70h7v40M90 68h64" stroke="#a9764a" stroke-width="7"/><path d="m64 88 9-14 10 10-7 13zm104-14 8-12 10 9-6 12z" fill="#bfe3f0"/><path d="M0 100h200v10H0z" fill="#7a4a34"/>'
+    : k === 'road' ? '<path d="M0 0h200v110H0z" fill="#a8d0c4"/><path d="M0 60q50-34 100-8 50-26 100 4v54H0z" fill="#5b9478"/><path d="M0 82q100-24 200 0v28H0z" fill="#3c7a5c"/><path d="M62 110q44-26 58-50h12q0 26 6 50z" fill="#ecd2a0"/>' + house(136, 58, 44, 22, '#7d3a2c') + '<path d="M118 84V44M108 48h20v12h-20z" stroke="#6b4426" stroke-width="4" fill="#d9a868"/>'
+    : '<path d="M0 0h200v110H0z" fill="#2a2c5c"/><circle cx="152" cy="30" r="20" fill="#fff3cf"/><path d="M0 76q60-30 110-6 50-22 90 2v38H0z" fill="#3b3f78"/><path d="M0 92q100-14 200 0v18H0z" fill="#232548"/>' + house(92, 62, 62, 26, '#4a3a7a') + '<g fill="#8fd8ff"><circle cx="78" cy="58" r="3"/><circle cx="168" cy="72" r="2.500"/><circle cx="86" cy="36" r="2"/><circle cx="180" cy="54" r="2"/></g>'}</svg>`;
   const I = {
+    soul: '<path d="M13 1q9 9 7 15-2 7-8 7t-8-7q-1-5 4-9 0 4 3 5 3-4 2-11" fill="#59c3ff"/><path d="M12 12q5 4 3 8-3 3-6 0-2-4 3-8" fill="#fff"/>',
+    day: '<path d="M4 4h16v17H4z" fill="currentColor"/><path d="M8 1v5m8-5v5" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"/><path d="m8 13 3 3 5-6" stroke="#0a2b2a" stroke-width="2.600" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
     food: '<path d="M12 22V9" stroke="#b98a2e" stroke-width="2"/><path d="M12 11q-6-1-6-7 6 1 6 7 0-6 6-7 0 6-6 7m0 7q-6-1-6-7 6 1 6 7 0-6 6-7 0 6-6 7" fill="#f6cf5b"/>',
     wood: '<rect x="2" y="8" width="17" height="9" rx="4.500" fill="#a9693c"/><circle cx="18" cy="12.500" r="4.500" fill="#e8bd85"/><circle cx="18" cy="12.500" r="2" fill="none" stroke="#a9693c"/>',
     iron: '<path d="m5 17 3-9h8l3 9z" fill="#b9cad2"/><path d="M16 8l3 9h-7l-1-9z" fill="#8299a5"/><path d="M8 8h8" stroke="#eef5f7" stroke-width="2"/>',
@@ -112,5 +125,5 @@ const ART = (() => {
     war: '<path d="m4 3 14 14m2-14L6 17M3 15l6 6m12-6-6 6" stroke="currentColor" stroke-width="2.800" stroke-linecap="round"/>', pull: '<path d="M6 2h12v17l-6 3-6-3z" fill="currentColor"/>',
   };
   const icon = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
-  return { TIER, hero, foe, land, field, icon };
+  return { TIER, hero, foe, land, field, tower, place, icon };
 })();

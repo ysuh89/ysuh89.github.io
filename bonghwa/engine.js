@@ -40,9 +40,11 @@ const G = (() => {
   const RES = { food: '군량', wood: '목재', iron: '철', book: '병서' };
   const BASE = { food: 90, wood: 80, iron: 50, book: 30 };          // 1레벨 분당 생산량
   const T = { maxB: 15, costG: 1.72, prodG: 1.34, timeG: 1.85, lvG: 1.085, bookG: 1.17, star: .16, aw: .05, awC: 6, awG: 1.17, ultUp: .15, rage0: 20, camp: .06,
-              foeE: 1.16, foeG: 1.08, foeBase: .53, rewG: 1.06, timeM: 2, questG: 1.2, offline: 8 * 3600e3, free: 30 * 60e3 };
+              twA: 12, twB: 1.6, twF: 40, dayM: 10, twS: 1, exp: .15, foeE: 1.16, foeG: 1.08, foeBase: .53, rewG: 1.06, timeM: 2, questG: 1.2, offline: 8 * 3600e3, free: 30 * 60e3 };
 
-  const newState = now => ({ v: 1, res: { food: 200, wood: 260, iron: 120, book: 60 }, token: 2, soul: 0,
+  // 나중에 생긴 항목을 예전 저장에도 채운다
+  const migrate = S => { S.soul ??= 0; S.exp ??= {}; S.tower ??= 0; S.tteam ??= []; S.day ??= { k: '', c: {}, got: [], total: 0 }; return meltAll(S); };
+  const newState = now => ({ v: 1, exp: {}, tower: 0, tteam: [], day: { k: '', c: {}, got: [], total: 0 }, res: { food: 200, wood: 260, iron: 120, book: 60 }, token: 2, soul: 0,
     b: { castle: 1, field: 1, lumber: 1, mine: 1, camp: 1, school: 1 }, q: [],
     h: { dol: { lv: 1, star: 0, dup: 0 }, baram: { lv: 1, star: 0, dup: 0 }, cho: { lv: 1, star: 0, dup: 0 } },
     team: ['dol', null, 'cho', 'baram', null], stage: 0, last: now, freeAt: now, pity: 0, pulls: 0, quest: 0, auto: true, spd: 1 });
@@ -93,10 +95,64 @@ const G = (() => {
   const pw = d => Math.sqrt(d.hp * d.atk / d.iv) * 1.6;
   const power = (S, id) => Math.round(pw(HEROES[id]) * HEROES[id].p * mult(S, id));
   const teamPower = S => S.team.reduce((a, id) => a + (id ? power(S, id) : 0), 0);
+  // 파견: 출전하지 않는 영웅을 보내 자원과 혼을 얻는다. 어울리는 병종이면 30% 더 얻는다
+  const PLACES = { mine: { n: '버려진 광산', c: 'inf', res: ['wood', 'iron'] }, road: { n: '역참 길', c: 'cav', res: ['food', 'book'] }, shrine: { n: '달빛 사당', c: 'arc', soul: 1 } };
+  const HOURS = { 1: 1, 4: 3.6, 8: 6.4 }, SOUL_H = { 1: 1, 4: 3, 8: 5 };       // 자주 보낼수록 시간당 조금 더 얻는다
+  const EXP_AT = 3;
+  const away = (S, id) => Object.values(S.exp || {}).some(e => e.id === id);
+  const expOpen = S => S.b.castle >= EXP_AT;
+  function expReward(S, p, id, h) {
+    const P = PLACES[p], d = HEROES[id], m = (P.c === d.c ? 1.3 : 1) * ({ R: 1, SR: 1.15, SSR: 1.3 })[d.r];
+    return P.soul ? { soul: Math.round(SOUL_H[h] * m) } : Object.fromEntries(P.res.map(r => [r, Math.round(rate(S, r) * 60 * HOURS[h] * T.exp * m)]));
+  }
+  function send(S, p, id, h, now) { if (!expOpen(S) || S.exp[p] || !S.h[id] || S.team.includes(id) || away(S, id) || !HOURS[h]) return false; S.exp[p] = { id, h, end: now + h * 3600e3 }; return true; }
+  function collect(S, p, now) { const e = S.exp[p]; if (!e || e.end > now) return null; const w = expReward(S, p, e.id, e.h); delete S.exp[p]; gain(S, w); return w; }
+  const gain = (S, w) => { for (const k in w) if (k in S.res) S.res[k] += w[k]; else S[k] += w[k]; };
+
+  // 일일 임무: 기기 날짜가 바뀌면 새로 시작한다. 날짜를 되돌려도 다시 받지는 못한다
+  const DAILY = [['fight', '전투 3번 하기', 3, 'war'], ['grow', '건물이나 영웅 3번 키우기', 3, 'land'], ['pull', '영웅 1명 영입하기', 1, 'pull'], ['free', '무료 영입패 받기', 1, 'pull'], ['send', '파견 1번 보내기', 1, 'day']];
+  const dayKey = now => { const d = new Date(now); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  function today(S, now) { const k = dayKey(now); if (k > S.day.k) S.day = { k, c: {}, got: [], total: S.day.total }; return S.day; }
+  const count = (S, now, key, n = 1) => { const c = today(S, now).c; c[key] = (c[key] || 0) + n; };
+  const dailyReward = S => Object.fromEntries(Object.keys(RES).map(r => [r, Math.round(rate(S, r) * T.dayM)]));
+  function claimDaily(S, now) {                                       // 끝낸 임무를 한꺼번에 받는다. 다섯 개를 다 하면 영입패 3장, 7일치마다 10장 더
+    const D = today(S, now), w = {}, add = x => { for (const k in x) w[k] = (w[k] || 0) + x[k]; }; let n = 0;
+    for (const [k, , m] of DAILY) if ((D.c[k] || 0) >= m && !D.got.includes(k)) { D.got.push(k); add(dailyReward(S)); n++; }
+    if (n && D.got.length === DAILY.length) { D.total++; add({ token: 3 }); if (D.total % 7 === 0) add({ token: 10 }); }
+    gain(S, w); return n ? w : null;
+  }
+  const dailyReady = (S, now) => DAILY.some(([k, , m]) => (today(S, now).c[k] || 0) >= m && !S.day.got.includes(k));
+
+  // 도깨비 탑: 층마다 편성 조건이 다르다. f는 조건에 맞는 팀의 세기에 맞춘 적 보정(balance.js의 rules)
+  const RULES = [
+    { t: '세 명만', max: 3, foes: ['inf', 'cav', 'arc'], f: 0.95 }, { t: '보병만', c: 'inf', foes: ['cav', 'cav', 'inf', 'cav'], f: 0.47 }, { t: 'SSR 없이', r: ['R', 'SR'], foes: ['inf', 'cav', 'arc', 'arc', 'cav'], f: 0.97 },
+    { t: '궁병만', c: 'arc', foes: ['inf', 'inf', 'inf', 'cav'], f: 0.74 }, { t: '제한 없음', boss: 'inf', foes: ['inf', 'inf', 'arc', 'arc'], f: 1.01 },
+    { t: '기병만', c: 'cav', foes: ['arc', 'arc', 'arc', 'inf'], f: 0.59 }, { t: 'R 영웅만', r: ['R'], foes: ['cav', 'inf', 'arc'], f: 0.83 }, { t: '두 명만', max: 2, foes: ['arc', 'cav'], f: 0.99 },
+    { t: '병종마다 한 명씩', one: 1, max: 3, foes: ['inf', 'inf', 'cav', 'arc'], f: 0.76 }, { t: '세 명만', max: 3, boss: 'cav', foes: ['cav', 'inf', 'arc'], f: 0.72 }];
+  const TOWER_AT = 10;
+  const curve = n => T.foeBase * T.foeE ** Math.min(n - 1, 20) * T.foeG ** Math.max(0, n - 21);
+  function mkFoes(list, base, boss) { return list.map((c, i) => { const f = FOES[c]; return i || !boss ? { ...f, hp: f.hp * base, atk: f.atk * base } : { ...FOES[boss], n: '대장 ' + FOES[boss].n, boss: true, hp: FOES[boss].hp * base * 2.3, atk: FOES[boss].atk * base * 1.35, u: { k: 'all', n: '도깨비불', m: 1.2 } }; }); }
+  function floor(n) {
+    const rule = RULES[(n - 1) % 10], w = T.rewG ** (T.twB * (n - 1) + T.twA);
+    return { n, tower: true, rule, boss: !!rule.boss, foes: mkFoes(rule.foes, curve(T.twA + T.twB * (n - 1)) * rule.f, rule.boss),
+      reward: { food: Math.round(T.twF * w), book: Math.round(T.twF * .6 * w), soul: T.twS + Math.floor(n / 10), token: n % 5 ? 0 : 2 } };
+  }
+  const fits = (rule, id) => (!rule.c || HEROES[id].c === rule.c) && (!rule.r || rule.r.includes(HEROES[id].r));
+  const okTeam = (S, rule, t) => t.length > 0 && t.length <= (rule.max || 5) && t.every(id => S.h[id] && fits(rule, id)) && (!rule.one || new Set(t.map(id => HEROES[id].c)).size === t.length);
+  function towerTeam(S, fl) {                                         // 조건에 맞는 추천 편성
+    const foe = fl.foes.map(f => f.c), val = id => power(S, id) * (1 + foe.reduce((a, c) => a + (BEATS[HEROES[id].c] === c ? .05 : BEATS[c] === HEROES[id].c ? -.05 : 0), 0));
+    const t = []; for (const id of Object.keys(S.h).filter(id => fits(fl.rule, id)).sort((a, b) => val(b) - val(a))) if (okTeam(S, fl.rule, [...t, id])) t.push(id);
+    return t;
+  }
+  const lineup = (S, t) => [...t].sort((a, b) => stat(S, b).hp - stat(S, a).hp);
+  const units = (S, t) => t.map(id => id && { ...HEROES[id], id, tier: tier(S.h[id]), ...stat(S, id) });
+  const odds = (us, foes, n = 30) => { let w = 0; for (let i = 0; i < n; i++) w += battle(us, foes, i * 7919 + 13).run().win; return w / n; };
+  function winTower(S, fl) { if (fl.n !== S.tower + 1) return; S.tower = fl.n; S.tteam = []; gain(S, fl.reward); }
+
   function autoTeam(S, st) {                                         // 다음 적과의 상성까지 고려한 추천 편성
     const foes = st ? st.foes.map(f => f.c) : [];
     const val = id => power(S, id) * (1 + foes.reduce((a, c) => a + (BEATS[HEROES[id].c] === c ? .05 : BEATS[c] === HEROES[id].c ? -.05 : 0), 0));
-    const best = Object.keys(S.h).sort((a, b) => val(b) - val(a)).slice(0, 5).sort((a, b) => stat(S, b).hp - stat(S, a).hp);
+    const best = Object.keys(S.h).filter(id => !away(S, id)).sort((a, b) => val(b) - val(a)).slice(0, 5).sort((a, b) => stat(S, b).hp - stat(S, a).hp);
     S.team = [0, 1, 2, 3, 4].map(i => best[i] || null);
   }
 
@@ -188,7 +244,7 @@ const G = (() => {
     o.run = () => { while (!o.over) o.step(.05); return o; };
     return o;
   }
-  const army = S => S.team.map(id => id && { ...HEROES[id], id, tier: tier(S.h[id]), ...stat(S, id) });
+  const army = S => units(S, S.team);
 
   const Q = [
     ['본성을 2레벨로 올리기', S => S.b.castle >= 2, 'land'], ['영웅 1명 영입하기', S => S.pulls >= 1, 'pull'], ['1단계 돌파하기', S => S.stage >= 1, 'war'],
@@ -207,6 +263,6 @@ const G = (() => {
   const gift = (S, now) => GIFTS.find(g => now >= g.from && now < g.to && !S.gift?.[g.id]);
   function takeGift(S, now) { const g = gift(S, now); if (g) { (S.gift ??= {})[g.id] = 1; S.token += g.token; } return g; }
 
-  return { SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
+  return { migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
 })();
 if (typeof module !== 'undefined') module.exports = G;
