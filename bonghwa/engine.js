@@ -6,16 +6,16 @@ const G = (() => {
 
   // hp/atk: 1레벨 능력치, iv: 공격 간격(초), p: 실제 승률에 맞춘 전투력 보정(보호막·회복 같은 가치를 반영)
   const HEROES = {
-    dol:   { n: '돌쇠', r: 'R',   c: 'inf', hp: 690, atk: 48, iv: 1.5, p: 1.06, u: { k: 'stun',  n: '떡메치기',   m: 2.4, d: '앞의 적 하나를 크게 때리고 2초 동안 기절시킵니다.' } },
-    baram: { n: '바람', r: 'R',   c: 'cav', hp: 515, atk: 56, iv: 1.2, p: 1.02, u: { k: 'nuke',  n: '질풍 돌파',   m: 3.9, d: '체력이 가장 낮은 적에게 돌진합니다.' } },
-    cho:   { n: '초롱', r: 'R',   c: 'arc', hp: 490, atk: 67, iv: 1.3, p: 1.00, u: { k: 'row',   n: '불화살',     m: 1.9, d: '앞줄의 적 모두에게 불화살을 쏩니다.' } },
-    muso:  { n: '무소', r: 'SR',  c: 'inf', hp: 765, atk: 40, iv: 1.6, p: 1.27, u: { k: 'shield',n: '철벽진',     m: 2.7, d: '아군 모두에게 피해를 막는 보호막을 씌웁니다.' } },
-    maru:  { n: '마루', r: 'SR',  c: 'cav', hp: 605, atk: 57, iv: 1.2, p: 1.00, u: { k: 'drain', n: '범의 이빨',   m: 4.0, d: '적 하나를 물어뜯고 준 피해의 절반만큼 회복합니다.' } },
-    sol:   { n: '솔개', r: 'SR',  c: 'arc', hp: 510, atk: 73, iv: 1.3, p: 1.01, u: { k: 'snipe', n: '매의 눈',     m: 4.6, d: '공격력이 가장 높은 적을 꿰뚫습니다.' } },
-    yeon:  { n: '연두', r: 'SR',  c: 'arc', hp: 565, atk: 56, iv: 1.3, p: 1.11, u: { k: 'heal',  n: '약초 달이기', m: 3.2, d: '아군 모두의 체력을 회복합니다.' } },
-    dan:   { n: '단야', r: 'SSR', c: 'inf', hp: 800, atk: 57, iv: 1.3, p: 1.00, u: { k: 'row',   n: '달구벼락',   m: 2.8, d: '앞줄의 적 모두를 달군 칼로 벱니다.' } },
-    seori: { n: '서리', r: 'SSR', c: 'cav', hp: 625, atk: 64, iv: 1.1, p: 0.98, u: { k: 'nuke',  n: '서릿발 창',   m: 5.0, d: '체력이 가장 낮은 적을 꿰뚫습니다.' } },
-    hani:  { n: '하늬', r: 'SSR', c: 'arc', hp: 585, atk: 70, iv: 1.2, p: 1.03, u: { k: 'all',   n: '별똥 화살비', m: 1.8, d: '모든 적에게 화살비를 내립니다.' } },
+    dol:   { n: '돌쇠', r: 'R',   c: 'inf', hp: 705, atk: 49, iv: 1.5, p: 1.03, u: { k: 'stun',  n: '떡메치기',   m: 2.4, d: '앞의 적 하나를 크게 때리고 2초 동안 기절시킵니다.' } },
+    baram: { n: '바람', r: 'R',   c: 'cav', hp: 515, atk: 56, iv: 1.2, p: 1.05, u: { k: 'nuke',  n: '질풍 돌파',   m: 3.9, d: '체력이 가장 낮은 적에게 돌진합니다.' } },
+    cho:   { n: '초롱', r: 'R',   c: 'arc', hp: 500, atk: 68, iv: 1.3, p: 0.99, u: { k: 'row',   n: '불화살',     m: 1.9, d: '앞줄의 적 모두에게 불화살을 쏩니다.' } },
+    muso:  { n: '무소', r: 'SR',  c: 'inf', hp: 815, atk: 42.5, iv: 1.6, p: 1.25, u: { k: 'shield',n: '철벽진',     m: 2.7, d: '아군 모두에게 피해를 막는 보호막을 씌웁니다.' } },
+    maru:  { n: '마루', r: 'SR',  c: 'cav', hp: 650, atk: 61, iv: 1.2, p: 0.98, u: { k: 'drain', n: '범의 이빨',   m: 4.0, d: '적 하나를 물어뜯고 준 피해의 절반만큼 회복합니다.' } },
+    sol:   { n: '솔개', r: 'SR',  c: 'arc', hp: 550, atk: 79, iv: 1.3, p: 1.00, u: { k: 'snipe', n: '매의 눈',     m: 4.6, d: '공격력이 가장 높은 적을 꿰뚫습니다.' } },
+    yeon:  { n: '연두', r: 'SR',  c: 'arc', hp: 620, atk: 61.5, iv: 1.3, p: 1.04, u: { k: 'heal',  n: '약초 달이기', m: 3.2, d: '아군 모두의 체력을 회복합니다.' } },
+    dan:   { n: '단야', r: 'SSR', c: 'inf', hp: 920, atk: 65.5, iv: 1.3, p: 0.96, u: { k: 'row',   n: '달구벼락',   m: 2.8, d: '앞줄의 적 모두를 달군 칼로 벱니다.' } },
+    seori: { n: '서리', r: 'SSR', c: 'cav', hp: 740, atk: 75.5, iv: 1.1, p: 0.90, u: { k: 'nuke',  n: '서릿발 창',   m: 5.0, d: '체력이 가장 낮은 적을 꿰뚫습니다.' } },
+    hani:  { n: '하늬', r: 'SSR', c: 'arc', hp: 660, atk: 79, iv: 1.2, p: 1.01, u: { k: 'all',   n: '별똥 화살비', m: 1.8, d: '모든 적에게 화살비를 내립니다.' } },
   };
   const RATE = { R: 0.6, SR: 0.32, SSR: 0.08 }, PITY = 20;
   const STAR_COST = [1, 2, 3, 4, 5];
@@ -40,7 +40,7 @@ const G = (() => {
   const RES = { food: '군량', wood: '목재', iron: '철', book: '병서' };
   const BASE = { food: 90, wood: 80, iron: 50, book: 30 };          // 1레벨 분당 생산량
   const T = { maxB: 15, costG: 1.72, prodG: 1.34, timeG: 1.85, lvG: 1.085, bookG: 1.17, star: .16, aw: .05, awC: 6, awG: 1.17, ultUp: .15, rage0: 20, camp: .06,
-              foeE: 1.16, foeG: 1.08, foeBase: .5, rewG: 1.06, timeM: 2, questG: 1.2, offline: 8 * 3600e3, free: 30 * 60e3 };
+              foeE: 1.16, foeG: 1.08, foeBase: .53, rewG: 1.06, timeM: 2, questG: 1.2, offline: 8 * 3600e3, free: 30 * 60e3 };
 
   const newState = now => ({ v: 1, res: { food: 200, wood: 260, iron: 120, book: 60 }, token: 2, soul: 0,
     b: { castle: 1, field: 1, lumber: 1, mine: 1, camp: 1, school: 1 }, q: [],
