@@ -53,7 +53,17 @@ const ART = (() => {
     arc: { c: '#6a5530', t: '#f0dca0', skin: '#79b061', skin2: '#46793a', w: 'rock', horn: '<path d="M42 23q-9-7-7-18 11 4 13 16 2-12 13-16 2 11-7 18z" fill="#f4e6c0"/><path d="m23 40-12-9 3 16zm50 0 12-9-3 16z" fill="#79b061"/>' },
   };
   const svg = (o, crop) => `<svg viewBox="${crop ? '14 -3 70 70' : '-4 -6 112 124'}" aria-hidden="true">${body(o)}</svg>`;
-  const hero = (id, crop) => svg(L[id], crop), foe = c => svg(F[c]);
+  // 각성 단계별 겉모습: 1 불꽃 기운, 2 하늘 비단, 3 해무리 관. 앞 단계의 것도 함께 남는다
+  const TIER = [null, ['#ff5a34', '#ffc65c'], ['#2f9be8', '#b8f1ff'], ['#9a55e8', '#f3d2ff']];
+  function aura(t) {
+    const [a, b] = TIER[t], tg = (x, w, h, c, k) => `<path class="fl${k % 3}" d="M${x - w} 108Q${x - w * 1.3} ${108 - h * .5} ${x + (k % 2 ? 4 : -4)} ${108 - h}Q${x + w * .1} ${108 - h * .55} ${x + w} 108z" fill="${c}"/>`;
+    let s = [[6, 11, 84], [22, 13, 108], [74, 13, 110], [92, 11, 86], [48, 15, 112]].map(([x, w, h], i) => tg(x, w, h, a, i)).join('') + [[14, 7, 62], [30, 7, 88], [68, 7, 90], [84, 7, 64]].map(([x, w, h], i) => tg(x, w, h, b, i + 1)).join('');
+    if (t > 2) { s += `<g class="halo"><circle cx="48" cy="38" r="35" fill="#fff" opacity=".25"/><circle cx="48" cy="38" r="35" fill="none" stroke="#ffd96b" stroke-width="4"/>${[...Array(16)].map((_, i) => `<path d="m44 1 4-9 4 9z" fill="#ffd96b" transform="rotate(${i * 22.5} 48 38)"/>`).join('')}</g>`; }
+    if (t > 1) s += `<g fill="none" stroke-linecap="round"><path d="M32 74C-8 70-8 22 16 14M64 74c40-4 40-52 16-60" stroke="${a}" stroke-width="9"/><path d="M32 74C-8 70-8 22 16 14M64 74c40-4 40-52 16-60" stroke="${b}" stroke-width="4"/><path d="M26 84Q0 92-2 112M70 84q26 8 28 28" stroke="${b}" stroke-width="6"/></g>`;
+    return s;
+  }
+  const spark = t => { const c = TIER[t][1]; return [[90, 14, 1], [10, 36, .8], [86, 96, .7], [24, 6, .6]].slice(0, t + 1).map(([x, y, s], i) => `<path class="sp sp${i}" d="M0-9 2-2 9 0 2 2 0 9-2 2-9 0-2-2z" fill="${i % 2 ? c : '#fff'}" transform="translate(${x} ${y}) scale(${s})"/>`).join(''); };
+  const hero = (id, crop, t = 0) => t ? `<svg class="aw" viewBox="${crop ? '14 -3 70 70' : '-4 -6 112 124'}" aria-hidden="true">${aura(t)}${body({ ...L[id], t: '#ffd96b' })}${spark(t)}</svg>` : svg(L[id], crop), foe = c => svg(F[c]);
 
   const roof = (x, y, w, h, c = '#2f5d62') => `<path d="M${x - w * .14} ${y}q${w * .13} ${-h * .1} ${w * .24} ${-h}h${w * .8}q${w * .11} ${h * .9} ${w * .24} ${h}q${-w * .64} ${-h * .32} ${-w * 1.28} 0" fill="${c}"/><path d="M${x + w * .62} ${y - h}h${w * .28}q${w * .11} ${h * .9} ${w * .24} ${h}q${-w * .25} ${-h * .13} ${-w * .4} ${-h * .15}z" fill="#000" opacity=".2"/><path d="M${x + w * .08} ${y - h}h${w * .84}" stroke="#f4e9cf" stroke-width="${Math.max(2, h * .13)}" stroke-linecap="round"/>`;
   const house = (x, y, w, h, c) => { const n = Math.max(3, Math.round(w / 16)); let p = ''; for (let i = 0; i <= n; i++) p += `<rect x="${x + i * (w - 4) / n}" y="${y}" width="4" height="${h}" fill="#b8402c"/>`;
@@ -102,5 +112,5 @@ const ART = (() => {
     war: '<path d="m4 3 14 14m2-14L6 17M3 15l6 6m12-6-6 6" stroke="currentColor" stroke-width="2.800" stroke-linecap="round"/>', pull: '<path d="M6 2h12v17l-6 3-6-3z" fill="currentColor"/>',
   };
   const icon = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
-  return { hero, foe, land, field, icon };
+  return { TIER, hero, foe, land, field, icon };
 })();

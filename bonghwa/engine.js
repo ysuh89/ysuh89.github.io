@@ -19,6 +19,8 @@ const G = (() => {
   };
   const RATE = { R: 0.6, SR: 0.32, SSR: 0.08 }, PITY = 20;
   const STAR_COST = [1, 2, 3, 4, 5];
+  // 별 5개를 채운 영웅의 남는 재료는 혼이 된다. 혼으로 다른 영웅의 별 재료를 사거나, 별 5개 영웅을 끝없이 각성시킨다
+  const SOUL = { R: 1, SR: 3, SSR: 10 }, SOUL_BUY = { R: 3, SR: 10, SSR: 30 };
 
   const FOES = {
     inf: { n: '방망이 도깨비', c: 'inf', hp: 560, atk: 40, iv: 1.5, u: { k: 'stun', n: '방망이질', m: 2 } },
@@ -37,10 +39,10 @@ const G = (() => {
   };
   const RES = { food: '군량', wood: '목재', iron: '철', book: '병서' };
   const BASE = { food: 90, wood: 80, iron: 50, book: 30 };          // 1레벨 분당 생산량
-  const T = { maxB: 15, costG: 1.72, prodG: 1.34, timeG: 1.85, lvG: 1.085, bookG: 1.17, star: .16, camp: .06,
+  const T = { maxB: 15, costG: 1.72, prodG: 1.34, timeG: 1.85, lvG: 1.085, bookG: 1.17, star: .16, aw: .05, awC: 6, awG: 1.17, camp: .06,
               foeE: 1.16, foeG: 1.08, foeBase: .5, rewG: 1.06, timeM: 2, questG: 1.2, offline: 8 * 3600e3, free: 30 * 60e3 };
 
-  const newState = now => ({ v: 1, res: { food: 200, wood: 260, iron: 120, book: 60 }, token: 2,
+  const newState = now => ({ v: 1, res: { food: 200, wood: 260, iron: 120, book: 60 }, token: 2, soul: 0,
     b: { castle: 1, field: 1, lumber: 1, mine: 1, camp: 1, school: 1 }, q: [],
     h: { dol: { lv: 1, star: 0, dup: 0 }, baram: { lv: 1, star: 0, dup: 0 }, cho: { lv: 1, star: 0, dup: 0 } },
     team: ['dol', null, 'cho', 'baram', null], stage: 0, last: now, freeAt: now, pity: 0, pulls: 0, quest: 0, auto: true, spd: 1 });
@@ -79,8 +81,14 @@ const G = (() => {
   const cap = S => S.b.castle * 5;
   const lvCost = lv => ({ book: Math.round(14 * T.bookG ** (lv - 1)), food: Math.round(18 * T.bookG ** (lv - 1)) });
   function levelUp(S, id) { const h = S.h[id], c = lvCost(h.lv); if (h.lv >= cap(S) || !can(S, c)) return false; pay(S, c); h.lv++; return true; }
-  function starUp(S, id) { const h = S.h[id], c = STAR_COST[h.star]; if (!c || h.dup < c) return false; h.dup -= c; h.star++; return true; }
-  const mult = (S, id) => T.lvG ** (S.h[id].lv - 1) * (1 + T.star * S.h[id].star) * (1 + T.camp * (S.b.camp - 1));
+  function starUp(S, id) { const h = S.h[id], c = STAR_COST[h.star]; if (!c || h.dup < c) return false; h.dup -= c; h.star++; melt(S, id); return true; }
+  function melt(S, id) { const h = S.h[id]; if (h.star < 5 || !h.dup) return 0; const n = h.dup * SOUL[HEROES[id].r]; S.soul = (S.soul || 0) + n; h.dup = 0; return n; }
+  const meltAll = S => Object.keys(S.h).reduce((a, id) => a + melt(S, id), 0);
+  function buyDup(S, id) { const h = S.h[id], c = SOUL_BUY[HEROES[id].r]; if (h.star >= 5 || (S.soul || 0) < c) return false; S.soul -= c; h.dup++; return true; }
+  const awCost = h => Math.round(T.awC * T.awG ** (h.aw || 0));
+  const tier = h => h && h.aw ? Math.min(3, Math.ceil(h.aw / 5)) : 0;       // 겉모습 단계: 각성 1, 6, 11에서 바뀐다
+  function awaken(S, id) { const h = S.h[id], c = awCost(h); if (h.star < 5 || (S.soul || 0) < c) return false; S.soul -= c; h.aw = (h.aw || 0) + 1; return true; }
+  const mult = (S, id) => T.lvG ** (S.h[id].lv - 1) * (1 + T.star * S.h[id].star + T.aw * (S.h[id].aw || 0)) * (1 + T.camp * (S.b.camp - 1));
   const stat = (S, id) => { const m = mult(S, id), d = HEROES[id]; return { hp: d.hp * m, atk: d.atk * m }; };
   const pw = d => Math.sqrt(d.hp * d.atk / d.iv) * 1.6;
   const power = (S, id) => Math.round(pw(HEROES[id]) * mult(S, id));
@@ -103,10 +111,10 @@ const G = (() => {
       const l = Object.keys(HEROES).filter(k => HEROES[k].r === r); id = l[Math.floor(rnd() * l.length)];
     }
     if (HEROES[id].r === 'SSR') S.pity = 0;
-    const isNew = !S.h[id];
+    const isNew = !S.h[id]; let soul = 0;
     if (isNew) { S.h[id] = { lv: 1, star: 0, dup: 0 }; const e = HEROES[id].c === 'arc' ? S.team.lastIndexOf(null) : S.team.indexOf(null); if (e >= 0) S.team[e] = id; }
-    else S.h[id].dup++;
-    return { id, isNew };
+    else { S.h[id].dup++; soul = melt(S, id); }
+    return { id, isNew, soul };
   }
 
   const MIX = [['inf','inf','arc'], ['cav','inf','cav','arc'], ['inf','arc','arc','arc'], ['cav','cav','cav','inf','arc'], ['inf','inf','inf','arc','cav'], ['arc','inf','arc','cav','arc'], ['cav','cav','arc','cav','inf']];
@@ -180,7 +188,7 @@ const G = (() => {
     o.run = () => { while (!o.over) o.step(.05); return o; };
     return o;
   }
-  const army = S => S.team.map(id => id && { ...HEROES[id], id, ...stat(S, id) });
+  const army = S => S.team.map(id => id && { ...HEROES[id], id, tier: tier(S.h[id]), ...stat(S, id) });
 
   const Q = [
     ['본성을 2레벨로 올리기', S => S.b.castle >= 2, 'land'], ['영웅 1명 영입하기', S => S.pulls >= 1, 'pull'], ['1단계 돌파하기', S => S.stage >= 1, 'war'],
@@ -199,6 +207,6 @@ const G = (() => {
   const gift = (S, now) => GIFTS.find(g => now >= g.from && now < g.to && !S.gift?.[g.id]);
   function takeGift(S, now) { const g = gift(S, now); if (g) { (S.gift ??= {})[g.id] = 1; S.token += g.token; } return g; }
 
-  return { gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
+  return { SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
 })();
 if (typeof module !== 'undefined') module.exports = G;
