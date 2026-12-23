@@ -60,7 +60,7 @@ const V = {
   hero() {
     const own = Object.keys(S.h).sort((a, b) => G.power(S, b) - G.power(S, a)), no = Object.keys(H).filter(i => !S.h[i]);
     return `<div class="head"><div><h2>전투력 ${fmt(G.teamPower(S))}</h2><p>영웅을 누르면 키울 수 있습니다.</p></div><button class="btn" data-a="to-war">편성 바꾸기</button></div>
-    <div class="team">${S.team.map((id, i) => `<div class="slot ${id ? rar(id) + acls(id) : ''}">${id ? pic(id, 1) + mark(H[id].c) + `<span class="nm">${H[id].n}</span>` : i < 2 ? '앞줄' : '뒷줄'}</div>`).join('')}</div>
+    <div class="team">${S.team.map((id, i) => `<button data-a="to-spot" data-i="${i}" class="slot ${id ? rar(id) + acls(id) : ''}">${id ? pic(id, 1) + mark(H[id].c) + `<span class="nm">${H[id].n}</span>` : i < 2 ? '앞줄' : '뒷줄'}</button>`).join('')}</div>
     ${formLine(S.team)}${Object.keys(S.h).length > 5 ? `<p class="note">레벨 공명: 가장 높은 다섯 명을 키우면 나머지도 ${G.syncLv(S)}레벨로 따라옵니다.</p>` : ''}<p class="soul">${SOULI} 혼 <b>${fmt(S.soul)}</b><small>별 5개 영웅이 또 나오면 쌓입니다. 재료를 사거나 각성에 씁니다.</small></p>
     <div class="cards">${own.map(id => `<button class="hc ${rar(id)}${acls(id)} ${canHero(id) ? 'can' : ''}" data-a="hero" data-id="${id}">${pic(id, 1)}${mark(H[id].c)}<i class="chip" style="font-style:normal">${rar(id)}</i><b>${H[id].n} ${G.lvOf(S, id)}</b>${CLS[H[id].c]}${S.team.includes(id) ? ', 출전' : G.away(S, id) ? ', 파견' : ''}<div style="line-height:1">${stars(S.h[id])}</div></button>`).join('')}${no.map(id => `<div class="hc off ${rar(id)}">${ART.hero(id, 1)}<i class="chip" style="font-style:normal">${rar(id)}</i><b>${H[id].n}</b>미영입</div>`).join('')}</div>`;
   },
@@ -111,7 +111,7 @@ const V = {
 };
 let last = '';
 function render(force) {
-  if (drag?.on) return;
+  if (drag) return;                                                     // 누르고 있는 동안 다시 그리면 끌던 영웅이 사라진다
   top(); scene(); $('#app').dataset.tab = tab;
   const h = V[tab](); if (h !== last || force) { const m = $('#main'), y = m.scrollTop, f = document.activeElement, key = m.contains(f) ? [f.dataset.a, f.dataset.id, f.dataset.i, f.dataset.n].join() : null; m.innerHTML = h; m.scrollTop = force === 'top' ? 0 : y; last = h;
     if (key) [...m.querySelectorAll('[data-a]')].find(e => [e.dataset.a, e.dataset.id, e.dataset.i, e.dataset.n].join() === key)?.focus({ preventScroll: true }); }
@@ -150,9 +150,13 @@ function join(id) {
 }
 // 전장 위에서 끌어 옮기기: 다른 자리에 놓으면 서로 바뀌고, 전장 밖에 놓으면 빠진다
 let noClick = 0;
+// iOS 사파리는 touch-action만으로는 화면 스크롤이 끌기를 가로챌 수 있어 직접 막는다
+document.addEventListener('touchmove', e => { if (drag && e.cancelable) e.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', e => { if (e.target.closest?.('.board')) e.preventDefault(); });
+addEventListener('blur', () => { if (drag) { const on = drag.on; drag = null; if (on) render(true); } });
 addEventListener('pointerdown', e => { const b = e.target.closest?.('.spot'); if (b && !b.classList.contains('empty') && e.isPrimary) drag = { b, i: +b.dataset.i, x: e.clientX, y: e.clientY, id: e.pointerId, on: false }; });
 const under = e => document.elementsFromPoint(e.clientX, e.clientY).find(q => !drag.b.contains(q));
-addEventListener('pointermove', e => { if (!drag || e.pointerId !== drag.id) return; const x = e.clientX - drag.x, y = e.clientY - drag.y; if (!drag.on && Math.hypot(x, y) < 8) return;
+addEventListener('pointermove', e => { if (!drag || e.pointerId !== drag.id) return; const x = e.clientX - drag.x, y = e.clientY - drag.y; if (!drag.on && Math.hypot(x, y) < 5) return;
   if (!drag.on) { drag.on = true; drag.b.classList.add('drag'); drag.b.parentNode.classList.add('pick'); }
   drag.b.style.translate = `${x}px ${y}px`; const o = under(e); document.querySelectorAll('.spot.over').forEach(q => q.classList.remove('over')); o?.closest('.spot')?.classList.add('over'); });
 const drop = e => { if (!drag || e.pointerId !== drag.id) return; const d = drag, o = d.on && e.type === 'pointerup' ? under(e) : null; drag = null; if (!d.on) return;
@@ -246,6 +250,8 @@ const act = {
   forms() { dlg(`<h2>진형 보너스</h2><p class="note" style="margin:6px 0 4px">다섯 명의 병종을 어떻게 모았는지에 따라 팀 전체가 강해집니다.</p><table class="rates"><tr><td><b>외길진</b><br>한 병종 넷 이상</td><td>공격 +20%, 체력 +20%</td></tr><tr><td><b>쌍두진</b><br>셋과 둘</td><td>공격 +15%, 체력 +15%</td></tr><tr><td><b>세모진</b><br>한 병종 셋</td><td>공격 +15%</td></tr><tr><td><b>균형진</b><br>둘, 둘, 하나</td><td>체력 +15%</td></tr></table><h3 style="margin-top:16px">상성</h3><p>보병이 기병에게, 기병이 궁병에게, 궁병이 보병에게 강합니다. 유리하면 피해 60% 증가, 불리하면 35% 감소입니다.</p><button class="btn" style="width:100%;margin-top:14px" data-a="close">닫기</button>`); }, leave() { leave(); go('war'); }, again() { const t = B.st.tower; leave(); fight(!!t); },
   'b-auto'() { S.auto = !S.auto; B.b.auto = S.auto; bctl(); }, 'b-spd'() { S.spd = S.spd % 3 + 1; bctl(); }, 'b-skip'() { if (ended) return; ended = true; B.b.auto = true; B.b.run(); draw(); finish(); }, cast(d) { B?.b.cast(+d.i); },
   gift() { const g = G.takeGift(S, Date.now()); if (g) dlg(`<h2>${g.hi}</h2><p style="margin:10px 0">영입패 ${g.token}장을 받았습니다. 10명을 한 번에 영입할 수 있어요.</p><div class="two"><button class="btn alt" data-a="close">닫기</button><button class="btn" data-a="to-pull">영입하러 가기</button></div>`); },
+  'to-spot'(d) { mode = 'stage'; go('war'); held = { i: +d.i }; },
+  reload() { save(); location.reload(); },
   'to-war'() { close(); mode = 'stage'; go('war'); },
   'to-day'() { close(); go('day'); },
   'to-pull'() { close(); go('pull'); },
@@ -261,13 +267,18 @@ addEventListener('click', e => {
   if (Date.now() - noClick < 60) return;                               // 끌어 놓은 직후의 눌림은 무시
   const t = e.target.closest('[data-tab]'); if (t && t.id !== 'app') return go(t.dataset.tab);
   const b = e.target.closest('#scene [data-b]'); if (b) { sel = b.dataset.b; tab = 'land'; render(); return $('#b-' + sel)?.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }); }
-  if (e.target.closest('#gear')) return dlg(`<h2>설정</h2><p style="margin:10px 0 0">이 브라우저에 자동 저장됩니다. 다른 기기로 옮기려면 코드를 복사해 그 기기에 붙여 넣으세요.</p><textarea id="code" aria-label="저장 코드">${btoa(unescape(encodeURIComponent(JSON.stringify(S))))}</textarea><div class="two"><button class="btn" data-a="copy">코드 복사</button><button class="btn alt" data-a="load">코드 불러오기</button><button class="btn alt" data-a="reset">처음부터 다시</button><button class="btn alt" data-a="close">닫기</button></div>`);
+  if (e.target.closest('#gear')) return dlg(`<h2>설정</h2><p style="margin:10px 0 0">이 브라우저에 자동 저장됩니다. 다른 기기로 옮기려면 코드를 복사해 그 기기에 붙여 넣으세요. 지금 버전은 ${VER}입니다.</p><textarea id="code" aria-label="저장 코드">${btoa(unescape(encodeURIComponent(JSON.stringify(S))))}</textarea><div class="two"><button class="btn" data-a="copy">코드 복사</button><button class="btn alt" data-a="load">코드 불러오기</button><button class="btn alt" data-a="reset">처음부터 다시</button><button class="btn alt" data-a="close">닫기</button></div>`);
   const a = e.target.closest('[data-a]'); if (!a) { if (e.target.id === 'dlg' && !B) close(); return; }
   G.settle(S, Date.now()); act[a.dataset.a](a.dataset); if (!B) { render(); save(); }
 });
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#dlg').hidden && !B) close(); });
 
+// 배포된 버전이 지금 화면보다 새것이면 새로고침 단추를 띄운다
+const VER = +(document.querySelector('script[src*="ui.js"]')?.src.match(/v=(\d+)/)?.[1] || 0); let asked = 0;
+async function newer() { if (Date.now() - asked < 6e4) return; asked = Date.now(); try { const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), v = +(t.match(/ui\.js\?v=(\d+)/)?.[1] || 0); if (v > VER) $('#upd').hidden = false; } catch {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) newer(); });
 function start(d) {
+  newer();
   let s = null; try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
   const c = [d && d.s, s].filter(valid).sort((a, b) => b.last - a.last)[0], now = Date.now();
   S = c || G.newState(now); const isOld = c && !c.exp, soul0 = G.migrate(S); if (c && S.stage && (S.nv || 0) < 2) S.news = isOld ? 1 : 2; S.nv = 2; const away = now - S.last, was = { ...S.res }, done = G.settle(S, now); if (d && ['land', 'hero', 'war', 'day', 'pull'].includes(d.tab)) tab = d.tab;
