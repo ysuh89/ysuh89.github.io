@@ -125,6 +125,13 @@ const ART = (() => {
     land: '<path d="M2 11q5-1 6-6h8q1 5 6 6zM5 12h14v8H5z" fill="currentColor"/>', hero: '<circle cx="12" cy="8" r="5" fill="currentColor"/><path d="M3 21q0-8 9-8t9 8z" fill="currentColor"/>',
     war: '<path d="m4 3 14 14m2-14L6 17M3 15l6 6m12-6-6 6" stroke="currentColor" stroke-width="2.800" stroke-linecap="round"/>', pull: '<path d="M6 2h12v17l-6 3-6-3z" fill="currentColor"/>',
   };
+  // 병과 표식: 색뿐 아니라 모양도 달라 색을 구분하기 어려워도 알아볼 수 있다
+  const M = {
+    inf: '<path d="M3 3q9 3 18 0v10q0 7-9 10-9-3-9-10z" fill="#e2452b" stroke="#fff" stroke-width="1.800"/><path d="M12 5l1.800 2.500V14h2.700v2h-3v3h-3v-3h-3v-2h2.700V7.500z" fill="#fff"/>',
+    cav: '<path d="m12 .9 11.100 11.100L12 23.100.9 12z" fill="#2c7be0" stroke="#fff" stroke-width="1.800" stroke-linejoin="round"/><path d="M8.200 18c0-4 .4-5.500 2.600-7.400L6.600 12.800 5.800 11l4.400-4.200L10.600 4.800l1.800 1.400c3.800.8 5 4 4.600 11.800z" fill="#fff"/>',
+    arc: '<circle cx="12" cy="12" r="10.700" fill="#2f9a50" stroke="#fff" stroke-width="1.800"/><path d="M9 4.500q9 7.500 0 15" fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/><path d="M9 4.500v15M5 12h12.500" stroke="#fff" stroke-width="1.500"/><path d="m15.500 9 4.200 3-4.200 3z" fill="#fff"/>',
+  };
+  const mark = c => `<svg viewBox="0 0 24 24" aria-hidden="true">${M[c]}</svg>`;
   const icon = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
-  return { TIER, hero, foe, land, field, tower, place, icon };
+  return { TIER, hero, foe, land, field, tower, place, mark, icon };
 })();
