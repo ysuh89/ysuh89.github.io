@@ -20,7 +20,7 @@ const canHero = id => { const h = S.h[id]; return h && ((h.star < 5 && h.dup >= 
 function top() {
   $('#res').innerHTML = Object.keys(RES).map(r => `<div title="${RES[r]}" aria-label="${RES[r]} ${fmt(S.res[r])}">${ic(r)}<span class="num">${fmt(S.res[r])}<small>+${fmt(G.rate(S, r))}/분</small></span></div>`).join('');
   $('#tok').innerHTML = `${ic('token')} 영입패 ${S.token}`;
-  const now = Date.now(), dot = { day: G.dailyReady(S, now) || Object.keys(G.PLACES).some(p => S.exp[p] ? S.exp[p].end <= now : G.expOpen(S) && bench().length), land: Object.keys(BLD).some(i => !G.block(S, i)), hero: Object.keys(S.h).some(canHero), war: false, pull: S.token > 0 || !!G.gift(S, Date.now()) || Date.now() >= S.freeAt };
+  const now = Date.now(), dot = { day: G.dailyReady(S, now) || Object.keys(G.PLACES).some(p => S.exp[p] ? S.exp[p].end <= now : G.expOpen(S) && bench().length), land: Object.keys(BLD).some(i => !G.block(S, i)) || (G.quest(S) ? G.quest(S).done : G.goals(S).some(g => g.done)), hero: Object.keys(S.h).some(canHero), war: false, pull: S.token > 0 || !!G.gift(S, Date.now()) || Date.now() >= S.freeAt };
   const n = [['land', '영지'], ['hero', '영웅'], ['war', '출정'], ['day', '일과'], ['pull', '영입']].map(([k, t]) => `<button data-tab="${k}" aria-current="${tab === k}" class="${dot[k] && tab !== k ? 'dot' : ''}">${ic(k)}${t}</button>`).join('');
   if ($('#nav').dataset.h !== n) { $('#nav').innerHTML = n; $('#nav').dataset.h = n; }
 }
@@ -52,7 +52,9 @@ const SPOT = [[37, 68], [37, 97], [13, 50], [13, 74], [13, 98]], josa = n => (n.
 const V = {
   land() {
     const q = G.quest(S);
-    return giftCard() + `<button class="quest ${q.done ? 'done' : ''}" data-a="quest"><b>${q.t}<small>${q.done ? '눌러서 보상 받기' : '지금 할 일'}</small></b>${ic('token')} 1</button>` + Object.keys(BLD).map(id => {
+    const todo = q ? `<button class="quest ${q.done ? 'done' : ''}" data-a="quest"><b>${q.t}<small>${q.done ? '눌러서 보상 받기' : '지금 할 일'}</small></b>${ic('token')} 1</button>`
+      : `<div class="goals">${G.goals(S).map((g, i) => `<div class="${g.done ? 'done' : ''}"><button data-a="goal" data-i="${i}"><b>${g.text}</b>${g.step ? `<span class="num">${g.step}</span>` : ''}<em>${g.done ? '받기' : ''}${g.reward.soul ? SOULI + g.reward.soul : ic('token') + g.reward.token}</em></button>${g.done ? '' : `<button class="sw" data-a="swap" data-i="${i}" aria-label="${g.text} 대신 다른 할 일 받기">바꾸기</button>`}</div>`).join('')}</div>`;
+    return giftCard() + todo + Object.keys(BLD).map(id => {
       const b = BLD[id], j = S.q.find(j => j.id === id), why = G.block(S, id), max = S.b[id] >= G.T.maxB, left = j ? j.end - Date.now() : 0;
       return `<div class="row ${sel === id ? 'sel' : ''}" id="b-${id}"><h3>${b.n} ${S.b[id]}레벨</h3><p>${b.d} ${max ? '' : gain(id)}</p>${j ? `<div class="bar"><i style="width:${100 - left / j.t * 100}%"></i></div>` : max ? '' : costs(G.cost(S, id)) + (why && why !== '자원 부족' ? `<p>${why}</p>` : '')}
       <button class="btn" data-a="build" data-id="${id}" aria-disabled="${!!why}">${j ? `공사 중<small class="num">${dur(left)}</small>` : max ? '완성' : `올리기<small>${dur(G.time(S, id))}</small>`}</button></div>`; }).join('');
@@ -81,7 +83,7 @@ const V = {
     return `<div class="war tw">${ART.tower(fl.n, n => G.RULES[(n - 1) % 10].t)}</div>
     <div class="head" style="margin-top:4px"><div><h2>${fl.n}층, ${R.t}</h2><p>${fl.boss ? '대장이 지키는 층입니다. ' : ''}</p><div class="tl" style="margin-top:4px"><b>${foeLine(fl.foes)}</b></div></div><button class="btn alt" data-a="tw-auto">전투력 순</button></div>
     ${can.length ? (held?.id ? `<div class="say"><p><b>${H[held.id].n}</b>${josa(H[held.id].n)} 누구와 바꿀까요?</p><button class="btn alt" data-a="s-cancel">취소</button></div>` : '') + chips(can, t, 'tw-pick', domOf(fl.foes), held?.id) + formLine(t) : '<p class="note">조건에 맞는 영웅이 없습니다. 영입에서 찾아보세요.</p>'}
-    <div class="rew">${list(fl.reward)}</div><p class="note">파견 간 영웅도 탑에는 나올 수 있습니다.</p><div class="fbar">${oddsBar(pc)}<button class="btn go" data-a="tw-fight" aria-disabled="${!t.length}">${t.length}명으로 도전하기</button></div>`;
+    <div class="rew">${list(fl.reward)}</div><p class="note">파견 간 영웅도 탑에는 나올 수 있습니다.</p><div class="fbar">${oddsBar(pc)}<button class="btn go" data-a="tw-fight" aria-disabled="${!t.length}">${t.length}명 도전하기</button></div>`;
   },
   war() {
     const open = S.stage >= G.TOWER_AT, seg = `<div class="seg"><button data-a="mode" data-id="stage" aria-pressed="${mode === 'stage'}">단계 돌파</button><button data-a="mode" data-id="tower" aria-pressed="${mode === 'tower'}" aria-disabled="${!open}">도깨비 탑${open ? '' : `<small>${G.TOWER_AT}단계 돌파 후</small>`}</button></div>`;
@@ -233,6 +235,9 @@ const act = {
   collect(d) { const w = G.collect(S, d.id, Date.now()); if (w) toast(got(w)); },
   recall(d) { const e = S.exp[d.id]; if (e) dlg(`<h2>${H[e.id].n}${(H[e.id].n.at(-1).charCodeAt() - 44032) % 28 ? '을' : '를'} 불러들일까요?</h2><p style="margin:10px 0">지금 돌아오면 보상이 없습니다.</p><div class="two"><button class="btn alt" data-a="close">계속 보내기</button><button class="btn" data-a="recall2" data-id="${d.id}">불러들이기</button></div>`); },
   recall2(d) { delete S.exp[d.id]; close(); },
+  goal(d) { const g = G.goals(S)[d.i]; if (!g) return; const w = G.claimGoal(S, +d.i); if (w) return toast(got(w));
+    if (g.k === 'land') { sel = g.id; render(); $('#b-' + sel)?.scrollIntoView({ block: 'center' }); } else { if (g.tab === 'war' || g.tab === 'tower') mode = g.tab === 'tower' ? 'tower' : 'stage'; go(g.tab === 'tower' ? 'war' : g.tab); } },
+  swap(d) { G.swapGoal(S, +d.i); },
   quest() { const r = G.claim(S); if (r) toast(`보상: 영입패 1, 군량 ${fmt(r.food)}, 목재 ${fmt(r.wood)}, 철 ${fmt(r.iron)}, 병서 ${fmt(r.book)}`); else go(G.quest(S).tab); },
   build(d) { const w = G.block(S, d.id); sel = d.id; if (w) toast(w); else if (G.build(S, d.id, Date.now())) grew(); },
   'auto-team'() { held = null; G.autoTeam(S); toast('전투력이 높은 순서로 편성했습니다'); },

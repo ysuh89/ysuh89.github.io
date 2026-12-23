@@ -51,11 +51,11 @@ const G = (() => {
   const RES = { food: '군량', wood: '목재', iron: '철', book: '병서' };
   const BASE = { food: 90, wood: 80, iron: 50, book: 30 };          // 1레벨 분당 생산량
   const T = { maxB: 15, costG: 1.72, prodG: 1.34, timeG: 1.85, lvG: 1.085, bookG: 1.17, star: .16, aw: .05, awC: 6, awG: 1.17, ultUp: .15, rage0: 20, camp: .06,
-              fury: 12, twA: 12, twB: 1.6, twF: 40, dayM: 10, twS: 1, exp: .15, foeE: 1.16, foeG: 1.08, foeBase: .53, rewG: 1.06, timeM: 2, questG: 1.2, offline: 8 * 3600e3, free: 30 * 60e3 };
+              fury: 12, twA: 12, twB: 1.6, twF: 40, dayM: 10, twS: 1, exp: .15, foeE: 1.16, foeG: 1.08, foeBase: .53, rewG: 1.06, timeM: 2, questG: 1.2, goalM: 8, offline: 8 * 3600e3, free: 30 * 60e3 };
 
   // 나중에 생긴 항목을 예전 저장에도 채운다
-  const migrate = S => { S.soul ??= 0; S.exp ??= {}; S.tower ??= 0; S.tteam ??= []; S.day ??= { k: '', c: {}, got: [], total: 0 }; return meltAll(S); };
-  const newState = now => ({ v: 1, exp: {}, tower: 0, tteam: [], day: { k: '', c: {}, got: [], total: 0 }, res: { food: 200, wood: 260, iron: 120, book: 60 }, token: 2, soul: 0,
+  const migrate = S => { S.soul ??= 0; S.exp ??= {}; S.tower ??= 0; S.tteam ??= []; S.n ??= { back: 0, form: {} }; S.goals ??= []; S.gi ??= 0; S.day ??= { k: '', c: {}, got: [], total: 0 }; return meltAll(S); };
+  const newState = now => ({ v: 1, exp: {}, tower: 0, tteam: [], n: { back: 0, form: {} }, goals: [], gi: 0, day: { k: '', c: {}, got: [], total: 0 }, res: { food: 200, wood: 260, iron: 120, book: 60 }, token: 2, soul: 0,
     b: { castle: 1, field: 1, lumber: 1, mine: 1, camp: 1, school: 1 }, q: [],
     h: { dol: { lv: 1, star: 0, dup: 0 }, baram: { lv: 1, star: 0, dup: 0 }, cho: { lv: 1, star: 0, dup: 0 } },
     team: ['dol', null, 'cho', 'baram', null], stage: 0, last: now, freeAt: now, pity: 0, pulls: 0, quest: 0, auto: true, spd: 1 });
@@ -121,7 +121,7 @@ const G = (() => {
     return P.soul ? { soul: Math.round(SOUL_H[h] * m) } : Object.fromEntries(P.res.map(r => [r, Math.round(rate(S, r) * 60 * HOURS[h] * T.exp * m)]));
   }
   function send(S, p, id, h, now) { if (!expOpen(S) || S.exp[p] || !S.h[id] || S.team.includes(id) || away(S, id) || !HOURS[h]) return false; S.exp[p] = { id, h, end: now + h * 3600e3 }; return true; }
-  function collect(S, p, now) { const e = S.exp[p]; if (!e || e.end > now) return null; const w = expReward(S, p, e.id, e.h); delete S.exp[p]; gain(S, w); return w; }
+  function collect(S, p, now) { const e = S.exp[p]; if (!e || e.end > now) return null; const w = expReward(S, p, e.id, e.h); delete S.exp[p]; S.n.back++; gain(S, w); return w; }
   const gain = (S, w) => { for (const k in w) if (k in S.res) S.res[k] += w[k]; else S[k] += w[k]; };
 
   // 일일 임무: 기기 날짜가 바뀌면 새로 시작한다. 날짜를 되돌려도 다시 받지는 못한다
@@ -161,7 +161,8 @@ const G = (() => {
   const lineup = (S, t) => [...t].sort((a, b) => stat(S, b).hp - stat(S, a).hp);
   const units = (S, t) => { const f = formOf(t); return t.map(id => { if (!id) return id; const s = stat(S, id); return { ...HEROES[id], id, tier: tier(S.h[id]), hp: s.hp * (1 + f.hp), atk: s.atk * (1 + f.atk) }; }); };
   const odds = (us, foes, n = 30) => { let w = 0; for (let i = 0; i < n; i++) w += battle(us, foes, i * 7919 + 13).run().win; return w / n; };
-  function winTower(S, fl) { if (fl.n !== S.tower + 1) return; S.tower = fl.n; S.tteam = []; gain(S, fl.reward); }
+  const won = (S, t) => { const n = formOf(t).n; if (n) S.n.form[n] = (S.n.form[n] || 0) + 1; };
+  function winTower(S, fl) { if (fl.n !== S.tower + 1) return; won(S, S.tteam); S.tower = fl.n; S.tteam = []; gain(S, fl.reward); }
 
   function autoTeam(S, st) {                                         // 다음 적과의 상성까지 고려한 추천 편성
     const foes = st ? st.foes.map(f => f.c) : [];
@@ -207,7 +208,7 @@ const G = (() => {
     return { n, boss, foes, dom, trait: tr, ch: n > 60 ? '끝없는 전선' : CH[Math.floor((n - 1) / 10)], power: Math.round(foes.reduce((a, f) => a + pw(f), 0)),
       reward: { food: Math.round(90 * w), wood: Math.round(90 * w), iron: Math.round(60 * w), book: Math.round(50 * w), token: boss ? 3 : 1 } };
   }
-  function win(S, st) { if (st.n !== S.stage + 1) return; S.stage = st.n; for (const r in RES) S.res[r] += st.reward[r]; S.token += st.reward.token; }
+  function win(S, st) { if (st.n !== S.stage + 1) return; won(S, S.team); S.stage = st.n; for (const r in RES) S.res[r] += st.reward[r]; S.token += st.reward.token; }
 
   function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
@@ -275,9 +276,32 @@ const G = (() => {
     ['영웅을 10레벨로 키우기', S => Object.values(S.h).some(h => h.lv >= 10), 'hero'], ['10단계 대장 쓰러뜨리기', S => S.stage >= 10, 'war'],
     ['영웅 별 1개 올리기', S => Object.values(S.h).some(h => h.star), 'hero'], ['본성을 5레벨로 올려 일꾼 2명 쓰기', S => S.b.castle >= 5, 'land'],
   ];
-  const quest = S => { const q = Q[S.quest], n = S.quest - Q.length; const [t, f, tab] = q || [`${15 + n * 5}단계 돌파하기`, s => s.stage >= 15 + n * 5, 'war'];
-    const w = T.questG ** Math.min(S.quest, 24); return { t, done: f(S), tab, reward: { food: Math.round(80 * w), wood: Math.round(100 * w), iron: Math.round(50 * w), book: Math.round(35 * w), token: 1 } }; };
-  function claim(S) { const q = quest(S); if (!q.done) return null; for (const r in RES) S.res[r] += q.reward[r]; S.token += q.reward.token; S.quest++; return q.reward; }
+  // 처음 12개는 순서대로 안내하고, 그 뒤에는 서로 다른 종류의 목표 세 개를 함께 띄운다
+  const quest = S => { const q = Q[S.quest]; if (!q) return null; const [t, f, tab] = q, w = T.questG ** S.quest;
+    return { t, done: f(S), tab, reward: { food: Math.round(80 * w), wood: Math.round(100 * w), iron: Math.round(50 * w), book: Math.round(35 * w), token: 1 } }; };
+  function claim(S) { const q = quest(S); if (!q || !q.done) return null; gain(S, q.reward); S.quest++; return q.reward; }
+  const starSum = S => Object.values(S.h).reduce((a, h) => a + h.star + (h.aw || 0), 0);
+  // now: 지금 값, make: 새 목표(지금 줄 수 없으면 null), g: 같은 묶음은 한 번에 하나만(전투 목표가 겹치지 않게)
+  const GOALS = {
+    land: { now: (S, g) => S.b[g.id], make: S => { const l = Object.keys(BLD).filter(k => S.b[k] < T.maxB && !S.q.some(j => j.id === k) && (k === 'castle' ? others(S) >= needSum(S) : S.b[k] < S.b.castle)).sort((a, b) => S.b[a] - S.b[b]); return l[0] ? { id: l[0], to: S.b[l[0]] + 1 } : null; }, t: g => `${BLD[g.id].n} ${g.to}레벨로 올리기`, tab: 'land' },
+    war: { g: 'fight', now: S => S.stage, make: S => ({ to: S.stage + 3 }), t: g => `${g.to}단계 돌파하기`, tab: 'war', to: 3 },
+    send: { now: S => S.n.back, make: S => expOpen(S) ? { to: S.n.back + 2 } : null, t: () => '파견 보상 2번 받기', tab: 'day', span: 2, soul: 1 },
+    level: { now: S => syncLv(S), make: S => syncLv(S) < cap(S) ? { to: Math.min(cap(S), syncLv(S) + 2) } : null, t: g => `영웅 다섯 명을 ${g.to}레벨로 키우기`, tab: 'hero' },
+    tower: { g: 'fight', now: S => S.tower, make: S => S.stage >= TOWER_AT ? { to: S.tower + 2 } : null, t: g => `도깨비 탑 ${g.to}층 오르기`, tab: 'tower' },
+    star: { now: S => starSum(S), make: S => Object.keys(S.h).some(k => S.h[k].dup || S.h[k].star >= 5) || S.soul >= 10 ? { to: starSum(S) + 1 } : null, t: () => '별이나 각성 한 번 올리기', tab: 'hero' },
+    pull: { now: S => S.pulls, make: S => ({ to: S.pulls + 10 }), t: () => '영웅 10명 영입하기', tab: 'pull', span: 10 },
+    form: { g: 'fight', now: (S, g) => S.n.form[g.id] || 0, make: S => { if (Object.keys(S.h).length < 7) return null; const l = ['쌍두진', '세모진', '균형진'], id = l.sort((a, b) => (S.n.form[a] || 0) - (S.n.form[b] || 0))[0]; return { id, to: (S.n.form[id] || 0) + 1 }; }, t: g => `${g.id}으로 한 번 이기기`, tab: 'war', soul: 1 },
+  };
+  function goals(S) {                                                 // 빈자리를 채운 뒤 세 개를 돌려준다
+    const keys = Object.keys(GOALS);
+    for (let tries = 0; S.goals.length < 3 && tries < keys.length * 2; tries++) {
+      const k = keys[S.gi++ % keys.length], d = GOALS[k]; if (S.goals.some(o => o.k === k || (d.g && GOALS[o.k].g === d.g))) continue;
+      const m = d.make(S); if (m) S.goals.push({ k, ...m });
+    }
+    return S.goals.map(g => { const d = GOALS[g.k], v = d.now(S, g); return { ...g, text: d.t(g), tab: d.tab, done: v >= g.to, step: d.span ? `${Math.max(0, Math.min(d.span, d.span - g.to + v))}/${d.span}` : '', reward: { ...Object.fromEntries(Object.keys(RES).map(r => [r, Math.round(rate(S, r) * T.goalM)])), [d.soul ? 'soul' : 'token']: d.soul ? 3 : 1 } }; });
+  }
+  function claimGoal(S, i) { const g = goals(S)[i]; if (!g || !g.done) return null; gain(S, g.reward); S.goals.splice(i, 1); goals(S); return g.reward; }
+  function swapGoal(S, i) { if (!S.goals[i]) return; const old = S.goals.splice(i, 1)[0]; const keep = S.goals.length; for (let n = 0; n < 9; n++) { goals(S); const at = S.goals.findIndex((g, x) => x >= keep && g.k === old.k); if (at < 0) break; S.goals.splice(at, 1); } }
 
   // 기간 선물: 한 줄 추가하면 기간 안에 접속한 사람이 저장마다 한 번씩 받는다. 받은 기록은 S.gift[id]
   const GIFTS = [{ id: 'xmas2026', n: '크리스마스 선물', hi: '메리 크리스마스', token: 10, from: Date.parse('2026-12-23T00:00+09:00'), to: Date.parse('2027-01-01T00:00+09:00'), until: '12월 31일까지' },
@@ -285,6 +309,6 @@ const G = (() => {
   const gift = (S, now) => GIFTS.find(g => now >= g.from && now < g.to && !S.gift?.[g.id]);
   function takeGift(S, now) { const g = gift(S, now); if (g) { (S.gift ??= {})[g.id] = 1; S.token += g.token; } return g; }
 
-  return { lvOf, syncLv, synced, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
+  return { goals, claimGoal, swapGoal, lvOf, syncLv, synced, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
 })();
 if (typeof module !== 'undefined') module.exports = G;
