@@ -95,7 +95,8 @@ const G = (() => {
 
   const cap = S => S.b.castle * 5;
   const lvCost = lv => ({ book: Math.round(14 * T.bookG ** (lv - 1)), food: Math.round(18 * T.bookG ** (lv - 1)) });
-  function levelUp(S, id) { const h = S.h[id], c = lvCost(h.lv); if (h.lv >= cap(S) || synced(S, id) || !can(S, c)) return false; pay(S, c); h.lv++; return true; }
+  // 공명으로 따라온 영웅도 보이는 레벨에서 바로 이어 올린다. 드는 값은 다섯 번째 영웅을 올릴 때와 같다
+  function levelUp(S, id) { const h = S.h[id], lv = lvOf(S, id), c = lvCost(lv); if (lv >= cap(S) || !can(S, c)) return false; pay(S, c); h.lv = lv + 1; return true; }
   function starUp(S, id) { const h = S.h[id], c = STAR_COST[h.star]; if (!c || h.dup < c) return false; h.dup -= c; h.star++; melt(S, id); return true; }
   function melt(S, id) { const h = S.h[id]; if (h.star < 5 || !h.dup) return 0; const n = h.dup * SOUL[HEROES[id].r]; S.soul = (S.soul || 0) + n; h.dup = 0; return n; }
   const meltAll = S => Object.keys(S.h).reduce((a, id) => a + melt(S, id), 0);
@@ -106,7 +107,7 @@ const G = (() => {
   // 레벨 공명: 가장 높은 다섯 명 중 막내의 레벨까지 나머지 영웅이 따라온다. 그래서 편성을 마음껏 바꿀 수 있다
   const syncLv = S => Object.values(S.h).map(h => h.lv).sort((a, b) => b - a)[4] || 1;
   const lvOf = (S, id) => Math.max(S.h[id].lv, syncLv(S));
-  const synced = (S, id) => S.h[id].lv < syncLv(S);
+  const ahead = S => Object.values(S.h).filter(h => h.lv > syncLv(S)).length;    // 공명 레벨을 넘어선 영웅 수. 다섯이 되면 모두 오른다
   const mult = (S, id) => T.lvG ** (lvOf(S, id) - 1) * (1 + T.star * S.h[id].star + T.aw * (S.h[id].aw || 0)) * (1 + T.camp * (S.b.camp - 1));
   const stat = (S, id) => { const m = mult(S, id), d = HEROES[id]; return { hp: d.hp * m, atk: d.atk * m }; };
   const pw = d => Math.sqrt(d.hp * d.atk / d.iv) * 1.6;
@@ -331,6 +332,6 @@ const G = (() => {
   const gift = (S, now) => GIFTS.find(g => now >= g.from && now < g.to && !S.gift?.[g.id]);
   function takeGift(S, now) { const g = gift(S, now); if (g) { (S.gift ??= {})[g.id] = 1; S.token += g.token; } return g; }
 
-  return { achs, claimAch, goals, claimGoals, lvOf, syncLv, synced, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
+  return { achs, claimAch, goals, claimGoals, lvOf, syncLv, ahead, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
 })();
 if (typeof module !== 'undefined') module.exports = G;

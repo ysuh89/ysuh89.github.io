@@ -16,7 +16,7 @@ let heroOpen = null, mode = 'stage', held = null, drag = null;   // held: 고른
 const mark = c => `<span class="mk" title="${CLS[c]}">${ART.mark(c)}</span>`;
 const bench = () => Object.keys(S.h).filter(i => !S.team.includes(i) && !G.away(S, i)).sort((a, b) => G.power(S, b) - G.power(S, a));
 
-const canHero = id => { const h = S.h[id]; return h && ((h.star < 5 && h.dup >= G.STAR_COST[h.star]) || (h.star >= 5 && S.soul >= G.awCost(h)) || (S.team.includes(id) && !G.synced(S, id) && h.lv < G.cap(S) && G.can(S, G.lvCost(h.lv)))); };
+const canHero = id => { const h = S.h[id]; return h && ((h.star < 5 && h.dup >= G.STAR_COST[h.star]) || (h.star >= 5 && S.soul >= G.awCost(h)) || (S.team.includes(id) && G.lvOf(S, id) < G.cap(S) && G.can(S, G.lvCost(G.lvOf(S, id))))); };
 function top() {
   $('#res').innerHTML = Object.keys(RES).map(r => `<div title="${RES[r]}" aria-label="${RES[r]} ${fmt(S.res[r])}">${ic(r)}<span class="num">${fmt(S.res[r])}<small>+${fmt(G.rate(S, r))}/분</small></span></div>`).join('');
   $('#tok').innerHTML = `${ic('token')} 영입패 ${S.token}`;
@@ -79,7 +79,7 @@ Object.assign(V, {
     const own = Object.keys(S.h).sort((a, b) => G.power(S, b) - G.power(S, a)), no = Object.keys(H).filter(i => !S.h[i]);
     return `<div class="head"><div><h2>전투력 ${fmt(G.teamPower(S))}</h2><p>영웅을 누르면 키울 수 있습니다.</p></div><button class="btn" data-a="to-war">편성 바꾸기</button></div>
     <div class="team">${S.team.map((id, i) => `<button data-a="to-spot" data-i="${i}" class="slot ${id ? rar(id) + acls(id) : ''}">${id ? pic(id, 1) + mark(H[id].c) + `<span class="nm">${H[id].n}</span>` : i < 2 ? '앞줄' : '뒷줄'}</button>`).join('')}</div>
-    ${formLine(S.team)}${Object.keys(S.h).length > 5 ? `<p class="note">레벨 공명: 가장 높은 다섯 명을 키우면 나머지도 ${G.syncLv(S)}레벨로 따라옵니다.</p>` : ''}<p class="soul">${SOULI} 혼 <b>${fmt(S.soul)}</b><small>별 5개 영웅이 또 나오면 쌓입니다. 재료를 사거나 각성에 씁니다.</small></p>
+    ${formLine(S.team)}${Object.keys(S.h).length > 5 ? (G.syncLv(S) < G.cap(S) ? `<div class="sync"><p>영웅 다섯 명이 <b>${G.syncLv(S) + 1}레벨</b>이 되면 나머지도 모두 ${G.syncLv(S) + 1}레벨이 됩니다.</p><span>${[0, 1, 2, 3, 4].map(i => `<i class="${i < G.ahead(S) ? 'd' : ''}"></i>`).join('')}<b class="num">${G.ahead(S)}/5</b></span></div>` : `<p class="note">모든 영웅이 최고 레벨입니다. 본성을 올리면 더 키울 수 있습니다.</p>`) : ''}<p class="soul">${SOULI} 혼 <b>${fmt(S.soul)}</b><small>별 5개 영웅이 또 나오면 쌓입니다. 재료를 사거나 각성에 씁니다.</small></p>
     <div class="cards">${own.map(id => `<button class="hc ${rar(id)}${acls(id)} ${canHero(id) ? 'can' : ''}" data-a="hero" data-id="${id}">${pic(id, 1)}${mark(H[id].c)}<i class="chip" style="font-style:normal">${rar(id)}</i><b>${H[id].n} ${G.lvOf(S, id)}</b>${CLS[H[id].c]}${S.team.includes(id) ? ', 출전' : G.away(S, id) ? ', 파견' : ''}<div style="line-height:1">${stars(S.h[id])}</div></button>`).join('')}${no.map(id => `<div class="hc off ${rar(id)}">${ART.hero(id, 1)}<i class="chip" style="font-style:normal">${rar(id)}</i><b>${H[id].n}</b>미영입</div>`).join('')}</div>`;
   },
   day() {
@@ -135,10 +135,10 @@ function render(force) {
     if (key) [...m.querySelectorAll('[data-a]')].find(e => [e.dataset.a, e.dataset.id, e.dataset.i, e.dataset.n].join() === key)?.focus({ preventScroll: true }); }
 }
 function heroDlg(id) {
-  heroOpen = id; const h = S.h[id], d = H[id], s = G.stat(S, id), c = G.lvCost(h.lv), sc = G.STAR_COST[h.star], sy = G.synced(S, id), full = sy || h.lv >= G.cap(S), inT = S.team.includes(id), ac = G.awCost(h), t = G.tier(h), bc = G.SOUL_BUY[d.r];
+  heroOpen = id; const h = S.h[id], d = H[id], s = G.stat(S, id), c = G.lvCost(G.lvOf(S, id)), sc = G.STAR_COST[h.star], full = G.lvOf(S, id) >= G.cap(S), inT = S.team.includes(id), ac = G.awCost(h), t = G.tier(h), bc = G.SOUL_BUY[d.r];
   const y = $('#dlg').firstElementChild?.scrollTop || 0;
   dlg(`<div class="top2"><div class="port ${d.r}${acls(id)}">${pic(id)}</div><div><h2>${d.n}</h2><p>${mark(d.c)} ${d.r} ${CLS[d.c]}, ${G.lvOf(S, id)}레벨${h.aw ? `, 각성 ${h.aw}` : ''}</p><div style="font-size:20px;line-height:1.2">${stars(h)}</div><div class="stats"><div><span>체력</span><b>${fmt(s.hp)}</b></div><div><span>공격</span><b>${fmt(s.atk)}</b></div><div><span>전투력</span><b>${fmt(G.power(S, id))}</b></div></div></div></div>
-  <h3>${d.u.n}</h3><p style="color:var(--sub);margin:4px 0 12px">${d.u.d}${t > 1 ? ' <b style="color:#8fd8ff">위력 +15%</b>' : ''}${t > 2 ? ' <b style="color:#dcb8ff">기력 20%로 시작</b>' : ''}</p>${sy ? `<p class="note">공명으로 레벨을 따라가는 중입니다. 가장 높은 다섯 명을 키우면 함께 오릅니다.</p>` : full ? `<p class="note">본성을 올리면 더 키울 수 있습니다.</p>` : costs(c)}
+  <h3>${d.u.n}</h3><p style="color:var(--sub);margin:4px 0 12px">${d.u.d}${t > 1 ? ' <b style="color:#8fd8ff">위력 +15%</b>' : ''}${t > 2 ? ' <b style="color:#dcb8ff">기력 20%로 시작</b>' : ''}</p>${full ? `<p class="note">본성을 올리면 더 키울 수 있습니다.</p>` : costs(c)}
   <div class="two"><button class="btn" data-a="lv" data-n="1" aria-disabled="${full || !G.can(S, c)}">레벨 올리기</button><button class="btn" data-a="lv" data-n="99" aria-disabled="${full || !G.can(S, c)}">최대로 올리기</button>
   ${sc ? `<button class="btn gold" data-a="star" aria-disabled="${h.dup < sc}">별 올리기<small>재료 ${h.dup}/${sc}</small></button><button class="btn soulb" data-a="buy" aria-disabled="${S.soul < bc}">재료 1개 사기<small>혼 ${fmt(S.soul)}/${bc}</small></button>` : `<button class="btn soulb wide" data-a="awaken" aria-disabled="${S.soul < ac}">각성하기<small>혼 ${fmt(S.soul)}/${fmt(ac)}, 능력치 증가</small></button>`}</div>
   <div class="forms" aria-label="각성하면 바뀌는 모습">${[1, 2, 3].map(k => `<div class="${d.r} aw a${k}${t >= k ? ' got1' : ''}">${ART.hero(id, 0, k)}<span>${t === k ? '지금 모습' : t > k ? '달성' : `각성 ${k * 5 - 4}`}<br>${PERK[k]}</span></div>`).join('')}</div>
@@ -267,7 +267,7 @@ const act = {
     held = null; if (h && !h.id) return put(id, h.i); if (h?.id === id) return; const e = room(id); if (e >= 0) put(id, e); else held = { id }; },
   's-out'() { const i = held.i; if (S.team.filter(Boolean).length < 2) return toast('한 명은 남겨야 합니다'); S.team[i] = null; held = null; },
   's-cancel'() { held = null; },
-  hero(d) { heroDlg(d.id); }, lv(d) { let n = 0; while (n < d.n && G.levelUp(S, heroOpen)) n++; if (n) grew(n); if (!n) toast(G.synced(S, heroOpen) ? '가장 높은 다섯 명을 키우면 함께 오릅니다' : S.h[heroOpen].lv >= G.cap(S) ? '본성 레벨이 부족합니다' : '자원 부족'); heroDlg(heroOpen); },
+  hero(d) { heroDlg(d.id); }, lv(d) { let n = 0; while (n < d.n && G.levelUp(S, heroOpen)) n++; if (n) grew(n); if (!n) toast(G.lvOf(S, heroOpen) >= G.cap(S) ? '본성 레벨이 부족합니다' : '자원 부족'); heroDlg(heroOpen); },
   star() { const b = S.soul; if (!G.starUp(S, heroOpen)) toast('같은 영웅이 더 필요합니다'); else { grew(); if (S.soul > b) toast(`남은 재료가 혼 ${S.soul - b}개로 바뀌었습니다`); } heroDlg(heroOpen); },
   buy() { if (!G.buyDup(S, heroOpen)) toast('혼이 부족합니다'); heroDlg(heroOpen); },
   awaken() { const id = heroOpen, p = G.power(S, id), t = G.tier(S.h[id]); if (!G.awaken(S, id)) return toast('혼이 부족합니다'); grew(); awShow(id, p, t); }, join() { const id = heroOpen; join(id); if (heroOpen) heroDlg(id); }, close,
