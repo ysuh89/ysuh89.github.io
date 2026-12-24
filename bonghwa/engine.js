@@ -54,10 +54,10 @@ const G = (() => {
               fury: 12, twA: 12, twB: 1.6, twF: 40, dayM: 10, twS: 1, exp: .15, foeE: 1.16, foeG: 1.08, foeBase: .53, rewG: 1.06, timeM: 2, questG: 1.2, goalM: 2, offline: 8 * 3600e3, free: 30 * 60e3 };
 
   // 나중에 생긴 항목을 예전 저장에도 채운다
-  const migrate = S => { S.soul ??= 0; S.exp ??= {}; S.tower ??= 0; S.tteam ??= []; S.n ??= { back: 0, form: {} }; S.goals ??= []; S.gi ??= 0;
+  const migrate = S => { S.soul ??= 0; S.exp ??= {}; S.tower ??= 0; S.tteam ??= []; S.n ??= { back: 0, form: {} }; S.goals ??= []; S.gi ??= 0; S.ach ??= {};
     // 예전 임무(15단계부터 5단계마다 영입패 1장) 중 받지 않고 지나간 것을 한 번만 돌려준다
     if (!S.paid) { S.paid = 1; if (S.quest >= 12) { const n = Math.floor((S.stage - 15) / 5) + 1 - (S.quest - 12); if (n > 0) { S.token += n; S.owed = n; } } } S.day ??= { k: '', c: {}, got: [], total: 0 }; return meltAll(S); };
-  const newState = now => ({ v: 1, exp: {}, tower: 0, tteam: [], n: { back: 0, form: {} }, goals: [], gi: 0, paid: 1, day: { k: '', c: {}, got: [], total: 0 }, res: { food: 200, wood: 260, iron: 120, book: 60 }, token: 2, soul: 0,
+  const newState = now => ({ v: 1, exp: {}, tower: 0, tteam: [], n: { back: 0, form: {} }, goals: [], gi: 0, paid: 1, ach: {}, day: { k: '', c: {}, got: [], total: 0 }, res: { food: 200, wood: 260, iron: 120, book: 60 }, token: 2, soul: 0,
     b: { castle: 1, field: 1, lumber: 1, mine: 1, camp: 1, school: 1 }, q: [],
     h: { dol: { lv: 1, star: 0, dup: 0 }, baram: { lv: 1, star: 0, dup: 0 }, cho: { lv: 1, star: 0, dup: 0 } },
     team: ['dol', null, 'cho', 'baram', null], stage: 0, last: now, freeAt: now, pity: 0, pulls: 0, quest: 0, auto: true, spd: 1 });
@@ -306,12 +306,31 @@ const G = (() => {
     if (!Object.keys(w).length) return null; gain(S, w); goals(S); return w;
   }
 
+  // 업적: 게임을 시작한 뒤로 이룬 것 전부. 이미 지나온 단계도 소급해서 받는다. S.ach[k]는 받은 칸 수
+  const every = n => i => (i + 1) * n, steps = l => i => l[i];
+  const ACH = {
+    stage: { t: v => `${v}단계 돌파`, now: S => S.stage, at: every(10), w: { token: 2 } },
+    castle: { t: v => `본성 ${v}레벨`, now: S => S.b.castle, at: steps([3, 5, 7, 9, 11, 13, 15]), w: { token: 2 } },
+    build: { t: v => `건물 레벨 합 ${v}`, now: S => others(S) + S.b.castle, at: steps([20, 35, 50, 65, 80, 90]), w: { token: 1 } },
+    hero: { t: v => `영웅 ${v}명 모으기`, now: S => Object.keys(S.h).length, at: steps([5, 7, 10]), w: { token: 2 } },
+    level: { t: v => `영웅 다섯 명 ${v}레벨`, now: S => syncLv(S), at: every(10), w: { token: 2 } },
+    star: { t: v => `별 모두 합쳐 ${v}개`, now: S => Object.values(S.h).reduce((a, h) => a + h.star, 0), at: steps([5, 10, 20, 30, 40, 50]), w: { soul: 5 } },
+    awake: { t: v => `한 영웅 각성 ${v}`, now: S => Math.max(0, ...Object.values(S.h).map(h => h.aw || 0)), at: steps([1, 6, 11, 16, 21]), w: { soul: 10 } },
+    tower: { t: v => `도깨비 탑 ${v}층`, now: S => S.tower, at: every(10), w: { token: 2 } },
+    pull: { t: v => `영웅 ${v}번 영입`, now: S => S.pulls, at: steps([30, 100, 200, 400, 700, 1000]), w: { token: 3 } },
+  };
+  const achs = S => Object.entries(ACH).map(([k, a]) => {
+    const v = a.now(S), got = S.ach[k] || 0; let n = got; while (a.at(n) !== undefined && v >= a.at(n)) n++;
+    const ready = n - got, to = a.at(ready ? n - 1 : got), end = to === undefined; return { k, ready, end, got, cur: end ? v : Math.min(v, to), max: end ? v : to, text: end ? `${a.t(a.at(got - 1))} (모두 달성)` : a.t(to), reward: Object.fromEntries(Object.entries(a.w).map(([r, x]) => [r, x * Math.max(1, ready)])) };
+  });
+  function claimAch(S, k) { const w = {}; for (const a of achs(S)) if (a.ready && (!k || a.k === k)) { for (const r in a.reward) w[r] = (w[r] || 0) + a.reward[r]; S.ach[a.k] = a.got + a.ready; } if (!Object.keys(w).length) return null; gain(S, w); return w; }
+
   // 기간 선물: 한 줄 추가하면 기간 안에 접속한 사람이 저장마다 한 번씩 받는다. 받은 기록은 S.gift[id]
   const GIFTS = [{ id: 'xmas2026', n: '크리스마스 선물', hi: '메리 크리스마스', token: 10, from: Date.parse('2026-12-23T00:00+09:00'), to: Date.parse('2027-01-01T00:00+09:00'), until: '12월 31일까지' },
     { id: 'newyear2027', n: '새해 선물', hi: '새해 복 많이 받으세요', token: 10, from: Date.parse('2027-01-01T00:00+09:00'), to: Date.parse('2027-01-08T00:00+09:00'), until: '1월 7일까지' }];
   const gift = (S, now) => GIFTS.find(g => now >= g.from && now < g.to && !S.gift?.[g.id]);
   function takeGift(S, now) { const g = gift(S, now); if (g) { (S.gift ??= {})[g.id] = 1; S.token += g.token; } return g; }
 
-  return { goals, claimGoals, lvOf, syncLv, synced, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
+  return { achs, claimAch, goals, claimGoals, lvOf, syncLv, synced, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
 })();
 if (typeof module !== 'undefined') module.exports = G;

@@ -4,7 +4,7 @@ function play(seed,hours,sess){const R=G.rng(seed);let now=0,S=G.newState(0),at=
  while(now<hours*3600e3){
   // sess: 접속 20분 / 휴식 100분 반복
   now+=20e3; if(sess&&(now%7200e3)>1200e3){now=Math.ceil(now/7200e3)*7200e3}
-  G.settle(S,now);while(G.claim(S));if(!G.quest(S))while(G.claimGoals(S));
+  G.settle(S,now);while(G.claim(S));if(!G.quest(S)){while(G.claimGoals(S));G.claimAch(S)}
   if(NC){G.claimDaily(S,now);for(const p in G.PLACES){G.collect(S,p,now);if(!S.exp[p]){const l=Object.keys(S.h).filter(i=>!S.team.includes(i)&&!G.away(S,i)).sort((a,b)=>(G.HEROES[b].c===G.PLACES[p].c)-(G.HEROES[a].c===G.PLACES[p].c));if(l[0]&&G.send(S,p,l[0],sess?1:4,now))G.count(S,now,'send')}}}
   if(now>=S.freeAt){S.token++;S.freeAt=now+T.free;G.count(S,now,'free')}
   while(S.token>0){S.token--;G.pull(S,R);G.count(S,now,'pull')}
