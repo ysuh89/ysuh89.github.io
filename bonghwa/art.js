@@ -12,7 +12,9 @@ const ART = (() => {
     seori: { c: '#8fc7e0', t: '#ffffff', hair: '#e9eef5', hat: 'long', w: 'spear', horse: '#eef3f7' },
     hani:  { c: '#7a4fa3', t: '#ffd9ee', hair: '#2c1a3a', hat: 'crown', w: 'bow' },
   };
+  L.byeol = { c: '#1f7a5c', t: '#fff4dc', hair: '#3a231c', hat: 'fur', w: 'flag', horse: '#9a6238' };
   const wpn = {
+    flag: '<path d="M68 112 82 4" stroke="#6b4426" stroke-width="4.500" stroke-linecap="round"/><path d="M82 6q13-7 27 1l-5 31q-13-7-26-1z" fill="#d8301f"/><path d="M97 3q6 0 12 4l-5 31q-6-3-12-4z" fill="#000" opacity=".16"/><path d="m94 11 2.800 6 6.500.6-5 4.300 1.600 6.400-5.900-3.400-5.700 3.200 1.500-6.400-4.900-4.300 6.500-.5z" fill="#ffd96b"/><circle cx="82" cy="3" r="3.500" fill="#ffd96b"/>',
     hammer: '<path d="M72 104 80 44" stroke="#6b4426" stroke-width="5" stroke-linecap="round"/><rect x="62" y="28" width="36" height="21" rx="5" fill="#a9764a"/><path d="M62 42h36v2a5 5 0 0 1-5 5H67a5 5 0 0 1-5-5z" fill="#7d5231"/><path d="M69 28v21M91 28v21" stroke="#5a3a22" stroke-width="3"/>',
     spear: '<path d="M66 112 90 22" stroke="#6b4426" stroke-width="4" stroke-linecap="round"/><path d="m92 4 7 18-9 8-7-12z" fill="#e6eef2"/><path d="m92 4-2 26-7-12z" fill="#a9bac4"/><path d="M84 30q-9 5-6 15 5-7 11-8z" fill="#e2452b"/>',
     bow: '<path d="M74 36q28 27 4 66" fill="none" stroke="#7b4a28" stroke-width="5" stroke-linecap="round"/><path d="M74 36 66 70l12 32" fill="none" stroke="#fff6dd" stroke-width="1.5"/><path d="M58 70h38" stroke="#e9dfc4" stroke-width="2.5"/><path d="m94 65 8 5-8 5z" fill="#dfe8ec"/>',
@@ -23,6 +25,7 @@ const ART = (() => {
     rock: '<path d="m70 52 4-16 14-7 14 9 1 14-12 9-14-1z" fill="#8f9296"/><path d="m103 52-12 9-14-1-7-8 18 1 14-15z" fill="#66696e"/>',
   };
   const hats = {
+    fur: '<path d="M20 52q-4-43 28-43t28 43l-8 7q1-23-20-23t-20 23z" fill="#c8281c"/><path d="M48 9q32 0 28 43l-8 7q1-23-12-23 0-18-8-27" fill="#8f1a12"/><path d="M24 56q-2-23 24-23t24 23" fill="none" stroke="#fff8ea" stroke-width="8" stroke-linecap="round"/><circle cx="48" cy="7" r="7" fill="#fff8ea"/><path d="M52 2a7 7 0 0 1-2 11q5-4 2-11" fill="#d9cbb0"/><path d="m48 17 2 4 4 .4-3 3 1 4-4-2-4 2 1-4-3-3 4-.4z" fill="#ffd96b"/>',
     band: '<path d="M25 38q22-10 45 0v6q-22-9-45 0z" fill="#f4ead0"/><path d="m27 40-12 4 3 7 11-7z" fill="#f4ead0"/>',
     jeon: '<ellipse cx="48" cy="33" rx="31" ry="8" fill="#23262b"/><path d="M31 33q0-23 17-23t17 23q-17 6-34 0" fill="#34393f"/><path d="M31 31q17 6 34 0v4q-17 6-34 0z" fill="#e2452b"/><path d="M48 10q8-12 19-7-8 2-12 11z" fill="#e2452b"/>',
     braid: '<path d="M25 44q-14 20-6 38 7-3 4-13 1-11 8-18z" fill="#251a1f"/><path d="m16 79 8 1 2 9-6-3-6 4z" fill="#e2452b"/><path d="M27 36q20-9 42 0" fill="none" stroke="#e2452b" stroke-width="4"/>',

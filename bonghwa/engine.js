@@ -19,7 +19,13 @@ const G = (() => {
     dan:   { n: '단야', r: 'SSR', c: 'inf', hp: 920, atk: 65.5, iv: 1.3, p: 0.96, u: { k: 'row',   n: '달구벼락',   m: 2.8, d: '앞줄의 적 모두를 달군 칼로 벱니다.' } },
     seori: { n: '서리', r: 'SSR', c: 'cav', hp: 740, atk: 75.5, iv: 1.1, p: 0.90, u: { k: 'nuke',  n: '서릿발 창',   m: 5.0, d: '체력이 가장 낮은 적을 꿰뚫습니다.' } },
     hani:  { n: '하늬', r: 'SSR', c: 'arc', hp: 660, atk: 79, iv: 1.2, p: 1.01, u: { k: 'all',   n: '별똥 화살비', m: 1.8, d: '모든 적에게 화살비를 내립니다.' } },
+    // from: 공개 시각. 그 전에는 영입에 나오지 않고 그림자로만 예고된다. 공개 뒤 3일은 같은 등급의 절반이 이 영웅이다
+    byeol: { n: '한별', r: 'SR',  c: 'cav', hp: 650, atk: 62.5, iv: 1.2, p: 0.98, from: Date.parse('2026-12-25T00:00+09:00'), u: { k: 'rally', n: '새벽 깃발', m: .35, d: '깃발을 올려 6초 동안 아군 모두의 공격력을 35% 높입니다.' } },
   };
+  const DAY = 864e5, UP_MS = 3 * DAY;
+  const released = (id, now = Date.now()) => !(HEROES[id].from > now);
+  const pickup = (now = Date.now()) => Object.keys(HEROES).find(k => HEROES[k].from <= now && now < HEROES[k].from + UP_MS);
+  const upcoming = (now = Date.now()) => Object.keys(HEROES).filter(k => !released(k, now)).sort((a, b) => HEROES[a].from - HEROES[b].from);
   const RATE = { R: 0.6, SR: 0.32, SSR: 0.08 }, PITY = 20;
   const STAR_COST = [1, 2, 3, 4, 5];
   // 별 5개를 채운 영웅의 남는 재료는 혼이 된다. 혼으로 다른 영웅의 별 재료를 사거나, 별 5개 영웅을 끝없이 각성시킨다
@@ -113,7 +119,7 @@ const G = (() => {
   const pw = d => Math.sqrt(d.hp * d.atk / d.iv) * 1.6;
   const power = (S, id) => Math.round(pw(HEROES[id]) * HEROES[id].p * mult(S, id));
   const teamPower = (S, t = S.team) => { const f = formOf(t); return Math.round(t.reduce((a, id) => a + (id ? power(S, id) : 0), 0) * Math.sqrt((1 + f.atk) * (1 + f.hp))); };
-  // 파견: 출전하지 않는 영웅을 보내 자원과 혼을 얻는다. 어울리는 병종이면 30% 더 얻는다
+  // 파견: 영웅을 보내 자원과 혼을 얻는다. 파견 간 영웅도 전투에는 그대로 나온다. 어울리는 병종이면 30% 더 얻는다
   const PLACES = { mine: { n: '버려진 광산', c: 'inf', res: ['wood', 'iron'] }, road: { n: '역참 길', c: 'cav', res: ['food', 'book'] }, shrine: { n: '달빛 사당', c: 'arc', soul: 1 } };
   const HOURS = { 1: 1, 4: 3.6, 8: 6.4 }, SOUL_H = { 1: 1, 4: 3, 8: 5 };       // 자주 보낼수록 시간당 조금 더 얻는다
   const EXP_AT = 3;
@@ -123,7 +129,7 @@ const G = (() => {
     const P = PLACES[p], d = HEROES[id], m = (P.c === d.c ? 1.3 : 1) * ({ R: 1, SR: 1.15, SSR: 1.3 })[d.r];
     return P.soul ? { soul: Math.round(SOUL_H[h] * m) } : Object.fromEntries(P.res.map(r => [r, Math.round(rate(S, r) * 60 * HOURS[h] * T.exp * m)]));
   }
-  function send(S, p, id, h, now) { if (!expOpen(S) || S.exp[p] || !S.h[id] || S.team.includes(id) || away(S, id) || !HOURS[h]) return false; S.exp[p] = { id, h, end: now + h * 3600e3 }; return true; }
+  function send(S, p, id, h, now) { if (!expOpen(S) || S.exp[p] || !S.h[id] || away(S, id) || !HOURS[h]) return false; S.exp[p] = { id, h, end: now + h * 3600e3 }; return true; }
   function collect(S, p, now) { const e = S.exp[p]; if (!e || e.end > now) return null; const w = expReward(S, p, e.id, e.h); delete S.exp[p]; S.n.back++; gain(S, w); return w; }
   const gain = (S, w) => { for (const k in w) if (k in S.res) S.res[k] += w[k]; else S[k] += w[k]; };
 
@@ -170,11 +176,11 @@ const G = (() => {
   function autoTeam(S, st) {                                         // 다음 적과의 상성까지 고려한 추천 편성
     const foes = st ? st.foes.map(f => f.c) : [];
     const val = id => power(S, id) * (1 + foes.reduce((a, c) => a + (BEATS[HEROES[id].c] === c ? .05 : BEATS[c] === HEROES[id].c ? -.05 : 0), 0));
-    const best = Object.keys(S.h).filter(id => !away(S, id)).sort((a, b) => val(b) - val(a)).slice(0, 5).sort((a, b) => stat(S, b).hp - stat(S, a).hp);
+    const best = Object.keys(S.h).sort((a, b) => val(b) - val(a)).slice(0, 5).sort((a, b) => stat(S, b).hp - stat(S, a).hp);
     S.team = [0, 1, 2, 3, 4].map(i => best[i] || null);
   }
 
-  function pull(S, rnd) {
+  function pull(S, rnd, now = Date.now()) {
     S.pulls++; S.pity++;
     let r, id;
     const lack = ['yeon', 'muso'].filter(k => !S.h[k]);
@@ -182,7 +188,8 @@ const G = (() => {
     else {
       const x = rnd();
       r = S.pity >= PITY || x < RATE.SSR ? 'SSR' : x < RATE.SSR + RATE.SR ? 'SR' : 'R';
-      const l = Object.keys(HEROES).filter(k => HEROES[k].r === r); id = l[Math.floor(rnd() * l.length)];
+      const l = Object.keys(HEROES).filter(k => HEROES[k].r === r && released(k, now)), up = pickup(now);
+      id = up && HEROES[up].r === r && rnd() < .5 ? up : l[Math.floor(rnd() * l.length)];
     }
     if (HEROES[id].r === 'SSR') S.pity = 0;
     const isNew = !S.h[id]; let soul = 0;
@@ -218,7 +225,7 @@ const G = (() => {
   // 전투: step(dt)이 그 사이 일어난 일(ev)을 돌려준다
   function battle(A, B, seed, auto = true) {
     const R = rng(seed), us = [];
-    const add = (d, side, slot) => us.push({ i: us.length, d, side, slot, row: slot < 2 ? 0 : 1, c: d.c, max: d.hp, hp: d.hp, atk: d.atk, cd: .4 + R() * d.iv, rage: d.tier > 2 ? T.rage0 : 0, stun: 0, sh: 0, dmg: 0 });
+    const add = (d, side, slot) => us.push({ i: us.length, d, side, slot, row: slot < 2 ? 0 : 1, c: d.c, max: d.hp, hp: d.hp, atk: d.atk, cd: .4 + R() * d.iv, rage: d.tier > 2 ? T.rage0 : 0, stun: 0, sh: 0, up: 0, upT: 0, dmg: 0 });
     A.forEach((d, i) => d && add(d, 0, i)); B.forEach((d, i) => d && add(d, 1, i));
     const o = { us, t: 0, over: false, win: false, auto };
     let ev = [];
@@ -228,7 +235,7 @@ const G = (() => {
     function hit(a, b, m, ult) {
       if (!b || b.hp <= 0) return 0;
       const adv = BEATS[a.c] === b.c ? 1 : BEATS[b.c] === a.c ? -1 : 0, crit = R() < .12;
-      let v = a.atk * m * (adv > 0 ? ADV : adv < 0 ? DIS : 1) * (.92 + R() * .16) * (crit ? 1.5 : 1) * (a.d.fury && o.t >= T.fury ? 2 : 1), wall = b.d.wall && b.row === 0 && ult !== 2;
+      let v = a.atk * m * (adv > 0 ? ADV : adv < 0 ? DIS : 1) * (.92 + R() * .16) * (crit ? 1.5 : 1) * (a.d.fury && o.t >= T.fury ? 2 : 1) * (a.upT > 0 ? 1 + a.up : 1), wall = b.d.wall && b.row === 0 && ult !== 2;
       if (wall) v *= .4;
       a.dmg += v; const s = Math.min(b.sh, v); b.sh -= s; b.hp -= v - s;
       b.rage = Math.min(100, b.rage + v / b.max * 60);
@@ -247,6 +254,7 @@ const G = (() => {
       else if (u.k === 'snipe') hit(a, l.find(x => x.d.sha) || [...l].sort((x, y) => y.atk - x.atk)[0], m, 1);
       else if (u.k === 'drain') { const v = hit(a, pick(front(e)), m, 1); a.hp = Math.min(a.max, a.hp + v / 2); ev.push({ k: 'heal', b: a.i, v: v / 2 }); }
       else if (u.k === 'heal') live(a.side).forEach(b => { const v = Math.min(b.max - b.hp, a.atk * m); b.hp += v; ev.push({ k: 'heal', b: b.i, v }); });
+      else if (u.k === 'rally') live(a.side).forEach(b => { b.up = m; b.upT = 6; ev.push({ k: 'rally', b: b.i }); });
       else if (u.k === 'shield') live(a.side).forEach(b => { b.sh = Math.max(b.sh, a.atk * m); ev.push({ k: 'shield', b: b.i }); });
     }
     o.cast = i => { const a = us[i]; if (a.hp > 0 && a.rage >= 100 && !a.stun && !o.over) { a.want = true; } };
@@ -255,6 +263,7 @@ const G = (() => {
       if (o.t >= T.fury && o.t - dt < T.fury && live(1).some(u => u.d.fury)) ev.push({ k: 'fury' });
       for (const a of us) {
         if (a.hp <= 0) continue;
+        if (a.upT > 0) a.upT -= dt;
         if (a.stun > 0) { a.stun = Math.max(0, a.stun - dt); continue; }
         if (a.rage >= 100 && (a.side === 1 || o.auto || a.want)) { a.want = false; ult(a); a.cd = Math.max(a.cd, .5); continue; }
         a.cd -= dt;
@@ -332,6 +341,6 @@ const G = (() => {
   const gift = (S, now) => GIFTS.find(g => now >= g.from && now < g.to && !S.gift?.[g.id]);
   function takeGift(S, now) { const g = gift(S, now); if (g) { (S.gift ??= {})[g.id] = 1; S.token += g.token; } return g; }
 
-  return { achs, claimAch, goals, claimGoals, lvOf, syncLv, ahead, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
+  return { released, pickup, upcoming, UP_MS, achs, claimAch, goals, claimGoals, lvOf, syncLv, ahead, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
 })();
 if (typeof module !== 'undefined') module.exports = G;
