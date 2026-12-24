@@ -53,6 +53,8 @@ const giftCard = () => { const g = G.gift(S, Date.now()); return g ? `<button cl
 let told = '';
 function giftNews() {
   if (GA) return;
+  if (clash && !B && $('#dlg').hidden) return clashDlg();
+  if (C.code && C.rev && !C.told && S.stage > 2 && !B && $('#dlg').hidden) { C.told = 1; keepC(); return dlg(`<h2>기록이 안전해졌어요</h2><p style="margin:10px 0">이제 클라우드에도 자동으로 저장됩니다. 폰을 바꾸거나 방문 기록을 지워도 이 코드로 이어할 수 있어요.</p>${codeBox()}<p class="note">가입이 없어 코드를 잃으면 찾아드릴 수 없습니다. 이 화면을 캡처해 두세요. 설정에서 다시 볼 수 있습니다.</p><div class="two"><button class="btn alt" data-a="c-copy">코드 복사</button><button class="btn" data-a="close">캡처했어요</button></div>`); }
   const nh = G.pickup(); if (nh && S.seenH !== nh && S.pulls && !B && $('#dlg').hidden) { S.seenH = nh; save(); const h = H[nh]; return dlg(`<h2>새 영웅이 왔어요</h2><div class="top2" style="margin-top:12px"><div class="port ${h.r}">${ART.hero(nh)}</div><div><h2>${h.n}</h2><p>${mark(h.c)} ${h.r} ${CLS[h.c]}</p><h3 style="margin-top:8px">${h.u.n}</h3><p style="color:var(--sub)">${h.u.d}</p></div></div><p>${md(h.from + G.UP_MS - 1)}까지 더 잘 나옵니다.</p><div class="two"><button class="btn alt" data-a="close">닫기</button><button class="btn" data-a="to-pull">영입하러 가기</button></div>`); }
   if (S.an && !B && $('#dlg').hidden && !G.quest(S)) { delete S.an; save(); const n = G.achs(S).reduce((x, a) => x + a.ready, 0); if (n) return dlg(`<h2>업적이 생겼어요</h2><p style="margin:10px 0">지금까지 이룬 것도 모두 인정됩니다. 받을 수 있는 업적이 ${n}개 있습니다.</p><div class="two"><button class="btn alt" data-a="close">나중에</button><button class="btn" data-a="to-ach">받으러 가기</button></div>`); }
   if (S.owed && !B && $('#dlg').hidden) { const n = S.owed; delete S.owed; save(); return dlg(`<h2>못 받은 영입패를 드려요</h2><p style="margin:10px 0">이미 지나간 단계 돌파 임무 중 받지 않은 ${n}개의 보상으로 영입패 ${n}장을 넣어드렸습니다.</p><div class="two"><button class="btn alt" data-a="close">닫기</button><button class="btn" data-a="to-pull">영입하러 가기</button></div>`); }
@@ -73,7 +75,7 @@ const SPOT = [[41, 66], [39, 97], [10, 52], [24, 76], [9, 99]], josa = n => (n.a
 const V = {
   land() {
     const q = G.quest(S), n = pending() - (q?.done ? 1 : 0);
-    return giftCard() + (q ? `<button class="quest ${q.done ? 'done' : ''}" data-a="quest"><b>${q.t}<small>${q.done ? '눌러서 보상 받기' : '지금 할 일'}</small></b>${ic('token')} 1</button>` : '')
+    return giftCard() + (cloudOn && !S.stage && !S.pulls ? '<button class="btn alt" style="width:100%;margin-bottom:10px" data-a="c-open">하던 기록 이어하기</button>' : '') + (q ? `<button class="quest ${q.done ? 'done' : ''}" data-a="quest"><b>${q.t}<small>${q.done ? '눌러서 보상 받기' : '지금 할 일'}</small></b>${ic('token')} 1</button>` : '')
       + (n > 0 ? `<button class="rbar" data-tab="day">받을 보상 <b>${n}개</b><u>받으러 가기</u></button>` : '') + rows();
   },
 };
@@ -201,7 +203,7 @@ addEventListener('pointermove', e => { if (!drag || e.pointerId !== drag.id) ret
   if (!drag.on) { drag.on = true; drag.b.classList.add('drag'); drag.b.parentNode.classList.add('pick'); }
   drag.b.style.translate = `${x}px ${y}px`; const o = under(e); document.querySelectorAll('.spot.over').forEach(q => q.classList.remove('over')); o?.closest('.spot')?.classList.add('over'); });
 const drop = e => { if (!drag || e.pointerId !== drag.id) return; const d = drag, o = d.on && e.type === 'pointerup' ? under(e) : null; drag = null; if (!d.on) return;
-  noClick = Date.now(); held = null; const t = o?.closest('.spot'); if (t) swap(d.i, +t.dataset.i); else if (o && !o.closest('.board')) { if (S.team.filter(Boolean).length < 2) toast('한 명은 남겨야 합니다'); else S.team[d.i] = null; } render(true); save(); };
+  noClick = Date.now(); held = null; const t = o?.closest('.spot'); if (t) swap(d.i, +t.dataset.i); else if (o && !o.closest('.board')) { if (S.team.filter(Boolean).length < 2) toast('한 명은 남겨야 합니다'); else S.team[d.i] = null; } render(true); save(); touch(); };
 addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
 
 /* 전투 화면 */
@@ -348,17 +350,17 @@ const act = {
   pull(d) { const n = +d.n; if (S.token < n) return toast('영입패가 부족합니다'); S.token -= n; G.count(S, Date.now(), 'pull', n); const g = [...Array(n)].map(() => G.pull(S, Math.random));
     gacha(g); },
   copy() { const v = $('#code').value; navigator.clipboard?.writeText(v).then(() => toast('복사했습니다'), () => { $('#code').select(); toast('코드를 길게 눌러 복사하세요'); }); },
-  load() { try { const d = JSON.parse(decodeURIComponent(escape(atob($('#code').value.trim())))); if (!valid(d)) throw 0; G.migrate(d); S = d; const at = Date.now(); S.last = Math.min(S.last, at); S.freeAt = Math.min(S.freeAt, at + G.T.free); save(); close(); toast('불러왔습니다'); } catch { toast('저장 코드가 올바르지 않습니다'); } },
-  reset() { dlg('<h2>처음부터 다시 할까요?</h2><p style="margin:10px 0">지금까지 키운 성과 영웅이 모두 사라지고 되돌릴 수 없습니다.</p><div class="two"><button class="btn alt" data-a="close">그대로 두기</button><button class="btn" data-a="reset2">모두 지우기</button></div>'); },
-  reset2() { S = G.newState(Date.now()); save(); close(); go('land'); },
+  load() { try { const d = JSON.parse(decodeURIComponent(escape(atob($('#code').value.trim())))); if (!valid(d) || !clean(d)) throw 0; close(); adopt(d); toast('불러왔습니다'); } catch { toast('저장 코드가 올바르지 않습니다'); } },
+  reset() { dlg(`<h2>처음부터 다시 할까요?</h2><p style="margin:10px 0">지금까지 키운 성과 영웅이 모두 사라집니다.${cloudOn && C.code ? ` 지금 기록은 코드 <b>${showCode(C.code)}</b>로 클라우드에 남으니, 적어 두면 나중에 되살릴 수 있습니다.` : ' 되돌릴 수 없습니다.'}</p><div class="two"><button class="btn alt" data-a="close">그대로 두기</button><button class="btn" data-a="reset2">모두 지우기</button></div>`); },
+  async reset2() { if (C.code) await cloudSave(); C = {}; clash = null; keepC(); S = G.newState(Date.now()); save(); close(); go('land'); },
 };
 addEventListener('click', e => {
   if (Date.now() - noClick < 60) return;                               // 끌어 놓은 직후의 눌림은 무시
   const t = e.target.closest('[data-tab]'); if (t && t.id !== 'app') return go(t.dataset.tab);
   const b = e.target.closest('#scene [data-b]'); if (b) { sel = b.dataset.b; tab = 'land'; render(); return $('#b-' + sel)?.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }); }
-  if (e.target.closest('#gear')) return dlg(`<h2>설정</h2><p style="margin:10px 0 0">이 브라우저에 자동 저장됩니다. 다른 기기로 옮기려면 코드를 복사해 그 기기에 붙여 넣으세요. 지금 버전은 ${VER}입니다.</p><textarea id="code" aria-label="저장 코드">${btoa(unescape(encodeURIComponent(JSON.stringify(S))))}</textarea><button class="btn alt" style="width:100%" data-a="snd">${S.snd === false ? '소리 꺼짐' : '소리 켜짐'}</button><div class="two"><button class="btn" data-a="copy">코드 복사</button><button class="btn alt" data-a="load">코드 불러오기</button><button class="btn alt" data-a="reset">처음부터 다시</button><button class="btn alt" data-a="close">닫기</button></div>`);
+  if (e.target.closest('#gear')) return setDlg();
   const a = e.target.closest('[data-a]'); if (!a) { if (e.target.id === 'dlg' && !B) close(); return; }
-  G.settle(S, Date.now()); act[a.dataset.a](a.dataset); if (!B) { render(); save(); }
+  G.settle(S, Date.now()); act[a.dataset.a](a.dataset); if (!/^(close|copy|snd|c-.*)$/.test(a.dataset.a)) touch(); if (!B) { render(); save(); }
 });
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#dlg').hidden && !B) close(); });
 
@@ -366,6 +368,58 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#dlg').hidden &
 const VER = +(document.querySelector('script[src*="ui.js"]')?.src.match(/v=(\d+)/)?.[1] || 0); let asked = 0;
 async function newer() { if (Date.now() - asked < 6e4) return; asked = Date.now(); try { const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), v = +(t.match(/ui\.js\?v=(\d+)/)?.[1] || 0); if (v > VER) $('#upd').hidden = false; } catch {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) newer(); });
+/* 클라우드 저장: 가입 없이 이어하기 코드(12자)로 구분한다. 브라우저 저장은 그대로 두고 서버에 한 벌을 더 둔다.
+   서버에는 코드의 해시만 남으므로 코드를 잃으면 찾아줄 수 없다 */
+const CK = 'bonghwa-cloud', AB = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', EVERY = 5 * 60e3;
+let C = {}, cloudOn = location.hostname === 'ysuh89.github.io', cBusy = false, clash = null, cErr = false;
+try { C = JSON.parse(localStorage.getItem(CK)) || {}; if (localStorage.getItem('bonghwa-cloud-test')) cloudOn = true; } catch {}
+const keepC = () => { try { localStorage.setItem(CK, JSON.stringify(C)); } catch {} };
+const showCode = c => c.replace(/(.{4})(?=.)/g, '$1-'), readCode = t => t.toUpperCase().replace(/[^0-9A-Z]/g, '');
+const makeCode = () => [...crypto.getRandomValues(new Uint8Array(12))].map(x => AB[x & 31]).join('');
+async function rpc(fn, body, keepalive) { const x = await fetch('https://jftjdzrhuxvqbxsnuxky.supabase.co/rest/v1/rpc/bonghwa_' + fn, { method: 'POST', keepalive, headers: { apikey: 'sb_publishable_nvYsR8i-ONL2Mhdk9sbF-w_iziMiSvd', 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); if (!x.ok) throw new Error(x.status); return x.json(); }
+// 밖에서 온 기록은 화면에 그대로 그려지므로 글자가 이름·숫자뿐인지 확인한다
+const clean = v => typeof v === 'string' ? /^[\w가-힣 -]{0,24}$/.test(v) : v && typeof v === 'object' ? Object.entries(v).every(([k, x]) => clean(k) && clean(x)) : v === null || typeof v === 'boolean' || Number.isFinite(v);
+function adopt(d) { G.migrate(d); S = d; const at = Date.now(); S.last = Math.min(S.last, at); S.freeAt = Math.min(S.freeAt, at + G.T.free); G.settle(S, at); held = null; save(); render('top'); }
+const touch = () => { if (cloudOn && !C.dirty) { C.dirty = 1; keepC(); } };
+async function cloudSave(leaving) {
+  if (!cloudOn || cBusy || clash || S.stage < 1 || !(C.dirty || !C.code)) return false;
+  const c = C;                                                       // 저장하는 사이 코드가 바뀌어도 결과가 새 코드에 섞이지 않게 잡아 둔다
+  cBusy = true; if (!c.code) { c.code = makeCode(); c.rev = 0; } c.sent = S.last; c.dirty = 0; keepC();
+  try {
+    let x = await rpc('save', { p_code: c.code, p_data: S, p_rev: c.rev }, leaving);
+    if (x.conflict && x.data.last === c.was) x = await rpc('save', { p_code: c.code, p_data: S, p_rev: x.rev });   // 화면을 닫으며 보낸 내 기록이라 답을 못 받았던 경우
+    if (x.conflict && x.data.last !== c.sent) { c.dirty = 1; if (c === C) clash = x; return false; }
+    if (x.error || x.wait) { c.dirty = 1; cErr = !!x.error; return false; }
+    c.rev = x.rev; c.at = Date.now(); c.was = c.sent; cErr = false; return true;
+  } catch { c.dirty = 1; c.was = c.sent; cErr = true; return false; } finally { cBusy = false; keepC(); }
+}
+async function cloudCheck() {                                          // 켤 때: 다른 기기에서 더 진행했으면 가져온다
+  if (!cloudOn || !C.code) return cloudSave();
+  try { const x = await rpc('load', { p_code: C.code }); if (!x) { C.rev = 0; C.dirty = 1; return cloudSave(); }
+    if (x.rev === C.rev) return cloudSave(); if (x.data.last === C.sent || x.data.last === C.was) { C.rev = x.rev; keepC(); return cloudSave(); }
+    if (!valid(x.data) || !clean(x.data)) return; if (!C.dirty && !B && !GA) { C.rev = x.rev; C.was = x.data.last; C.at = Date.now(); keepC(); adopt(x.data); toast('다른 기기에서 하던 기록을 이어왔습니다'); } else clash = x;
+  } catch { cErr = true; }
+}
+const sum = d => `${d.stage}단계 돌파, 영웅 ${Object.keys(d.h).length}명, 본성 ${d.b.castle}레벨`, ago = t => { const m = Math.floor((Date.now() - t) / 6e4); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${m / 60 | 0}시간 전` : `${m / 1440 | 0}일 전`; };
+function clashDlg() { dlg(`<h2>어느 기록으로 이어할까요?</h2><p class="note" style="margin:8px 0">다른 기기에서도 같은 코드로 진행했습니다. 고르지 않은 기록은 사라집니다.</p><div class="pickc"><button data-a="c-cloud"><b>클라우드 기록</b>${sum(clash.data)}<small>${ago(Date.parse(clash.at))} 저장</small></button><button data-a="c-mine"><b>이 기기 기록</b>${sum(S)}<small>지금</small></button></div>`); }
+const codeBox = () => `<div class="codeb"><span>이어하기 코드</span><b>${showCode(C.code)}</b></div>`;
+function setDlg() {
+  const cl = cloudOn ? `${C.code ? `${codeBox()}<p class="note">${cErr ? '지금은 클라우드에 연결할 수 없습니다. 이 브라우저에는 저장되고 있습니다.' : `클라우드에 자동으로 저장됩니다.${C.at ? ` 마지막 저장은 ${ago(C.at)}입니다.` : ''}`} 코드를 잃으면 찾아드릴 수 없으니 화면을 캡처해 두세요.</p><div class="two"><button class="btn" data-a="c-copy">코드 복사</button><button class="btn alt" data-a="c-now">지금 저장</button></div>` : '<p class="note">1단계를 돌파하면 이어하기 코드가 만들어집니다.</p>'}<button class="btn alt" style="width:100%;margin-top:8px" data-a="c-open">다른 기기 기록 이어하기</button>` : '';
+  dlg(`<h2>설정</h2>${cl}<button class="btn alt" style="width:100%;margin-top:8px" data-a="snd">${S.snd === false ? '소리 꺼짐' : '소리 켜짐'}</button><details class="bk2"><summary>글자로 백업하기</summary><p class="note">인터넷 없이 옮길 때 쓰세요. 복사한 글자를 다른 기기의 같은 칸에 붙여 넣으면 됩니다.</p><textarea id="code" aria-label="백업 글자">${btoa(unescape(encodeURIComponent(JSON.stringify(S))))}</textarea><div class="two"><button class="btn alt" data-a="copy">글자 복사</button><button class="btn alt" data-a="load">글자 불러오기</button></div></details><div class="two"><button class="btn alt" data-a="reset">처음부터 다시</button><button class="btn" data-a="close">닫기</button></div><p class="note" style="text-align:center;margin-top:8px">버전 ${VER}</p>`);
+}
+Object.assign(act, {
+  'c-open'() { dlg(`<h2>하던 기록 이어하기</h2><p style="margin:8px 0">다른 기기의 설정에 있는 이어하기 코드를 입력하세요.</p><input id="cin" class="cin" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="16" placeholder="ABCD-EFGH-JKLM" aria-label="이어하기 코드"><div class="two"><button class="btn alt" data-a="close">취소</button><button class="btn" data-a="c-find">찾기</button></div>`); $('#cin').focus(); },
+  async 'c-find'() { const c = readCode($('#cin').value); if (!/^[2-9A-HJ-NP-Z]{12}$/.test(c)) return toast('코드는 12자입니다. 다시 확인해 주세요'); if (c === C.code) return toast('이 기기에서 쓰고 있는 코드입니다'); toast('찾는 중입니다'); let x; try { x = await rpc('load', { p_code: c }); } catch { return toast('연결하지 못했습니다. 잠시 뒤 다시 해 주세요'); }
+    if (!x || !valid(x.data) || !clean(x.data)) return toast('기록을 찾지 못했습니다. 코드를 확인해 주세요'); found = { c, x };
+    dlg(`<h2>이 기록으로 이어할까요?</h2><p style="margin:10px 0"><b>${sum(x.data)}</b><br>${ago(Date.parse(x.at))} 저장</p>${S.stage && C.code ? `<p class="note">지금 이 기기의 기록은 코드 ${showCode(C.code)}로 클라우드에 남습니다.</p>` : ''}<div class="two"><button class="btn alt" data-a="close">취소</button><button class="btn" data-a="c-take">이어하기</button></div>`); },
+  async 'c-take'() { const f = found; if (!f) return; found = null; if (S.stage && C.code) await cloudSave(); C = { code: f.c, rev: f.x.rev, at: Date.now(), was: f.x.data.last, sent: f.x.data.last, told: 1 }; clash = null; cErr = false; keepC(); close(); adopt(f.x.data); toast('기록을 이어왔습니다'); },
+  'c-copy'() { navigator.clipboard?.writeText(showCode(C.code)).then(() => toast('코드를 복사했습니다'), () => toast('복사하지 못했습니다. 화면을 캡처해 주세요')); },
+  async 'c-now'() { C.dirty = 1; const ok = await cloudSave(); toast(ok ? '클라우드에 저장했습니다' : clash ? '다른 기기의 기록과 달라 확인이 필요합니다' : '방금 저장했거나 연결되지 않습니다'); if (!$('#dlg').hidden && !clash) setDlg(); },
+  'c-cloud'() { const x = clash; clash = null; if (!valid(x.data) || !clean(x.data)) { close(); return toast('클라우드 기록을 읽을 수 없습니다'); } C.rev = x.rev; C.was = x.data.last; C.dirty = 0; keepC(); close(); adopt(x.data); toast('클라우드 기록으로 이어갑니다'); },
+  'c-mine'() { C.rev = clash.rev; clash = null; C.dirty = 1; keepC(); close(); cloudSave(); toast('이 기기 기록으로 이어갑니다'); },
+});
+let found = null;
+document.addEventListener('visibilitychange', () => { if (document.hidden) cloudSave(true); });
 function start(d) {
   newer();
   let s = null; try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
@@ -374,8 +428,8 @@ function start(d) {
   SFX.set(S.snd !== false); render(); save(); addEventListener('resize', fit);
   if (away > 5 * 60e3) dlg(`<h2>다녀오셨어요</h2><p style="margin:8px 0">${dur(Math.min(away, G.T.offline))} 동안 모은 자원입니다. 최대 8시간까지 쌓입니다.</p><div class="rew">${list(Object.fromEntries(Object.keys(RES).map(r => [r, S.res[r] - was[r]])))}</div>${Object.values(S.exp).some(e => e.end <= now) ? '<p>파견 간 영웅이 돌아왔습니다. 할 일에서 보상을 받으세요.</p>' : ''}${done.length ? `<p>공사 완료: ${done.map(i => BLD[i].n).join(', ')}</p>` : ''}<button class="btn" style="width:100%;margin-top:10px" data-a="close">확인</button>`);
   if (soul0) toast(`남아 있던 별 재료가 혼 ${soul0}개로 바뀌었습니다`);
-  giftNews();
-  setInterval(() => { giftNews(); const x = G.settle(S, Date.now()); if (x.length && !B && !GA) SFX.play('done'); if (x.length && !B) toast(x.map(i => `${BLD[i].n} ${S.b[i]}레벨 완성`).join(', ')); if (!B) render(); save(); }, 1000);
+  giftNews(); cloudCheck(); let tick = 0;
+  setInterval(() => { if (++tick % 20 === 0 && !document.hidden && Date.now() - (C.at || 0) > EVERY) cloudSave(); giftNews(); const x = G.settle(S, Date.now()); if (x.length && !B && !GA) SFX.play('done'); if (x.length && !B) toast(x.map(i => `${BLD[i].n} ${S.b[i]}레벨 완성`).join(', ')); if (!B) render(); save(); }, 1000);
 }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ s: S, tab }));
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
