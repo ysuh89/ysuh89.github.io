@@ -19,7 +19,9 @@ const mark = c => `<span class="mk" title="${CLS[c]}">${ART.mark(c)}</span>`;
 const byPower = l => l.sort((a, b) => G.power(S, b) - G.power(S, a)), idle = () => byPower(Object.keys(S.h).filter(i => !G.away(S, i)));   // 파견 보낼 수 있는 영웅
 const md = t => { const d = new Date(t); return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
 
-const canHero = id => { const h = S.h[id]; return h && ((h.star < 5 && h.dup >= G.STAR_COST[h.star]) || (h.star >= 5 && S.soul >= G.awCost(h)) || (S.team.includes(id) && G.lvOf(S, id) < G.cap(S) && G.can(S, G.lvCost(G.lvOf(S, id))))); };
+// 노란 점은 놓치면 아까운 것에만: 별·각성, 놀고 있는 일꾼, 다섯 명을 한 번에 올릴 자원, 아무도 안 보낸 파견, 10명 영입
+const canHero = id => { const h = S.h[id]; return h && ((h.star < 5 && h.dup >= G.STAR_COST[h.star]) || (h.star >= 5 && S.soul >= G.awCost(h))); };
+const canSync = () => { const lv = G.syncLv(S), c = G.lvCost(lv), n = Math.min(5, Object.keys(S.h).length) - G.ahead(S); return lv < G.cap(S) && Object.keys(c).every(k => S.res[k] >= c[k] * n); };
 // 지금 받을 수 있는 보상의 수와 한꺼번에 받기. 보상은 모두 '할 일' 화면에서 받는다
 const back = now => Object.keys(G.PLACES).filter(p => S.exp[p]?.end <= now);
 function pending() {
@@ -37,7 +39,7 @@ function claimAll() {
 function top() {
   $('#res').innerHTML = Object.keys(RES).map(r => `<div title="${RES[r]}" aria-label="${RES[r]} ${fmt(S.res[r])}">${ic(r)}<span class="num">${fmt(S.res[r])}<small>+${fmt(G.rate(S, r))}/분</small></span></div>`).join('');
   $('#tok').innerHTML = `${ic('token')} 영입패 ${S.token}`;
-  const now = Date.now(), rw = pending(), dot = { land: Object.keys(BLD).some(i => !G.block(S, i)), hero: Object.keys(S.h).some(canHero), war: G.expOpen(S) && Object.keys(G.PLACES).some(p => !S.exp[p]) && idle().length > 0, pull: S.token > 0 };
+  const now = Date.now(), rw = pending(), dot = { land: !S.q.length && Object.keys(BLD).some(i => !G.block(S, i)), hero: Object.keys(S.h).some(canHero) || canSync(), war: G.expOpen(S) && !Object.keys(S.exp).length, pull: S.token > 9 };
   const n = [['land', '영지'], ['hero', '영웅'], ['war', '출정'], ['day', '할 일'], ['pull', '영입']].map(([k, t]) => `<button data-tab="${k}" aria-current="${tab === k}" class="${dot[k] && tab !== k ? 'dot' : ''}">${ic(k)}${t}${k === 'day' && rw ? `<em class="nb">${rw > 99 ? '99+' : rw}</em>` : ''}</button>`).join('');
   if ($('#nav').dataset.h !== n) { $('#nav').innerHTML = n; $('#nav').dataset.h = n; }
 }
@@ -45,7 +47,7 @@ function scene() {
   const k = JSON.stringify(S.b); if (k !== drawn) { $('#scene').innerHTML = ART.land(S.b); drawn = k; fit(); }
   document.querySelectorAll('#scene [data-b]').forEach(g => { g.classList.toggle('on', g.dataset.b === sel); g.classList.toggle('up', S.q.some(j => j.id === g.dataset.b)); });
 }
-const gain = id => { const b = BLD[id], l = S.b[id]; return b.res ? `분당 ${fmt(G.rate(S, b.res))} → ${fmt(G.rate(S, b.res) * G.T.prodG)}` : id === 'camp' ? `능력치 +${Math.round((l - 1) * 6)}% → +${l * 6}%` : `영웅 최고 레벨 ${l * 5} → ${l * 5 + 5}` + (l === 4 ? ', 일꾼 2명' : ''); };
+
 const fit = () => { const e = $('#scene'), v = e.firstElementChild; v?.setAttribute('preserveAspectRatio', 'xMidYMax ' + (e.clientWidth / e.clientHeight < 400 / 350 ? 'meet' : 'slice')); };
 const BOX = `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 20h36v24H6z" fill="#fbf3df"/><path d="M27 20h15v24H27z" fill="#e3d3ae"/><path d="M3 13h42v9H3z" fill="#fffaf0"/><path d="M20 13h8v31h-8z" fill="#1f7a5c"/><path d="M24 13Q8 13 11 5q6-5 13 8 7-13 13-8 3 8-13 8" fill="none" stroke="#1f7a5c" stroke-width="4"/></svg>`;
 const giftCard = () => { const g = G.gift(S, Date.now()); return g ? `<button class="gift" data-a="gift">${BOX}<b>${g.n}<small>${g.until} 한 번 받을 수 있어요</small></b><span>${ic('token')} ${g.token}장 받기</span></button>` : ''; };
@@ -71,6 +73,29 @@ const domOf = l => { const n = c => l.filter(f => f.c === c).length, k = Object.
 const edge = (id, dom) => BEATS[H[id].c] === dom ? '<em class="up">유리</em>' : BEATS[dom] === H[id].c ? '<em class="dn">불리</em>' : '';
 const chips = (ids, on, act, dom, sel) => `<div class="cards tc">${ids.map(id => { return `<button class="hc ${rar(id)}${acls(id)}${on.includes(id) ? ' in' : ''}${sel === id ? ' sel' : ''}" data-a="${act}" data-id="${id}" aria-label="${H[id].n} ${CLS[H[id].c]}" aria-pressed="${on.includes(id)}">${pic(id, 1)}${mark(H[id].c)}<b>${H[id].n} ${G.lvOf(S, id)}</b>${edge(id, dom)}</button>`; }).join('')}</div>`;
 const hint = st => { if (st.n < 10) return '적의 병종에 강한 영웅을 늘리고, 영웅 레벨과 병영을 올려 보세요.'; if (st.n === 10) return st.foes[0].tip; const ans = Object.keys(BEATS).find(x => BEATS[x] === st.dom); return `${G.TRAITS[st.trait]?.tip || (st.boss ? st.foes[0].tip : '')}${st.trait === 'raid' && G.released('bau') ? ' 바우의 도발도 통합니다.' : ''} ${CLS[st.dom]}이 많으니 ${CLS[ans]} 위주로 짜 보세요.`; };
+// 이기기 어려울 때 바로 할 수 있는 일을 찾는다. 교체는 실제 전투를 돌려 보고 나아지는 것만 권한다
+const score = (us, foes) => { let v = 0; for (let i = 0; i < 8; i++) { const b = G.battle(us, foes, i * 7919 + 13).run(), sum = k => b.us.reduce((a, u) => a + (u.side === k ? Math.max(0, u.hp) / u.max : 0), 0); v += (b.win ? 1 : 0) + sum(0) / 5 - sum(1) / foes.length; } return v / 8; };
+let tipK = '', tipV = null, tipT = 0;
+function think(st) {
+  const base = score(G.army(S), st.foes), rest = byPower(Object.keys(S.h).filter(i => !S.team.includes(i))).slice(0, 6); let best = null;
+  for (const id of rest) for (let i = 0; i < 5; i++) { const t = [...S.team]; t[i] = id; const v = score(G.units(S, t), st.foes); if (v > base + .06 && (!best || v > best.v)) best = { v, id, i }; }
+  return { swap: best, need: needLv(G.army(S), st.foes) };
+}
+const needLv = (us, foes) => [1, 2, 3, 5, 8, 12].find(n => { const k = G.T.lvG ** n; return G.odds(us.map(u => u && { ...u, hp: u.hp * k, atk: u.atk * k }), foes, 12) >= .6; });
+const tipKey = st => st.n + JSON.stringify(S.team.map(i => i && [i, G.power(S, i)])) + Object.keys(S.h).length;
+function tips(st, team, now) {
+  const L = [], k = tipKey(st), mine = team.filter(Boolean);
+  if (!st.tower) { if (tipK === k) { if (tipV.swap) { const w = tipV.swap, o = S.team[w.i]; L.push({ k: 'swap', id: w.id, i: w.i, t: o ? `${H[o].n} 대신 ${H[w.id].n}` : `${H[w.id].n} 넣기` }); } }
+    else if (now) { tipK = k; tipV = think(st); return tips(st, team); } else if (!tipT) tipT = setTimeout(() => { tipT = 0; if (B || drag) return; const s2 = G.stage(S.stage + 1); tipV = think(s2); tipK = tipKey(s2); render(); }, 60); }
+  const up = byPower(mine.filter(canHero))[0]; if (up) L.push({ k: 'hero', id: up, t: `${H[up].n} ${S.h[up].star < 5 ? '별 올리기' : '각성하기'}` });
+  const low = [...mine].sort((a, b) => G.lvOf(S, a) - G.lvOf(S, b) || G.power(S, b) - G.power(S, a))[0], lv = low && G.lvOf(S, low), c = low && G.lvCost(lv);
+  if (low && lv < G.cap(S) && G.can(S, c)) L.push({ k: 'hero', id: low, t: `${H[low].n} 레벨 올리기` });
+  for (const b of lv >= G.cap(S) ? ['castle', 'camp'] : ['camp']) if (!G.block(S, b)) L.push({ k: 'land', id: b, t: `${BLD[b].n} 올리기` });
+  if (S.token) L.push({ k: 'pull', id: '', t: '새 영웅 영입하기' });
+  if (!L.length && low && lv < G.cap(S)) { const w = Math.max(...Object.keys(c).map(r => (c[r] - S.res[r]) / G.rate(S, r))) * 6e4; L.push({ k: 'land', id: 'school', t: `${dur(Math.ceil(w / 6e4) * 6e4).replace(' 0초', '')} 뒤 레벨 올리기` }); }
+  return L;
+}
+const tipBtn = t => `<button class="tipb" data-a="tip" data-n="${t.k}" data-id="${t.id}" data-i="${t.i ?? ''}">${t.t}</button>`;
 const SPOT = [[41, 66], [39, 97], [10, 52], [24, 76], [9, 99]], josa = n => (n.at(-1).charCodeAt() - 44032) % 28 ? '을' : '를';
 const V = {
   land() {
@@ -85,17 +110,20 @@ let daySeg = 'today';
 const cnt = x => x ? `<em class="cnt">${x}</em>` : '', gives = w => Object.entries(w).filter(([k]) => k === 'soul' || k === 'token').map(([k, v]) => ic(k) + v).join(' ');
 const line = (a, id, icon, text, cur, max, rew, done, btn, off) => `<button class="${done ? 'done' : ''}${off ? 'off' : ''}" data-a="${a}" data-id="${id}"><span class="gi">${ic(icon)}</span><span class="gt"><b>${text}</b><span class="gp"><i class="bar"><i style="width:${max ? cur / max * 100 : 100}%"></i></i><small class="num">${cur}/${max}</small></span></span><span class="gr">${rew}</span><em>${btn}</em></button>`;
 const DI = { fight: 'war', grow: 'land', pull: 'pull', free: 'token', send: 'day' };
-const rows = () => Object.keys(BLD).map(id => {
-      const b = BLD[id], j = S.q.find(j => j.id === id), why = G.block(S, id), max = S.b[id] >= G.T.maxB, left = j ? j.end - Date.now() : 0;
-      return `<div class="row ${sel === id ? 'sel' : ''}" id="b-${id}"><h3>${b.n} ${S.b[id]}레벨</h3><p>${b.d} ${max ? '' : gain(id)}</p>${j ? `<div class="bar"><i style="width:${100 - left / j.t * 100}%"></i></div>` : max ? '' : costs(G.cost(S, id)) + (why && why !== '자원 부족' ? `<p>${why}</p>` : '')}
-      <button class="btn" data-a="build" data-id="${id}" aria-disabled="${!!why}">${j ? `공사 중<small class="num">${dur(left)}</small>` : max ? '완성' : `올리기<small>${dur(G.time(S, id))}</small>`}</button></div>`; }).join('');
+let ord = null;                                                       // 줄 순서는 화면을 열거나 공사를 시작·끝낼 때만 바꿔서 누르려던 단추가 움직이지 않게 한다
+const rank = id => S.q.some(j => j.id === id) ? 0 : !G.block(S, id) ? 1 : S.b[id] >= G.T.maxB ? 4 : /필요/.test(G.block(S, id)) ? 3 : 2;
+const brief = id => { const b = BLD[id], l = S.b[id]; return b.res ? `분당 ${fmt(G.rate(S, b.res))} → ${fmt(G.rate(S, b.res) * G.T.prodG)}` : id === 'camp' ? `능력치 +${Math.round((l - 1) * 6)}% → +${l * 6}%` : `최고 레벨 ${l * 5} → ${l * 5 + 5}` + (l === 4 ? ', 일꾼 2명' : ''); };
+const rows = () => { ord ??= Object.keys(BLD).sort((a, b) => rank(a) - rank(b)); return ord.map(id => {
+      const b = BLD[id], j = S.q.find(j => j.id === id), why = G.block(S, id), max = S.b[id] >= G.T.maxB, left = j ? j.end - Date.now() : 0, shut = !j && !max && /필요/.test(why);
+      return `<div class="row ${sel === id ? 'sel' : ''}${shut ? ' shut' : ''}" id="b-${id}"><h3 data-a="b-info" data-id="${id}">${b.n} ${S.b[id]}<small>${max ? '완성' : brief(id)}</small></h3>${j ? `<div class="bar"><i style="width:${100 - left / j.t * 100}%"></i></div>` : max ? '' : shut ? `<p>${why}</p>` : costs(G.cost(S, id))}${sel === id ? `<p class="ds">${b.d}</p>` : ''}
+      ${shut || max ? '' : `<button class="btn" data-a="build" data-id="${id}" aria-disabled="${!!why}">${j ? `<span class="num">${dur(left)}</span>` : `올리기<small>${dur(G.time(S, id))}</small>`}</button>`}</div>`; }).join(''); };
 Object.assign(V, {
   hero() {
-    const own = Object.keys(S.h).sort((a, b) => G.power(S, b) - G.power(S, a)), no = Object.keys(H).filter(i => !S.h[i] && G.released(i)), soon = G.upcoming();
-    return `<div class="head"><div><h2>전투력 ${fmt(G.teamPower(S))}</h2><p>영웅을 누르면 키울 수 있습니다.</p></div><button class="btn" data-a="to-war">편성 바꾸기</button></div>
+    const own = Object.keys(S.h).sort((a, b) => G.power(S, b) - G.power(S, a)), no = Object.keys(H).filter(i => !S.h[i] && G.released(i)), soon = G.upcoming(), f = G.formOf(S.team), fx = [f.atk && `공격 +${f.atk * 100}%`, f.hp && `체력 +${f.hp * 100}%`].filter(Boolean).join(', '), five = own.length > 5, top5 = G.syncLv(S) >= G.cap(S);
+    return `<div class="head"><div><h2>전투력 ${fmt(G.teamPower(S))}</h2><p>${G.formOf(S.team).n || '진형 없음'}${fx ? `, ${fx}` : ''}</p></div><button class="btn" data-a="to-war">편성 바꾸기</button></div>
     <div class="team">${S.team.map((id, i) => `<button data-a="to-spot" data-i="${i}" class="slot ${id ? rar(id) + acls(id) : ''}">${id ? pic(id, 1) + mark(H[id].c) + `<span class="nm">${H[id].n}</span>` : i < 2 ? '앞줄' : '뒷줄'}</button>`).join('')}</div>
-    ${formLine(S.team)}${Object.keys(S.h).length > 5 ? (G.syncLv(S) < G.cap(S) ? `<div class="sync"><p>영웅 다섯 명이 <b>${G.syncLv(S) + 1}레벨</b>이 되면 나머지도 모두 ${G.syncLv(S) + 1}레벨이 됩니다.</p><span>${[0, 1, 2, 3, 4].map(i => `<i class="${i < G.ahead(S) ? 'd' : ''}"></i>`).join('')}<b class="num">${G.ahead(S)}/5</b></span></div>` : `<p class="note">모든 영웅이 최고 레벨입니다. 본성을 올리면 더 키울 수 있습니다.</p>`) : ''}<p class="soul">${SOULI} 혼 <b>${fmt(S.soul)}</b><small>별 5개 영웅이 또 나오면 쌓입니다. 재료를 사거나 각성에 씁니다.</small></p>
-    <div class="cards">${own.map(id => `<button class="hc ${rar(id)}${acls(id)} ${canHero(id) ? 'can' : ''}" data-a="hero" data-id="${id}">${pic(id, 1)}${mark(H[id].c)}<i class="chip" style="font-style:normal">${rar(id)}</i><b>${H[id].n} ${G.lvOf(S, id)}</b>${CLS[H[id].c]}${S.team.includes(id) ? ', 출전' : ''}<div style="line-height:1">${stars(S.h[id])}</div></button>`).join('')}${no.map(id => `<div class="hc off ${rar(id)}">${ART.hero(id, 1)}<i class="chip" style="font-style:normal">${rar(id)}</i><b>${H[id].n}</b>미영입</div>`).join('')}${soon.slice(0, 1).map(id => `<div class="hc soon">${ART.hero(id, 1)}${mark(H[id].c)}<i class="chip" style="font-style:normal">${rar(id)}</i><b>새 영웅</b>${md(H[id].from)} 공개</div>`).join('')}</div>`;
+    ${five || S.soul ? `<button class="strip" data-a="sync-info">${five ? `<span>공명 <b>${G.syncLv(S)}레벨</b></span>${top5 ? '<span>최고</span>' : `<span class="pips" aria-label="다음 레벨까지 ${G.ahead(S)}/5">${[0, 1, 2, 3, 4].map(i => `<i class="${i < G.ahead(S) ? 'd' : ''}"></i>`).join('')}</span>`}` : ''}<span class="sl">${SOULI} 혼 <b>${fmt(S.soul)}</b></span><u>설명</u></button>` : ''}
+    <div class="cards">${own.map(id => `<button class="hc ${rar(id)}${acls(id)} ${canHero(id) ? 'can' : ''}" data-a="hero" data-id="${id}">${pic(id, 1)}${mark(H[id].c)}<i class="chip" style="font-style:normal">${rar(id)}</i><b>${H[id].n} ${G.lvOf(S, id)}</b>${S.team.includes(id) ? '<i class="inT">출전</i>' : ''}<div style="line-height:1">${stars(S.h[id])}</div></button>`).join('')}${no.map(id => `<div class="hc off ${rar(id)}">${ART.hero(id, 1)}<i class="chip" style="font-style:normal">${rar(id)}</i><b>${H[id].n}</b>미영입</div>`).join('')}${soon.slice(0, 1).map(id => `<div class="hc soon">${ART.hero(id, 1)}${mark(H[id].c)}<i class="chip" style="font-style:normal">${rar(id)}</i><b>새 영웅</b>${md(H[id].from)} 공개</div>`).join('')}</div>`;
   },
   day() {
     const now = Date.now(), D = G.today(S, now), n = D.got.length, wk = D.total % 7, q = G.quest(S), all = pending(), ex = back(now).length;
@@ -131,11 +159,11 @@ Object.assign(V, {
   },
   stage() {
     const st = G.stage(S.stage + 1), k = S.stage % 10, T = G.TRAITS[st.trait], lost = S.lose?.n === st.n ? S.lose.c : 0, all = Object.keys(S.h).sort((a, b) => G.power(S, b) - G.power(S, a)), pc = chance(G.army(S), st.foes, 's' + st.n);
-    const who = held && (held.id || S.team[held.i]), rest = all.filter(i => !S.team.includes(i)), dom = st.n > 10 ? st.dom : domOf(st.foes), sideOf = id => BEATS[H[id].c] === dom ? ' good' : BEATS[dom] === H[id].c ? ' bad' : '';
+    const who = held && (held.id || S.team[held.i]), rest = all.filter(i => !S.team.includes(i)), dom = st.n > 10 ? st.dom : domOf(st.foes), tp = !held && pc < 60 && tips(st, S.team)[0], sideOf = id => BEATS[H[id].c] === dom ? ' good' : BEATS[dom] === H[id].c ? ' bad' : '';
     return `<div class="war board${held ? ' pick' : ''}">${ART.field(Math.floor((st.n - 1) / 10))}<h2>${st.ch} ${st.n}단계</h2><i class="col" style="left:12%">뒷줄</i><i class="col" style="left:41%">앞줄</i>${T || st.boss ? `<strong class="tg">${T ? T.n : '대장'}</strong>` : ''}
     ${S.team.map((id, i) => `<button class="spot${id ? '' : ' empty'}${held?.i === i ? ' on' : ''}" style="left:${SPOT[i][0]}%;top:${SPOT[i][1]}%;z-index:${i === 2 ? 1 : i % 2 ? 3 : 2}" data-a="s-slot" data-i="${i}" aria-label="${i < 2 ? '앞줄' : '뒷줄'} ${id ? `${H[id].n} ${CLS[H[id].c]}` : '빈칸'}">${id ? pic(id) + mark(H[id].c) + `<span class="nm${sideOf(id)}">${H[id].n}${{ ' good': ' ▲', ' bad': ' ▼' }[sideOf(id)] || ''}</span>` : '<b>+</b>'}</button>`).join('')}
     ${st.foes.map((f, i) => `<div class="foe${f.boss ? ' boss' : ''}" style="left:${100 - SPOT[i][0]}%;top:${SPOT[i][1]}%">${foeArt(f)}${mark(f.c)}</div>`).join('')}</div>
-    <div class="say"><p>${!held ? '영웅을 누르거나 끌어서 바꾸세요.' : who ? `<b>${H[who].n}</b>${held.id ? josa(H[who].n) + ' 넣을 자리를 누르세요.' : '의 새 자리나 바꿀 영웅을 누르세요.'}` : '이 자리에 넣을 영웅을 누르세요.'}</p>${held ? `${held.i >= 0 && who ? '<button class="btn alt" data-a="s-out">빼기</button>' : ''}<button class="btn alt" data-a="s-cancel">취소</button>` : '<button class="btn alt" data-a="auto-team">전투력 순</button>'}</div>
+    <div class="say">${tp ? `<span class="rc">추천</span>${tipBtn(tp)}` : ''}<p${tp ? ' hidden' : ''}>${!held ? '영웅을 누르거나 끌어서 바꾸세요.' : who ? `<b>${H[who].n}</b>${held.id ? josa(H[who].n) + ' 넣을 자리를 누르세요.' : '의 새 자리나 바꿀 영웅을 누르세요.'}` : '이 자리에 넣을 영웅을 누르세요.'}</p>${held ? `${held.i >= 0 && who ? '<button class="btn alt" data-a="s-out">빼기</button>' : ''}<button class="btn alt" data-a="s-cancel">취소</button>` : '<button class="btn alt" data-a="auto-team">전투력 순</button>'}</div>
     ${formLine(S.team)}${rest.length ? chips(rest, [], 's-pick', dom, who) : '<p class="note">교체할 영웅이 없습니다. 영입에서 새 영웅을 찾아보세요.</p>'}
     <div class="path" aria-label="이 지역 10단계 중 ${k}단계 돌파">${[...Array(10)].map((_, i) => `<i class="${i < k ? 'd' : i === k ? 'n' : ''}"></i>`).join('')}</div>
     <div class="trait"><div class="tl"><b>${foeLine(st.foes)}</b>${ring}</div>${T ? `<p><strong>${T.n}</strong> ${T.d}</p>` : st.boss ? `<p><strong>${st.foes[0].n}</strong> ${st.foes[0].d}</p>` : ''}${lost > 1 ? `<p class="tip">${hint(st)}</p>` : ''}</div>
@@ -160,12 +188,14 @@ function render(force) {
   const h = V[tab](); if (h !== last || force) { const m = $('#main'), y = m.scrollTop, f = document.activeElement, key = m.contains(f) ? [f.dataset.a, f.dataset.id, f.dataset.i, f.dataset.n].join() : null; m.innerHTML = h; m.scrollTop = force === 'top' ? 0 : y; last = h;
     if (key) [...m.querySelectorAll('[data-a]')].find(e => [e.dataset.a, e.dataset.id, e.dataset.i, e.dataset.n].join() === key)?.focus({ preventScroll: true }); }
 }
+let shown = null; const big = n => n < 1e6 ? Math.floor(n).toLocaleString() : fmt(n);
 function heroDlg(id) {
   heroOpen = id; const h = S.h[id], d = H[id], s = G.stat(S, id), c = G.lvCost(G.lvOf(S, id)), sc = G.STAR_COST[h.star], full = G.lvOf(S, id) >= G.cap(S), inT = S.team.includes(id), ac = G.awCost(h), t = G.tier(h), bc = G.SOUL_BUY[d.r];
-  const y = $('#dlg').firstElementChild?.scrollTop || 0;
-  dlg(`<div class="top2"><div class="port ${d.r}${acls(id)}">${pic(id)}</div><div><h2>${d.n}</h2><p>${mark(d.c)} ${d.r} ${CLS[d.c]}, ${G.lvOf(S, id)}레벨${h.aw ? `, 각성 ${h.aw}` : ''}</p><div style="font-size:20px;line-height:1.2">${stars(h)}</div><div class="stats"><div><span>체력</span><b>${fmt(s.hp)}</b></div><div><span>공격</span><b>${fmt(s.atk)}</b></div><div><span>전투력</span><b>${fmt(G.power(S, id))}</b></div></div></div></div>
+  const y = $('#dlg').firstElementChild?.scrollTop || 0, now = [s.hp, s.atk, G.power(S, id)], prev = shown?.id === id && !$('#dlg').hidden ? shown.now : now, k = full ? 1 : G.T.lvG; shown = { id, now };
+  let nMax = 0; { const w = { ...S.res }; for (let l = G.lvOf(S, id); l < G.cap(S); l++, nMax++) { const q = G.lvCost(l); if (Object.keys(q).some(r => w[r] < q[r])) break; for (const r in q) w[r] -= q[r]; } }
+  dlg(`<div class="top2"><div class="port ${d.r}${acls(id)}">${pic(id)}</div><div><h2>${d.n}</h2><p>${mark(d.c)} ${d.r} ${CLS[d.c]}, ${G.lvOf(S, id)}레벨${h.aw ? `, 각성 ${h.aw}` : ''}</p><div style="font-size:20px;line-height:1.2">${stars(h)}</div><div class="stats">${['체력', '공격', '전투력'].map((n, i) => { const d = Math.floor(now[i]) - Math.floor(prev[i]); return `<span>${n}</span><b class="num${d > 0 ? ' bump' : ''}">${big(now[i])}</b>${full ? '<em></em>' : `<em class="num">→ ${big(now[i] * k)}</em>`}${d > 0 ? `<i>+${big(d)}</i>` : '<i></i>'}`; }).join('')}</div></div></div>
   <h3>${d.u.n}</h3><p style="color:var(--sub);margin:4px 0 12px">${d.u.d}${t > 1 ? ' <b style="color:#8fd8ff">위력 +15%</b>' : ''}${t > 2 ? ' <b style="color:#dcb8ff">기력 20%로 시작</b>' : ''}</p>${full ? `<p class="note">본성을 올리면 더 키울 수 있습니다.</p>` : costs(c)}
-  <div class="two"><button class="btn" data-a="lv" data-n="1" aria-disabled="${full || !G.can(S, c)}">레벨 올리기</button><button class="btn" data-a="lv" data-n="99" aria-disabled="${full || !G.can(S, c)}">최대로 올리기</button>
+  <div class="two"><button class="btn" data-a="lv" data-n="1" aria-disabled="${full || !G.can(S, c)}">레벨 올리기${full ? '' : `<small>${G.lvOf(S, id) + 1}레벨로</small>`}</button><button class="btn" data-a="lv" data-n="99" aria-disabled="${full || !G.can(S, c)}">최대로 올리기${nMax ? `<small>${G.lvOf(S, id) + nMax}레벨까지</small>` : ''}</button>
   ${sc ? `<button class="btn gold" data-a="star" aria-disabled="${h.dup < sc}">별 올리기<small>재료 ${h.dup}/${sc}</small></button><button class="btn soulb" data-a="buy" aria-disabled="${S.soul < bc}">재료 1개 사기<small>혼 ${fmt(S.soul)}/${bc}</small></button>` : `<button class="btn soulb wide" data-a="awaken" aria-disabled="${S.soul < ac}">각성하기<small>혼 ${fmt(S.soul)}/${fmt(ac)}, 능력치 증가</small></button>`}</div>
   <div class="forms" aria-label="각성하면 바뀌는 모습">${[1, 2, 3].map(k => `<div class="${d.r} aw a${k}${t >= k ? ' got1' : ''}">${ART.hero(id, 0, k)}<span>${t === k ? '지금 모습' : t > k ? '달성' : `각성 ${k * 5 - 4}`}<br>${PERK[k]}</span></div>`).join('')}</div>
   <div class="two"><button class="btn alt" data-a="join">${inT ? '편성에서 빼기' : '편성에 넣기'}</button><button class="btn alt" data-a="close">닫기</button></div>`);
@@ -258,16 +288,20 @@ function draw() { const ps = $('#ports').children; let k = 0;
   for (const u of B.b.us) { u.el.firstElementChild.firstElementChild.style.width = u.hp / u.max * 100 + '%'; u.el.classList.toggle('sh', u.sh > 1 && u.hp > 0); u.el.classList.toggle('st', u.stun > 0); u.el.classList.toggle('rl', u.upT > 0 && u.hp > 0); u.el.classList.toggle('tn', u.tT > 0 && u.hp > 0); u.el.classList.toggle('bnf', u.bnT > 0 && u.hp > 0); if (u.ice) { if (u.stun <= 0) u.ice = 0; u.el.classList.toggle('icd', !!u.ice && u.hp > 0); }
     if (!u.side) { const p = ps[k++]; p.querySelector('i').style.width = u.rage + '%'; p.classList.toggle('rdy', u.rage >= 100 && u.hp > 0); p.classList.toggle('dead', u.hp <= 0); } } }
 function loop(t) { if (!B) return; if (B.hold) { if (t < B.hold) { B.t = t; return requestAnimationFrame(loop); } B.hold = 0; $('#fld .bi')?.remove(); } const dt = Math.min(.1, (t - B.t) / 1e3) * S.spd; B.t = t; B.acc += dt; let ev = []; while (B.acc >= .05 && !B.b.over) { B.acc -= .05; ev = ev.concat(B.b.step(.05)); } if (ev.length) show(ev); tally(t); draw(); if (B.b.over) { if (!ended) { ended = true; setTimeout(finish, 850); } } else requestAnimationFrame(loop); }
+function loseTips(st) {
+  const team = st.tower ? S.tteam : S.team, L = tips(st, team, true).slice(0, 3), n = st.tower ? needLv(G.units(S, G.lineup(S, S.tteam)), st.foes) : tipV.need;
+  return `<p style="margin-top:4px">${n ? `지금 편성 그대로면 <b style="color:var(--gold)">${n}레벨쯤</b> 더 필요합니다.` : '아직 차이가 큽니다. 차근차근 키워 보세요.'}</p>${L.length ? `<div class="tips">${L.map(tipBtn).join('')}</div>` : ''}`;
+}
 function finish() {
   if (!B) return; const { b, st } = B; $('#fld .bi')?.remove(); SFX.play(b.win ? 'win' : 'lose'); if (b.win) { G.settle(S, Date.now()); (st.tower ? G.winTower : G.win)(S, st); save(); }
   else if (!st.tower) { S.lose = { n: st.n, c: S.lose?.n === st.n ? S.lose.c + 1 : 1 }; save(); }
   const us = b.us.filter(u => !u.side), mx = Math.max(...us.map(u => u.dmg), 1);
   dlg(`<h2${b.win ? ' class="won"' : ''}>${b.win ? st.tower ? `탑 ${st.n}층 돌파` : `${st.n}단계 돌파` : '물러났습니다'}</h2>${b.win ? `<div class="rew">${list(st.reward)}</div>` : `<p style="margin:8px 0;color:var(--sub)">${st.tower ? '편성을 바꾸거나 영웅의 레벨을 올려 보세요.' : S.lose.c > 1 ? hint(st) : st.trait ? `${G.TRAITS[st.trait].n}: ${G.TRAITS[st.trait].d} 편성을 바꿔 보세요.` : '적의 병종을 보고 편성을 바꿔 보세요.'}</p>`}
-  <p class="note">입힌 피해</p>${us.map(u => `<div style="display:grid;grid-template-columns:44px 1fr 56px;gap:8px;align-items:center;font-size:15px"><span>${u.d.n}</span><div class="bar"><i style="width:${u.dmg / mx * 100}%"></i></div><b style="text-align:right">${fmt(u.dmg)}</b></div>`).join('')}
+  ${b.win ? '' : loseTips(st)}<p class="note">입힌 피해</p>${us.map(u => `<div style="display:grid;grid-template-columns:44px 1fr 56px;gap:8px;align-items:center;font-size:15px"><span>${u.d.n}</span><div class="bar"><i style="width:${u.dmg / mx * 100}%"></i></div><b style="text-align:right">${fmt(u.dmg)}</b></div>`).join('')}
   <div class="two">${st.tower && b.win ? '' : `<button class="btn alt" data-a="leave">${b.win ? '돌아가기' : '편성 바꾸기'}</button>`}<button class="btn${st.tower && b.win ? ' wide' : ''}" data-a="${st.tower && b.win ? 'leave' : 'again'}">${b.win ? st.tower ? '다음 층 준비' : '다음 단계' : '다시 도전'}</button></div>`);
 }
 const leave = () => { B = null; $('#war').hidden = true; $('#war').innerHTML = ''; close(); };
-const go = t => { tab = t; held = null; render('top'); };
+const go = t => { tab = t; held = null; ord = null; render('top'); };
 
 const grew = (n = 1) => G.count(S, Date.now(), 'grow', n), got = w => `보상: ${Object.entries(w).filter(([, v]) => v).map(([k, v]) => `${RES[k] || (k === 'soul' ? '혼' : '영입패')} ${fmt(v)}`).join(', ')}`;
 let hrs = 4;
@@ -302,6 +336,7 @@ function reveal(c) {
   return new Promise(f => { GA.rv = () => { GA.rv = null; e.remove(); f(); }; });
 }
 const act = {
+  tip(d) { const tw = B?.st.tower; if (B) leave(); if (d.n === 'swap') { put(d.id, +d.i); mode = 'stage'; tab = 'war'; toast(`${H[d.id].n}${josa(H[d.id].n)} 넣었습니다`); } else if (d.n === 'hero') { tab = 'war'; heroDlg(d.id); } else if (d.n === 'pull') go('pull'); else { sel = d.id; go('land'); $('#b-' + sel)?.scrollIntoView({ block: 'center' }); } },
   'g-gate'() { gateOpen(); }, flip(d) { if (!GA.run) flip(+d.i); }, 'g-rv'() { GA.rv?.(); }, 'g-close'() { GA = null; $('#gacha').hidden = true; $('#gacha').innerHTML = ''; },
   async 'g-all'() { const me = GA; if (me.run) { me.skip = true; me.g.forEach((_, i) => flip(i, true)); return; } me.run = true; gbar(); for (let i = 0; i < me.g.length && GA === me && !me.skip; i++) if (!me.open.has(i)) { await flip(i); await wait(170); } if (GA === me) { me.run = false; gbar(); } },
   snd() { S.snd = S.snd === false; SFX.set(S.snd); if (S.snd) SFX.play('win'); $('#dlg [data-a=snd]').textContent = S.snd ? '소리 켜짐' : '소리 꺼짐'; },
@@ -326,7 +361,8 @@ const act = {
   goal(d) { const g = G.goals(S).find(g => g.k === d.id); if (!g) return; const w = g.done && G.claimGoals(S, g.k); if (w) { SFX.play('coin'); return toast(got(w)); }
     if (g.k === 'land') { sel = g.id; go('land'); $('#b-' + sel)?.scrollIntoView({ block: 'center' }); } else if (g.k === 'send') { mode = 'exp'; go('war'); } else { if (g.tab === 'war' || g.tab === 'tower') mode = g.tab === 'tower' ? 'tower' : 'stage'; go(g.tab === 'tower' ? 'war' : g.tab); } },
   quest() { const r = G.claim(S); if (r) toast(`보상: 영입패 1, 군량 ${fmt(r.food)}, 목재 ${fmt(r.wood)}, 철 ${fmt(r.iron)}, 병서 ${fmt(r.book)}`); else go(G.quest(S).tab); },
-  build(d) { const w = G.block(S, d.id); sel = d.id; if (w) toast(w); else if (G.build(S, d.id, Date.now())) grew(); },
+  build(d) { const w = G.block(S, d.id); sel = d.id; if (w) toast(w); else if (G.build(S, d.id, Date.now())) { grew(); ord = null; } },
+  'b-info'(d) { sel = sel === d.id ? '' : d.id; },
   'auto-team'() { held = null; G.autoTeam(S); toast('전투력이 높은 순서로 편성했습니다'); },
   's-slot'(d) { const i = +d.i, h = held; held = null; if (!h) held = { i }; else if (h.id) put(h.id, i); else if (h.i !== i) swap(h.i, i); },
   's-pick'(d) { const id = d.id, at = S.team.indexOf(id), h = held; if (at >= 0) return act['s-slot']({ i: at });
@@ -338,6 +374,7 @@ const act = {
   buy() { if (!G.buyDup(S, heroOpen)) toast('혼이 부족합니다'); heroDlg(heroOpen); },
   awaken() { const id = heroOpen, p = G.power(S, id), t = G.tier(S.h[id]); if (!G.awaken(S, id)) return toast('혼이 부족합니다'); grew(); awShow(id, p, t); }, join() { const id = heroOpen; join(id); if (heroOpen) heroDlg(id); }, close,
   fight() { fight(); },
+  'sync-info'() { const lv = G.syncLv(S); dlg(`<h2>공명과 혼</h2><h3 style="margin-top:14px">레벨 공명</h3><p style="margin:6px 0">레벨이 높은 다섯 명만 키우면 됩니다. 나머지 영웅은 다섯 번째로 높은 영웅의 레벨까지 저절로 따라옵니다.</p><p>${lv >= G.cap(S) ? '지금 모두 최고 레벨입니다. 본성을 올리면 더 키울 수 있습니다.' : `다섯 명이 ${lv + 1}레벨이 되면 모두 ${lv + 1}레벨이 됩니다. 지금 ${G.ahead(S)}명이 넘었습니다.`}</p><h3 style="margin-top:16px">혼</h3><p style="margin:6px 0">별 5개를 채운 영웅이 또 나오면 쌓입니다. 별 재료를 사거나 각성하는 데 씁니다.</p><button class="btn" style="width:100%;margin-top:14px" data-a="close">닫기</button>`); },
   forms() { dlg(`<h2>진형 보너스</h2><p class="note" style="margin:6px 0 4px">다섯 명의 병종을 어떻게 모았는지에 따라 팀 전체가 강해집니다.</p><table class="rates"><tr><td><b>외길진</b><br>한 병종 넷 이상</td><td>공격 +20%, 체력 +20%</td></tr><tr><td><b>쌍두진</b><br>셋과 둘</td><td>공격 +15%, 체력 +15%</td></tr><tr><td><b>세모진</b><br>한 병종 셋</td><td>공격 +15%</td></tr><tr><td><b>균형진</b><br>둘, 둘, 하나</td><td>체력 +15%</td></tr></table><h3 style="margin-top:16px">상성</h3><p>보병이 기병에게, 기병이 궁병에게, 궁병이 보병에게 강합니다. 유리하면 피해 60% 증가, 불리하면 35% 감소입니다.</p><button class="btn" style="width:100%;margin-top:14px" data-a="close">닫기</button>`); }, leave() { leave(); go('war'); }, again() { const t = B.st.tower; leave(); fight(!!t); },
   'b-auto'() { S.auto = !S.auto; B.b.auto = S.auto; bctl(); }, 'b-spd'() { S.spd = S.spd % 3 + 1; bctl(); }, 'b-skip'() { if (ended) return; ended = true; B.hold = 0; B.b.auto = true; B.b.run(); draw(); finish(); }, cast(d) { B?.b.cast(+d.i); },
   gift() { const g = G.takeGift(S, Date.now()); if (g) dlg(`<h2>${g.hi}</h2><p style="margin:10px 0">영입패 ${g.token}장을 받았습니다. 10명을 한 번에 영입할 수 있어요.</p><div class="two"><button class="btn alt" data-a="close">닫기</button><button class="btn" data-a="to-pull">영입하러 가기</button></div>`); },
@@ -429,7 +466,7 @@ function start(d) {
   if (away > 5 * 60e3) dlg(`<h2>다녀오셨어요</h2><p style="margin:8px 0">${dur(Math.min(away, G.T.offline))} 동안 모은 자원입니다. 최대 8시간까지 쌓입니다.</p><div class="rew">${list(Object.fromEntries(Object.keys(RES).map(r => [r, S.res[r] - was[r]])))}</div>${Object.values(S.exp).some(e => e.end <= now) ? '<p>파견 간 영웅이 돌아왔습니다. 할 일에서 보상을 받으세요.</p>' : ''}${done.length ? `<p>공사 완료: ${done.map(i => BLD[i].n).join(', ')}</p>` : ''}<button class="btn" style="width:100%;margin-top:10px" data-a="close">확인</button>`);
   if (soul0) toast(`남아 있던 별 재료가 혼 ${soul0}개로 바뀌었습니다`);
   giftNews(); cloudCheck(); let tick = 0;
-  setInterval(() => { if (++tick % 20 === 0 && !document.hidden && Date.now() - (C.at || 0) > EVERY) cloudSave(); giftNews(); const x = G.settle(S, Date.now()); if (x.length && !B && !GA) SFX.play('done'); if (x.length && !B) toast(x.map(i => `${BLD[i].n} ${S.b[i]}레벨 완성`).join(', ')); if (!B) render(); save(); }, 1000);
+  setInterval(() => { if (++tick % 20 === 0 && !document.hidden && Date.now() - (C.at || 0) > EVERY) cloudSave(); giftNews(); const x = G.settle(S, Date.now()); if (x.length) ord = null; if (x.length && !B && !GA) SFX.play('done'); if (x.length && !B) toast(x.map(i => `${BLD[i].n} ${S.b[i]}레벨 완성`).join(', ')); if (!B) render(); save(); }, 1000);
 }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ s: S, tab }));
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
