@@ -54,8 +54,10 @@ const G = (() => {
               fury: 12, twA: 12, twB: 1.6, twF: 40, dayM: 10, twS: 1, exp: .15, foeE: 1.16, foeG: 1.08, foeBase: .53, rewG: 1.06, timeM: 2, questG: 1.2, goalM: 8, offline: 8 * 3600e3, free: 30 * 60e3 };
 
   // 나중에 생긴 항목을 예전 저장에도 채운다
-  const migrate = S => { S.soul ??= 0; S.exp ??= {}; S.tower ??= 0; S.tteam ??= []; S.n ??= { back: 0, form: {} }; S.goals ??= []; S.gi ??= 0; S.day ??= { k: '', c: {}, got: [], total: 0 }; return meltAll(S); };
-  const newState = now => ({ v: 1, exp: {}, tower: 0, tteam: [], n: { back: 0, form: {} }, goals: [], gi: 0, day: { k: '', c: {}, got: [], total: 0 }, res: { food: 200, wood: 260, iron: 120, book: 60 }, token: 2, soul: 0,
+  const migrate = S => { S.soul ??= 0; S.exp ??= {}; S.tower ??= 0; S.tteam ??= []; S.n ??= { back: 0, form: {} }; S.goals ??= []; S.gi ??= 0;
+    // 예전 임무(15단계부터 5단계마다 영입패 1장) 중 받지 않고 지나간 것을 한 번만 돌려준다
+    if (!S.paid) { S.paid = 1; if (S.quest >= 12) { const n = Math.floor((S.stage - 15) / 5) + 1 - (S.quest - 12); if (n > 0) { S.token += n; S.owed = n; } } } S.day ??= { k: '', c: {}, got: [], total: 0 }; return meltAll(S); };
+  const newState = now => ({ v: 1, exp: {}, tower: 0, tteam: [], n: { back: 0, form: {} }, goals: [], gi: 0, paid: 1, day: { k: '', c: {}, got: [], total: 0 }, res: { food: 200, wood: 260, iron: 120, book: 60 }, token: 2, soul: 0,
     b: { castle: 1, field: 1, lumber: 1, mine: 1, camp: 1, school: 1 }, q: [],
     h: { dol: { lv: 1, star: 0, dup: 0 }, baram: { lv: 1, star: 0, dup: 0 }, cho: { lv: 1, star: 0, dup: 0 } },
     team: ['dol', null, 'cho', 'baram', null], stage: 0, last: now, freeAt: now, pity: 0, pulls: 0, quest: 0, auto: true, spd: 1 });

@@ -35,6 +35,7 @@ const giftCard = () => { const g = G.gift(S, Date.now()); return g ? `<button cl
 // 접속할 때(또는 켜 둔 채 기간이 시작되면) 선물 도착 창을 한 번 띄운다. 다른 창이나 전투가 끝날 때까지 기다린다
 let told = '';
 function giftNews() {
+  if (S.owed && !B && $('#dlg').hidden) { const n = S.owed; delete S.owed; save(); return dlg(`<h2>못 받은 영입패를 드려요</h2><p style="margin:10px 0">이미 지나간 단계 돌파 임무 중 받지 않은 ${n}개의 보상으로 영입패 ${n}장을 넣어드렸습니다.</p><div class="two"><button class="btn alt" data-a="close">닫기</button><button class="btn" data-a="to-pull">영입하러 가기</button></div>`); }
   if (S.news && !B && $('#dlg').hidden) { const v = S.news; delete S.news; save(); return dlg(`<div class="news" style="text-align:left"><h2>${v < 2 ? '할 일이 늘었어요' : '이제 편성이 중요해졌어요'}</h2>${v < 2 ? '<p><b>일과와 파견</b> 매일 할 일과 쉬는 영웅의 파견이 생겼습니다.</p><p><b>도깨비 탑</b> 층마다 편성 조건이 붙습니다.</p>' : ''}<p><b>상성</b> 유리한 병종의 피해가 크게 늘었고, 적은 한 병종으로 몰려나옵니다.</p><p><b>진형</b> 같은 병종을 모으면 팀 전체가 강해집니다.</p><p><b>적 특성</b> 11단계부터 돌격대, 광폭, 주술사, 밀집 대형이 나옵니다.</p><p><b>레벨 공명</b> 다섯 명만 키우면 나머지 영웅의 레벨도 따라옵니다.</p></div><div class="two"><button class="btn alt" data-a="close">닫기</button><button class="btn" data-a="to-war">출정하기</button></div>`); }
   const g = G.gift(S, Date.now()); if (!g || told === g.id || B || !$('#dlg').hidden) return; told = g.id;
   dlg(`<div class="news">${BOX}<h2>${g.n}이 도착했어요</h2><p>영입패 ${g.token}장이 들어 있습니다. ${g.until} 받을 수 있어요.</p></div><div class="two"><button class="btn alt" data-a="close">나중에</button><button class="btn" data-a="gift">선물 받기</button></div>`); }
