@@ -53,13 +53,19 @@ const SPOT = [[37, 68], [37, 97], [13, 50], [13, 74], [13, 98]], josa = n => (n.
 const V = {
   land() {
     const q = G.quest(S);
-    const todo = q ? `<button class="quest ${q.done ? 'done' : ''}" data-a="quest"><b>${q.t}<small>${q.done ? '눌러서 보상 받기' : '지금 할 일'}</small></b>${ic('token')} 1</button>`
-      : `<div class="goals">${G.goals(S).map((g, i) => `<div class="${g.done ? 'done' : ''}"><button data-a="goal" data-i="${i}"><b>${g.text}</b>${g.step ? `<span class="num">${g.step}</span>` : ''}<em>${g.done ? '받기' : ''}${g.reward.soul ? SOULI + g.reward.soul : ic('token') + g.reward.token}</em></button>${g.done ? '' : `<button class="sw" data-a="swap" data-i="${i}" aria-label="${g.text} 대신 다른 할 일 받기">바꾸기</button>`}</div>`).join('')}</div>`;
-    return giftCard() + todo + Object.keys(BLD).map(id => {
+    if (!q) { const l = G.goals(S).sort((a, b) => b.done - a.done), n = l.filter(g => g.done).length, seg = `<div class="seg"><button data-a="land-seg" data-id="goal" aria-pressed="${landSeg === 'goal'}">할 일 ${l.length}${n ? `<em class="cnt">${n}</em>` : ''}</button><button data-a="land-seg" data-id="bld" aria-pressed="${landSeg === 'bld'}">건물</button></div>`;
+      if (landSeg === 'goal') return giftCard() + seg + (n > 1 ? `<button class="btn" style="width:100%;margin-bottom:4px" data-a="goal-all">${n}개 모두 받기</button>` : '') + `<div class="gl">${l.map(g => `<button class="${g.done ? 'done' : ''}" data-a="goal" data-id="${g.k}"><span class="gi">${ic(GI[g.k])}</span><span class="gt"><b>${g.text}</b><span class="gp"><i class="bar"><i style="width:${g.cur / g.max * 100}%"></i></i><small class="num">${g.cur}/${g.max}</small></span></span><span class="gr">${g.reward.soul ? SOULI + g.reward.soul : ic('token') + g.reward.token}</span><em>${g.done ? '받기' : '가기'}</em></button>`).join('')}</div>`;
+      return giftCard() + seg + rows(); }
+    return giftCard() + `<button class="quest ${q.done ? 'done' : ''}" data-a="quest"><b>${q.t}<small>${q.done ? '눌러서 보상 받기' : '지금 할 일'}</small></b>${ic('token')} 1</button>` + rows();
+  },
+};
+const GI = { land: 'land', war: 'war', send: 'day', level: 'book', tower: 'tower', star: 'hero', pull: 'pull', form: 'war' };
+let landSeg = 'goal';
+const rows = () => Object.keys(BLD).map(id => {
       const b = BLD[id], j = S.q.find(j => j.id === id), why = G.block(S, id), max = S.b[id] >= G.T.maxB, left = j ? j.end - Date.now() : 0;
       return `<div class="row ${sel === id ? 'sel' : ''}" id="b-${id}"><h3>${b.n} ${S.b[id]}레벨</h3><p>${b.d} ${max ? '' : gain(id)}</p>${j ? `<div class="bar"><i style="width:${100 - left / j.t * 100}%"></i></div>` : max ? '' : costs(G.cost(S, id)) + (why && why !== '자원 부족' ? `<p>${why}</p>` : '')}
       <button class="btn" data-a="build" data-id="${id}" aria-disabled="${!!why}">${j ? `공사 중<small class="num">${dur(left)}</small>` : max ? '완성' : `올리기<small>${dur(G.time(S, id))}</small>`}</button></div>`; }).join('');
-  },
+Object.assign(V, {
   hero() {
     const own = Object.keys(S.h).sort((a, b) => G.power(S, b) - G.power(S, a)), no = Object.keys(H).filter(i => !S.h[i]);
     return `<div class="head"><div><h2>전투력 ${fmt(G.teamPower(S))}</h2><p>영웅을 누르면 키울 수 있습니다.</p></div><button class="btn" data-a="to-war">편성 바꾸기</button></div>
@@ -111,11 +117,11 @@ const V = {
     <table class="rates"><tr><td>SSR (단야, 서리, 하늬)</td><td>8%</td></tr><tr><td>SR (무소, 마루, 솔개, 연두)</td><td>32%</td></tr><tr><td>R (돌쇠, 바람, 초롱)</td><td>60%</td></tr></table>
     <p class="note" style="margin-top:10px">이미 있는 영웅이 나오면 별을 올리는 데 쓰고, 별 5개를 채운 뒤에는 혼으로 바뀝니다. 영입패는 단계 돌파와 임무로 모읍니다. 현금 결제는 없습니다.</p>`;
   },
-};
+});
 let last = '';
 function render(force) {
   if (drag) return;                                                     // 누르고 있는 동안 다시 그리면 끌던 영웅이 사라진다
-  top(); scene(); $('#app').dataset.tab = tab;
+  top(); scene(); $('#app').dataset.tab = tab; $('#app').classList.toggle('list', tab === 'land' && landSeg === 'goal' && !G.quest(S));
   const h = V[tab](); if (h !== last || force) { const m = $('#main'), y = m.scrollTop, f = document.activeElement, key = m.contains(f) ? [f.dataset.a, f.dataset.id, f.dataset.i, f.dataset.n].join() : null; m.innerHTML = h; m.scrollTop = force === 'top' ? 0 : y; last = h;
     if (key) [...m.querySelectorAll('[data-a]')].find(e => [e.dataset.a, e.dataset.id, e.dataset.i, e.dataset.n].join() === key)?.focus({ preventScroll: true }); }
 }
@@ -229,16 +235,17 @@ const act = {
     if (t.includes(id)) { if (h?.id) S.tteam = t.map(i => i === id ? h.id : i); else if (t.length < 2) toast('한 명은 남겨야 합니다'); else S.tteam = t.filter(i => i !== id); return; }
     if (R.one) S.tteam = t.filter(i => H[i].c !== H[id].c).concat(id); else if (t.length >= (R.max || 5)) held = h?.id === id ? null : { id }; else S.tteam = [...t, id]; },
   'tw-fight'() { fight(true); },
-  goto(d) { if (d.id === 'day') { const p = Object.keys(G.PLACES).find(p => !S.exp[p]); if (!G.expOpen(S)) toast(`본성 ${G.EXP_AT}레벨부터 보낼 수 있습니다`); else if (p) placeDlg(p); else toast('모든 곳에 영웅이 나가 있습니다'); } else go(d.id); },
+  goto(d) { if (d.id === 'land') landSeg = 'bld'; if (d.id === 'day') { const p = Object.keys(G.PLACES).find(p => !S.exp[p]); if (!G.expOpen(S)) toast(`본성 ${G.EXP_AT}레벨부터 보낼 수 있습니다`); else if (p) placeDlg(p); else toast('모든 곳에 영웅이 나가 있습니다'); } else go(d.id); },
   daily() { const w = G.claimDaily(S, Date.now()); if (!w) return toast('아직 끝낸 임무가 없습니다'); if (w.token) dlg(`<h2>오늘 할 일을 모두 끝냈어요</h2><div class="rew">${list(w)}</div>${w.token > 3 ? '<p>7번을 채워 영입패 10장을 더 받았습니다.</p>' : ''}<div class="two"><button class="btn alt" data-a="close">닫기</button><button class="btn" data-a="to-pull">영입하러 가기</button></div>`); else toast(got(w)); },
   place(d) { if (!G.expOpen(S)) return toast(`본성 ${G.EXP_AT}레벨부터 보낼 수 있습니다`); placeDlg(d.id); }, hrs(d) { hrs = +d.n; placeDlg(d.id); },
   send(d) { if (G.send(S, d.i, d.id, hrs, Date.now())) { G.count(S, Date.now(), 'send'); toast(`${H[d.id].n}, ${hrs}시간 파견`); } close(); },
   collect(d) { const w = G.collect(S, d.id, Date.now()); if (w) toast(got(w)); },
   recall(d) { const e = S.exp[d.id]; if (e) dlg(`<h2>${H[e.id].n}${(H[e.id].n.at(-1).charCodeAt() - 44032) % 28 ? '을' : '를'} 불러들일까요?</h2><p style="margin:10px 0">지금 돌아오면 보상이 없습니다.</p><div class="two"><button class="btn alt" data-a="close">계속 보내기</button><button class="btn" data-a="recall2" data-id="${d.id}">불러들이기</button></div>`); },
   recall2(d) { delete S.exp[d.id]; close(); },
-  goal(d) { const g = G.goals(S)[d.i]; if (!g) return; const w = G.claimGoal(S, +d.i); if (w) return toast(got(w));
-    if (g.k === 'land') { sel = g.id; render(); $('#b-' + sel)?.scrollIntoView({ block: 'center' }); } else { if (g.tab === 'war' || g.tab === 'tower') mode = g.tab === 'tower' ? 'tower' : 'stage'; go(g.tab === 'tower' ? 'war' : g.tab); } },
-  swap(d) { G.swapGoal(S, +d.i); },
+  'land-seg'(d) { landSeg = d.id; },
+  'goal-all'() { const w = G.claimGoals(S); if (w) toast(got(w)); },
+  goal(d) { const g = G.goals(S).find(g => g.k === d.id); if (!g) return; const w = g.done && G.claimGoals(S, g.k); if (w) return toast(got(w));
+    if (g.k === 'land') { sel = g.id; landSeg = 'bld'; render(); $('#b-' + sel)?.scrollIntoView({ block: 'center' }); } else { if (g.tab === 'war' || g.tab === 'tower') mode = g.tab === 'tower' ? 'tower' : 'stage'; go(g.tab === 'tower' ? 'war' : g.tab); } },
   quest() { const r = G.claim(S); if (r) toast(`보상: 영입패 1, 군량 ${fmt(r.food)}, 목재 ${fmt(r.wood)}, 철 ${fmt(r.iron)}, 병서 ${fmt(r.book)}`); else go(G.quest(S).tab); },
   build(d) { const w = G.block(S, d.id); sel = d.id; if (w) toast(w); else if (G.build(S, d.id, Date.now())) grew(); },
   'auto-team'() { held = null; G.autoTeam(S); toast('전투력이 높은 순서로 편성했습니다'); },
@@ -272,7 +279,7 @@ const act = {
 addEventListener('click', e => {
   if (Date.now() - noClick < 60) return;                               // 끌어 놓은 직후의 눌림은 무시
   const t = e.target.closest('[data-tab]'); if (t && t.id !== 'app') return go(t.dataset.tab);
-  const b = e.target.closest('#scene [data-b]'); if (b) { sel = b.dataset.b; tab = 'land'; render(); return $('#b-' + sel)?.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }); }
+  const b = e.target.closest('#scene [data-b]'); if (b) { sel = b.dataset.b; tab = 'land'; landSeg = 'bld'; render(); return $('#b-' + sel)?.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }); }
   if (e.target.closest('#gear')) return dlg(`<h2>설정</h2><p style="margin:10px 0 0">이 브라우저에 자동 저장됩니다. 다른 기기로 옮기려면 코드를 복사해 그 기기에 붙여 넣으세요. 지금 버전은 ${VER}입니다.</p><textarea id="code" aria-label="저장 코드">${btoa(unescape(encodeURIComponent(JSON.stringify(S))))}</textarea><div class="two"><button class="btn" data-a="copy">코드 복사</button><button class="btn alt" data-a="load">코드 불러오기</button><button class="btn alt" data-a="reset">처음부터 다시</button><button class="btn alt" data-a="close">닫기</button></div>`);
   const a = e.target.closest('[data-a]'); if (!a) { if (e.target.id === 'dlg' && !B) close(); return; }
   G.settle(S, Date.now()); act[a.dataset.a](a.dataset); if (!B) { render(); save(); }

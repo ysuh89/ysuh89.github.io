@@ -115,6 +115,7 @@ const ART = (() => {
     : k === 'road' ? '<path d="M0 0h200v110H0z" fill="#a8d0c4"/><path d="M0 60q50-34 100-8 50-26 100 4v54H0z" fill="#5b9478"/><path d="M0 82q100-24 200 0v28H0z" fill="#3c7a5c"/><path d="M62 110q44-26 58-50h12q0 26 6 50z" fill="#ecd2a0"/>' + house(136, 58, 44, 22, '#7d3a2c') + '<path d="M118 84V44M108 48h20v12h-20z" stroke="#6b4426" stroke-width="4" fill="#d9a868"/>'
     : '<path d="M0 0h200v110H0z" fill="#2a2c5c"/><circle cx="152" cy="30" r="20" fill="#fff3cf"/><path d="M0 76q60-30 110-6 50-22 90 2v38H0z" fill="#3b3f78"/><path d="M0 92q100-14 200 0v18H0z" fill="#232548"/>' + house(92, 62, 62, 26, '#4a3a7a') + '<g fill="#8fd8ff"><circle cx="78" cy="58" r="3"/><circle cx="168" cy="72" r="2.500"/><circle cx="86" cy="36" r="2"/><circle cx="180" cy="54" r="2"/></g>'}</svg>`;
   const I = {
+    tower: '<path d="M3 21h18v-3H3zM6 18h12v-5H6zM4 13h16l-3-3H7zM8 10h8V6H8zM6 6h12l-6-4z" fill="currentColor"/>',
     soul: '<path d="M13 1q9 9 7 15-2 7-8 7t-8-7q-1-5 4-9 0 4 3 5 3-4 2-11" fill="#59c3ff"/><path d="M12 12q5 4 3 8-3 3-6 0-2-4 3-8" fill="#fff"/>',
     day: '<path d="M4 4h16v17H4z" fill="currentColor"/><path d="M8 1v5m8-5v5" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"/><path d="m8 13 3 3 5-6" stroke="#0a2b2a" stroke-width="2.600" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
     food: '<path d="M12 22V9" stroke="#b98a2e" stroke-width="2"/><path d="M12 11q-6-1-6-7 6 1 6 7 0-6 6-7 0 6-6 7m0 7q-6-1-6-7 6 1 6 7 0-6 6-7 0 6-6 7" fill="#f6cf5b"/>',
