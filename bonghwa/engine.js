@@ -21,6 +21,7 @@ const G = (() => {
     hani:  { n: '하늬', r: 'SSR', c: 'arc', hp: 660, atk: 79, iv: 1.2, p: 1.01, u: { k: 'all',   n: '별똥 화살비', m: 1.8, d: '모든 적에게 화살비를 내립니다.' } },
     // from: 공개 시각. 그 전에는 영입에 나오지 않고 그림자로만 예고된다. 공개 뒤 3일은 같은 등급의 절반이 이 영웅이다
     byeol: { n: '한별', r: 'SR',  c: 'cav', hp: 650, atk: 62.5, iv: 1.2, p: 0.98, from: Date.parse('2026-12-25T00:00+09:00'), u: { k: 'rally', n: '새벽 깃발', m: .35, d: '깃발을 올려 6초 동안 아군 모두의 공격력을 35% 높입니다.' } },
+    bau:   { n: '바우', r: 'R',   c: 'inf', hp: 800, atk: 49.5, iv: 1.5, p: 0.96, from: Date.parse('2026-12-28T00:00+09:00'), u: { k: 'taunt', n: '징 울리기', m: 5, d: '징을 쳐서 5초 동안 적의 눈길을 모두 끕니다. 그동안 받는 피해가 45% 줄어듭니다.' } },
   };
   const DAY = 864e5, UP_MS = 3 * DAY;
   const released = (id, now = Date.now()) => !(HEROES[id].from > now);
@@ -44,6 +45,15 @@ const G = (() => {
     sha: { n: '주술사', d: '뒤에 숨은 주술사가 동료를 계속 회복시킵니다.', tip: '돌쇠의 떡메치기는 주술사를 기절시켜 기술을 끊고, 솔개의 매의 눈은 주술사부터 노립니다.' },
     wall: { n: '밀집 대형', d: '앞줄이 받는 피해가 60% 줄어듭니다.', tip: '단야와 초롱의 앞줄 기술은 대형을 무시합니다. 기병은 뒷줄을 먼저 칠 수 있습니다.' },
   };
+  // 지역마다 다른 대장. f는 대장끼리 난이도를 고르게 하는 보정
+  const BOSSES = [
+    { n: '멧돼지왕 쿵이', f: .98, u: { k: 'back', n: '산울림 돌진', m: 1.9 }, d: '뒷줄 전체를 들이받습니다.', tip: '뒷줄에 튼튼한 영웅을 두거나 보호막과 회복으로 버텨 보세요.' },
+    { n: '물귀신 장수', f: .92, u: { k: 'tide', n: '밀물', m: .95 }, d: '모두를 덮치고 기력을 절반으로 줄입니다.', tip: '필살기가 자주 끊기니 평소 공격이 강한 영웅이 유리합니다.' },
+    { n: '쇳물 대장', f: .99, u: { k: 'burn', n: '쇳물 붓기', m: .5 }, d: '앞줄에 불을 붙여 5초 동안 계속 피해를 줍니다.', tip: '앞줄에 체력이 높은 영웅을 세우고 연두의 회복을 준비하세요.' },
+    { n: '서리 할멈', f: .96, u: { k: 'freeze', n: '눈보라', m: 1.1 }, d: '공격이 가장 강한 두 명을 3초 동안 얼립니다.', tip: '한 명에게 기대지 말고 공격이 고른 팀을 짜 보세요.' },
+    { n: '무너진 성주', f: 1.01, u: { k: 'raise', n: '망자의 북', m: .9 }, d: '쓰러진 부하를 되살립니다. 없으면 모두를 공격합니다.', tip: '부하보다 성주를 먼저 쓰러뜨리는 게 좋습니다. 솔개가 가장 강한 적을 노립니다.' },
+    { n: '도깨비 왕', f: .97, king: 1, u: { k: 'all', n: '도깨비불', m: 1.2 }, d: '모두를 공격합니다. 체력이 절반 아래로 내려가면 분노해 공격력이 1.5배가 됩니다.', tip: '분노하기 전에 기력을 모았다가 한꺼번에 몰아치세요.' },
+  ];
   const CH = ['솔숲 고개', '안개 나루', '붉은 협곡', '얼음 고원', '무너진 성터', '도깨비 궁'];
 
   const BLD = {
@@ -155,7 +165,7 @@ const G = (() => {
     { t: '병종마다 한 명씩', one: 1, max: 3, foes: ['inf', 'inf', 'cav', 'arc'], f: 0.76 }, { t: '세 명만', max: 3, boss: 'cav', foes: ['cav', 'inf', 'arc'], f: 0.76 }];
   const TOWER_AT = 10;
   const curve = n => T.foeBase * T.foeE ** Math.min(n - 1, 20) * T.foeG ** Math.max(0, n - 21);
-  function mkFoes(list, base, boss) { return list.map((c, i) => { const f = FOES[c]; return i || !boss ? { ...f, hp: f.hp * base, atk: f.atk * base } : { ...FOES[boss], n: '대장 ' + FOES[boss].n, boss: true, hp: FOES[boss].hp * base * 2.3, atk: FOES[boss].atk * base * 1.35, u: { k: 'all', n: '도깨비불', m: 1.2 } }; }); }
+  function mkFoes(list, base, boss) { return list.map((c, i) => { const f = { ...FOES[c], look: 5 }; return i || !boss ? { ...f, hp: f.hp * base, atk: f.atk * base } : { ...FOES[boss], look: 5, n: '대장 ' + FOES[boss].n, boss: true, hp: FOES[boss].hp * base * 2.3, atk: FOES[boss].atk * base * 1.35, u: { k: 'all', n: '도깨비불', m: 1.2 } }; }); }
   function floor(n) {
     const rule = RULES[(n - 1) % 10], w = T.rewG ** (T.twB * (n - 1) + T.twA);
     return { n, tower: true, rule, boss: !!rule.boss, foes: mkFoes(rule.foes, curve(T.twA + T.twB * (n - 1)) * rule.f, rule.boss),
@@ -212,8 +222,10 @@ const G = (() => {
     if (boss) {
       const c = n > 10 ? dom : ['inf', 'cav', 'arc'][(n / 10) % 3], f = FOES[c];
       foes = foes.slice(0, 4);
-      foes[0] = { ...f, n: '대장 ' + f.n, boss: true, hp: f.hp * base * 2.3, atk: f.atk * base * 1.35, u: { k: 'all', n: '도깨비불', m: 1.2 } };
+      const bi = (n / 10 - 1) % 6, bd = BOSSES[bi];
+      foes[0] = { ...f, n: bd.n, boss: true, bi, d: bd.d, tip: bd.tip, king: bd.king, hp: f.hp * base * 2.3 * bd.f, atk: f.atk * base * 1.35 * bd.f, u: bd.u };
     }
+    foes.forEach(f => f.look = Math.floor((n - 1) / 10) % 6);
     const w = T.rewG ** (n - 1);
     return { n, boss, foes, dom, trait: tr, ch: n > 60 ? '끝없는 전선' : CH[Math.floor((n - 1) / 10)], power: Math.round(foes.reduce((a, f) => a + pw(f), 0)),
       reward: { food: Math.round(90 * w), wood: Math.round(90 * w), iron: Math.round(60 * w), book: Math.round(50 * w), token: boss ? 3 : 1 } };
@@ -225,22 +237,24 @@ const G = (() => {
   // 전투: step(dt)이 그 사이 일어난 일(ev)을 돌려준다
   function battle(A, B, seed, auto = true) {
     const R = rng(seed), us = [];
-    const add = (d, side, slot) => us.push({ i: us.length, d, side, slot, row: slot < 2 ? 0 : 1, c: d.c, max: d.hp, hp: d.hp, atk: d.atk, cd: .4 + R() * d.iv, rage: d.tier > 2 ? T.rage0 : 0, stun: 0, sh: 0, up: 0, upT: 0, dmg: 0 });
+    const add = (d, side, slot) => us.push({ i: us.length, d, side, slot, row: slot < 2 ? 0 : 1, c: d.c, max: d.hp, hp: d.hp, atk: d.atk, cd: .4 + R() * d.iv, rage: d.tier > 2 ? T.rage0 : 0, stun: 0, sh: 0, up: 0, upT: 0, tT: 0, bn: 0, bnT: 0, bnA: 0, dmg: 0 });
     A.forEach((d, i) => d && add(d, 0, i)); B.forEach((d, i) => d && add(d, 1, i));
     const o = { us, t: 0, over: false, win: false, auto };
     let ev = [];
     const live = s => us.filter(u => u.side === s && u.hp > 0);
     const front = s => { const l = live(s), f = l.filter(u => u.row === 0); return f.length ? f : l; };
     const pick = l => l[Math.floor(R() * l.length)];
+    const lure = (e, b) => us.find(u => u.side === e && u.hp > 0 && u.tT > 0) || b;      // 도발 중인 상대가 있으면 그쪽을 친다
     function hit(a, b, m, ult) {
       if (!b || b.hp <= 0) return 0;
       const adv = BEATS[a.c] === b.c ? 1 : BEATS[b.c] === a.c ? -1 : 0, crit = R() < .12;
       let v = a.atk * m * (adv > 0 ? ADV : adv < 0 ? DIS : 1) * (.92 + R() * .16) * (crit ? 1.5 : 1) * (a.d.fury && o.t >= T.fury ? 2 : 1) * (a.upT > 0 ? 1 + a.up : 1), wall = b.d.wall && b.row === 0 && ult !== 2;
-      if (wall) v *= .4;
+      if (wall) v *= .4; if (b.tT > 0) v *= .55;
       a.dmg += v; const s = Math.min(b.sh, v); b.sh -= s; b.hp -= v - s;
       b.rage = Math.min(100, b.rage + v / b.max * 60);
       ev.push({ k: 'hit', a: a.i, b: b.i, v, adv, crit, ult, wall });
       if (b.hp <= 0) { b.hp = 0; ev.push({ k: 'die', b: b.i }); }
+      else if (b.d.king && b.hp < b.max / 2 && !b.rg) { b.rg = 1; b.up = .5; b.upT = 1e9; ev.push({ k: 'wrath', b: b.i }); }
       return v;
     }
     function ult(a) {
@@ -249,11 +263,17 @@ const G = (() => {
       const low = [...l].sort((x, y) => x.hp / x.max - y.hp / y.max)[0];
       if (u.k === 'all') l.forEach(b => hit(a, b, m, 1));
       else if (u.k === 'row') front(e).forEach(b => hit(a, b, m, 2));
-      else if (u.k === 'stun') { const b = l.find(x => x.d.sha) || pick(front(e)); hit(a, b, m, 1); b.stun = 2; b.rage = 0; }
-      else if (u.k === 'nuke') hit(a, low, m, 1);
-      else if (u.k === 'snipe') hit(a, l.find(x => x.d.sha) || [...l].sort((x, y) => y.atk - x.atk)[0], m, 1);
-      else if (u.k === 'drain') { const v = hit(a, pick(front(e)), m, 1); a.hp = Math.min(a.max, a.hp + v / 2); ev.push({ k: 'heal', b: a.i, v: v / 2 }); }
+      else if (u.k === 'stun') { const b = lure(e, l.find(x => x.d.sha) || pick(front(e))); hit(a, b, m, 1); b.stun = 2; b.rage = 0; }
+      else if (u.k === 'nuke') hit(a, lure(e, low), m, 1);
+      else if (u.k === 'snipe') hit(a, lure(e, l.find(x => x.d.sha) || [...l].sort((x, y) => y.atk - x.atk)[0]), m, 1);
+      else if (u.k === 'drain') { const v = hit(a, lure(e, pick(front(e))), m, 1); a.hp = Math.min(a.max, a.hp + v / 2); ev.push({ k: 'heal', b: a.i, v: v / 2 }); }
       else if (u.k === 'heal') live(a.side).forEach(b => { const v = Math.min(b.max - b.hp, a.atk * m); b.hp += v; ev.push({ k: 'heal', b: b.i, v }); });
+      else if (u.k === 'taunt') { a.tT = m; ev.push({ k: 'taunt', b: a.i }); }
+      else if (u.k === 'back') { const k = l.filter(b => b.row === 1); (k.length ? k : l).forEach(b => hit(a, b, m, 1)); }
+      else if (u.k === 'tide') l.forEach(b => { hit(a, b, m, 1); b.rage /= 2; });
+      else if (u.k === 'burn') front(e).forEach(b => { b.bn = a.atk * m; b.bnT = 5; ev.push({ k: 'fire', b: b.i }); });
+      else if (u.k === 'freeze') [...l].sort((x, y) => y.atk - x.atk).slice(0, 2).forEach(b => { hit(a, b, m, 1); if (b.hp > 0) { b.stun = 3; b.ice = 1; } });
+      else if (u.k === 'raise') { const b = us.find(x => x.side === a.side && x.hp <= 0 && !x.d.boss); if (b) { b.hp = b.max * .5; b.rage = 0; b.stun = 0; ev.push({ k: 'raise', b: b.i }); } else l.forEach(b => hit(a, b, m, 1)); }
       else if (u.k === 'rally') live(a.side).forEach(b => { b.up = m; b.upT = 6; ev.push({ k: 'rally', b: b.i }); });
       else if (u.k === 'shield') live(a.side).forEach(b => { b.sh = Math.max(b.sh, a.atk * m); ev.push({ k: 'shield', b: b.i }); });
     }
@@ -263,14 +283,15 @@ const G = (() => {
       if (o.t >= T.fury && o.t - dt < T.fury && live(1).some(u => u.d.fury)) ev.push({ k: 'fury' });
       for (const a of us) {
         if (a.hp <= 0) continue;
-        if (a.upT > 0) a.upT -= dt;
+        if (a.upT > 0) a.upT -= dt; if (a.tT > 0) a.tT -= dt;
+        if (a.bnT > 0) { a.bnT -= dt; a.bnA += a.bn * dt; if (a.bnA >= a.bn * .5) { const v = a.bnA, s = Math.min(a.sh, v); a.bnA = 0; a.sh -= s; a.hp -= v - s; ev.push({ k: 'burn', b: a.i, v }); if (a.hp <= 0) { a.hp = 0; ev.push({ k: 'die', b: a.i }); continue; } } }
         if (a.stun > 0) { a.stun = Math.max(0, a.stun - dt); continue; }
         if (a.rage >= 100 && (a.side === 1 || o.auto || a.want)) { a.want = false; ult(a); a.cd = Math.max(a.cd, .5); continue; }
         a.cd -= dt;
         if (a.cd <= 0) {
           a.cd += a.d.iv; a.rage = Math.min(100, a.rage + 17);
           const e = 1 - a.side, back = live(e).filter(u => u.row === 1);
-          hit(a, back.length && R() < (a.d.raid ? .85 : a.c === 'cav' ? .5 : 0) ? pick(back) : pick(front(e)), 1);    // 기병은 절반, 돌격대는 대부분 뒷줄을 노린다
+          hit(a, lure(e, back.length && R() < (a.d.raid ? .85 : a.c === 'cav' ? .5 : 0) ? pick(back) : pick(front(e))), 1);    // 기병은 절반, 돌격대는 대부분 뒷줄을 노린다
         }
       }
       if (!live(1).length) { o.over = o.win = true; } else if (!live(0).length || o.t >= 90) o.over = true;
@@ -341,6 +362,6 @@ const G = (() => {
   const gift = (S, now) => GIFTS.find(g => now >= g.from && now < g.to && !S.gift?.[g.id]);
   function takeGift(S, now) { const g = gift(S, now); if (g) { (S.gift ??= {})[g.id] = 1; S.token += g.token; } return g; }
 
-  return { released, pickup, upcoming, UP_MS, achs, claimAch, goals, claimGoals, lvOf, syncLv, ahead, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
+  return { BOSSES, released, pickup, upcoming, UP_MS, achs, claimAch, goals, claimGoals, lvOf, syncLv, ahead, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
 })();
 if (typeof module !== 'undefined') module.exports = G;
