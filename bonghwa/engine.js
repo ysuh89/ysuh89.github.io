@@ -32,6 +32,21 @@ const G = (() => {
   // 별 5개를 채운 영웅의 남는 재료는 혼이 된다. 혼으로 다른 영웅의 별 재료를 사거나, 별 5개 영웅을 끝없이 각성시킨다
   const SOUL = { R: 1, SR: 3, SSR: 10 }, SOUL_BUY = { R: 3, SR: 10, SSR: 30 };
 
+  // 역할 이름, 한 줄 설명, 언제 쓰면 좋은지
+  const ROLES = {
+    dol: ['방해꾼', '떡메로 때려 기절시켜 적의 필살기를 막습니다.', '주술사나 필살기가 무서운 적에게 좋습니다.'],
+    baram: ['추격수', '이미 지친 적을 쫓아가 마무리합니다.', '적의 수를 빨리 줄이고 싶을 때 좋습니다.'],
+    cho: ['앞줄 사냥꾼', '앞줄의 적을 한꺼번에 맞힙니다.', '앞줄에 단단한 적이 버티고 있을 때 좋습니다.'],
+    muso: ['수호자', '보호막으로 팀 전체를 지킵니다.', '필살기를 몰아치는 적이나 광폭한 적을 버틸 때 좋습니다.'],
+    maru: ['싸움꾼', '물어뜯은 만큼 회복하며 혼자 오래 버팁니다.', '치유할 영웅이 없는 팀에 좋습니다.'],
+    sol: ['저격수', '가장 위험한 적을 먼저 꿰뚫습니다.', '뒷줄에 숨은 주술사나 공격력이 높은 적에게 좋습니다.'],
+    yeon: ['치유사', '팀 전체의 체력을 채웁니다.', '긴 싸움, 특히 대장과 싸울 때 좋습니다.'],
+    dan: ['돌격대장', '맨 앞에서 버티며 앞줄을 통째로 벱니다.', '어느 팀에 넣어도 든든한 앞줄입니다.'],
+    seori: ['처형자', '약해진 적 하나를 아주 세게 찔러 끝냅니다.', '한 명씩 확실하게 쓰러뜨리는 팀에 좋습니다.'],
+    hani: ['포격수', '모든 적에게 한꺼번에 피해를 줍니다.', '적이 많을 때, 앞뒤를 가리지 않고 때릴 때 좋습니다.'],
+    byeol: ['응원단장', '깃발을 올려 팀 전체의 공격력을 높입니다.', '공격력이 높은 영웅이 많을수록 좋습니다.'],
+    bau: ['방패막이', '적의 눈길을 모두 끌어 혼자 맞아 줍니다.', '뒷줄을 노리는 돌격대에게 좋습니다.'],
+  };
   const FOES = {
     inf: { n: '방망이 도깨비', c: 'inf', hp: 560, atk: 40, iv: 1.5, u: { k: 'stun', n: '방망이질', m: 2 } },
     cav: { n: '멧돼지 도깨비', c: 'cav', hp: 450, atk: 46, iv: 1.2, u: { k: 'nuke', n: '들이받기', m: 3.2 } },
@@ -516,6 +531,6 @@ const G = (() => {
   const gift = (S, now) => GIFTS.find(g => now >= g.from && now < g.to && !S.gift?.[g.id]);
   function takeGift(S, now) { const g = gift(S, now); if (g) { (S.gift ??= {})[g.id] = 1; S.token += g.token; } return g; }
 
-  return { CARDS, RUN_AT, RUN_N, RREW, runTeam, runDay, runStart, runFoes, runUnits, runBattle, runDeal, runPick, runRoll, runEnd, GR, MAIN, GEAR, BAG, gText, gName, eq, drop, merge, mergeAll, equip, unequip, autoEquip, gearUp, HUNT_AT, TRY, HREW, hunt, huntTeam, huntGo, huntBars, huntEnd, weekOf, BOSSES, released, pickup, upcoming, UP_MS, achs, claimAch, goals, claimGoals, lvOf, syncLv, ahead, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
+  return { ROLES, CARDS, RUN_AT, RUN_N, RREW, runTeam, runDay, runStart, runFoes, runUnits, runBattle, runDeal, runPick, runRoll, runEnd, GR, MAIN, GEAR, BAG, gText, gName, eq, drop, merge, mergeAll, equip, unequip, autoEquip, gearUp, HUNT_AT, TRY, HREW, hunt, huntTeam, huntGo, huntBars, huntEnd, weekOf, BOSSES, released, pickup, upcoming, UP_MS, achs, claimAch, goals, claimGoals, lvOf, syncLv, ahead, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
 })();
 if (typeof module !== 'undefined') module.exports = G;
