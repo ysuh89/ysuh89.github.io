@@ -70,17 +70,18 @@ const G = (() => {
   };
   const RES = { food: '군량', wood: '목재', iron: '철', book: '병서' };
   const BASE = { food: 90, wood: 80, iron: 50, book: 30 };          // 1레벨 분당 생산량
-  const T = { maxB: 15, costG: 1.72, prodG: 1.34, timeG: 1.85, lvG: 1.085, bookG: 1.17, star: .16, aw: .05, awC: 6, awG: 1.17, ultUp: .15, rage0: 20, camp: .06, chAt: 78, chT: 2, cutStun: 2, cutVul: 4, vul: 1.35, thorn: .1, shade: 8, huntT: 60, huntUp: 1.35, huntHp: 1, huntAtk: 1,
+  const T = { maxB: 15, costG: 1.72, prodG: 1.34, timeG: 1.85, lvG: 1.085, bookG: 1.17, star: .16, aw: .05, awC: 6, awG: 1.17, ultUp: .15, rage0: 20, camp: .06, chAt: 78, chT: 2, cutStun: 2, cutVul: 4, vul: 1.35, thorn: .1, shade: 8, huntT: 60, huntUp: 1.35, huntHp: 1, huntAtk: 1, runF: 1.6,
               fury: 12, twA: 12, twB: 1.6, twF: 40, dayM: 10, twS: 1, exp: .15, foeE: 1.16, foeG: 1.08, foeBase: .53, rewG: 1.06, timeM: 2, questG: 1.2, goalM: 2, offline: 8 * 3600e3, free: 30 * 60e3 };
 
   // 나중에 생긴 항목을 예전 저장에도 채운다
   const migrate = S => {
     // 장비가 생기기 전에 돌파한 단계와 탑의 몫을 한 번만 돌려준다
     if (!S.bag) { S.bag = []; const a = Math.min(30, Math.max(0, Math.floor((S.stage - 10) / 2)) + (S.tower || 0) - Math.floor((S.tower || 0) / 5)), b = Math.min(20, Math.floor(S.stage / 10) * 2 * (S.stage > 10 ? 1 : 0) + Math.floor((S.tower || 0) / 5)); for (let i = 0; i < a; i++) drop(S, 1); for (let i = 0; i < b; i++) drop(S, 2); if (a + b) S.gw = a + b; } S.hunt ??= { w: 0, n: 0, best: 0, day: '', t: 0, team: [] };
+    S.rg ??= { top: 1, best: {}, day: '', got: 0, clear: 0, team: [] }; S.run ??= null;
     S.soul ??= 0; S.exp ??= {}; S.tower ??= 0; S.tteam ??= []; S.n ??= { back: 0, form: {} }; S.n.hunt ??= 0; S.goals ??= []; S.gi ??= 0; S.ach ??= {};
     // 예전 임무(15단계부터 5단계마다 영입패 1장) 중 받지 않고 지나간 것을 한 번만 돌려준다
     if (!S.paid) { S.paid = 1; if (S.quest >= 12) { const n = Math.floor((S.stage - 15) / 5) + 1 - (S.quest - 12); if (n > 0) { S.token += n; S.owed = n; } } } S.day ??= { k: '', c: {}, got: [], total: 0 }; return meltAll(S); };
-  const newState = now => ({ v: 1, bag: [], hunt: { w: 0, n: 0, best: 0, day: '', t: 0, team: [] }, exp: {}, tower: 0, tteam: [], n: { back: 0, hunt: 0, form: {} }, goals: [], gi: 0, paid: 1, ach: {}, day: { k: '', c: {}, got: [], total: 0 }, res: { food: 200, wood: 260, iron: 120, book: 60 }, token: 2, soul: 0,
+  const newState = now => ({ v: 1, bag: [], rg: { top: 1, best: {}, day: '', got: 0, clear: 0, team: [] }, run: null, hunt: { w: 0, n: 0, best: 0, day: '', t: 0, team: [] }, exp: {}, tower: 0, tteam: [], n: { back: 0, hunt: 0, form: {} }, goals: [], gi: 0, paid: 1, ach: {}, day: { k: '', c: {}, got: [], total: 0 }, res: { food: 200, wood: 260, iron: 120, book: 60 }, token: 2, soul: 0,
     b: { castle: 1, field: 1, lumber: 1, mine: 1, camp: 1, school: 1 }, q: [],
     h: { dol: { lv: 1, star: 0, dup: 0 }, baram: { lv: 1, star: 0, dup: 0 }, cho: { lv: 1, star: 0, dup: 0 } },
     team: ['dol', null, 'cho', 'baram', null], stage: 0, last: now, freeAt: now, pity: 0, pulls: 0, quest: 0, auto: true, spd: 1 });
@@ -283,36 +284,50 @@ const G = (() => {
   function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
   // 전투: step(dt)이 그 사이 일어난 일(ev)을 돌려준다
-  function battle(A, B, seed, auto = true, hunt = false) {
-    const R = rng(seed), us = [];
-    const add = (d, side, slot) => us.push({ i: us.length, d, side, slot, row: slot < 2 ? 0 : 1, c: d.c, max: d.hp, hp: d.hp, atk: d.atk, cd: .4 + R() * d.iv, rage: (d.tier > 2 ? T.rage0 : 0) + (d.gx?.rage || 0) * 100, ch: 0, vul: 0, stun: 0, sh: 0, up: 0, upT: 0, tT: 0, bn: 0, bnT: 0, bnA: 0, dmg: 0 });
+  function battle(A, B, seed, auto = true, hunt = false, M = null) {
+    const R = rng(seed), us = [];                                      // M: 백귀야행에서 고른 카드 {이름: 장수}. 없으면 평소 전투와 똑같다
+    const add = (d, side, slot) => us.push({ i: us.length, d, side, slot, row: slot < 2 ? 0 : 1, c: d.c, max: d.hp, hp: d.hp0 ?? d.hp, atk: d.atk, cd: .4 + R() * d.iv, rage: (d.tier > 2 && !d.run ? T.rage0 : 0) + (d.gx?.rage || 0) * 100, ch: 0, vul: 0, stun: 0, sh: 0, up: 0, upT: 0, tT: 0, bn: 0, bnT: 0, bnA: 0, dmg: 0 });
     A.forEach((d, i) => d && add(d, 0, i)); B.forEach((d, i) => d && add(d, 1, i));
     const o = { us, t: 0, over: false, win: false, auto };
+    if (M) for (const u of us) if (!u.side) { if (M.drum) u.rage = 30; if (M.shell) u.sh = u.max * .13 * M.shell; }
     let ev = [];
     const live = s => us.filter(u => u.side === s && u.hp > 0);
     const front = s => { const l = live(s), f = l.filter(u => u.row === 0); return f.length ? f : l; };
     const pick = l => l[Math.floor(R() * l.length)];
     const lure = (e, b) => us.find(u => u.side === e && u.hp > 0 && u.tT > 0) || b;      // 도발 중인 상대가 있으면 그쪽을 친다
-    const lose = (u, v) => { const s = Math.min(u.sh, v); u.sh -= s; u.hp -= v - s; if (u.hp <= 0) { u.hp = 0; ev.push({ k: 'die', b: u.i }); } };
+    const down = b => {                                                // 체력이 다한 뒤 처리: 마지막 불꽃, 복수, 번지는 불
+      if (M?.last && !b.side && !o.saved) { o.saved = 1; b.hp = 1; b.sh = b.max * .35; ev.push({ k: 'save', b: b.i }); return; }
+      b.hp = 0; ev.push({ k: 'die', b: b.i }); if (!M) return;
+      if (M.venge && !b.side) live(0).forEach(u => { u.rv = (u.rv || 0) + .5; ev.push({ k: 'rally', b: u.i }); });
+      if (M.spread && b.side && b.bnT > 0) live(1).filter(u => !(u.bnT > 0)).forEach(u => { u.bn = b.bn; u.bnT = 4; u.by = b.by; ev.push({ k: 'fire', b: u.i }); });
+    };
+    const lose = (u, v) => { const s = Math.min(u.sh, v); u.sh -= s; u.hp -= v - s; if (u.hp <= 0) down(u); };
     function hit(a, b, m, ult) {
       if (!b || b.hp <= 0) return 0;
-      const adv = BEATS[a.c] === b.c ? 1 : BEATS[b.c] === a.c ? -1 : 0, crit = R() < .12 + (a.d.gx?.crit || 0);
-      let v = a.atk * m * (adv > 0 ? ADV + (a.d.gx?.adv || 0) : adv < 0 ? DIS : 1) * (.92 + R() * .16) * (crit ? 1.5 : 1) * (a.d.fury && o.t >= T.fury ? 2 : 1) * (a.upT > 0 ? 1 + a.up : 1), wall = b.d.wall && b.row === 0 && ult !== 2;
+      const my = M && !a.side; if (M?.mist && !b.side && !ult && R() < .18 * M.mist) { ev.push({ k: 'miss', b: b.i }); return 0; }
+      const adv = BEATS[a.c] === b.c ? 1 : BEATS[b.c] === a.c ? -1 : 0, crit = R() < .12 + (a.d.gx?.crit || 0) + (my && M.eye ? .2 * M.eye : 0);
+      let v = a.atk * m * (adv > 0 ? ADV + (a.d.gx?.adv || 0) : adv < 0 ? DIS : 1) * (.92 + R() * .16) * (crit ? my && M.vital ? 2.8 : 1.5 : 1) * (a.d.fury && o.t >= T.fury ? 2 : 1) * (a.upT > 0 ? 1 + a.up : 1), wall = b.d.wall && b.row === 0 && ult !== 2;
       if (wall) v *= .4; if (b.tT > 0) v *= .55; if (b.d.shade && o.t < T.shade) v *= .35; if (b.vul > 0) v *= T.vul; if (b.d.gx?.guard) v *= 1 - b.d.gx.guard; if (hunt && a.side) v *= T.huntUp ** (o.t / 10);
+      if (my) v *= (M.blood && a.hp < a.max / 2 ? 2 : 1) * (1 + (a.rv || 0)) * (M.first && o.t < 6 ? 1.5 : 1) * (M.ember && b.bnT > 0 ? 1.6 : 1) * (M.spirit && ult ? 1 + .5 * M.spirit : 1) * (M.giant && b.d.boss ? 1.8 : 1);
       a.dmg += v; const s = Math.min(b.sh, v); b.sh -= s; b.hp -= v - s;
       b.rage = Math.min(100, b.rage + v / b.max * 60);
       ev.push({ k: 'hit', a: a.i, b: b.i, v, adv, crit, ult, wall });
-      if (b.hp <= 0) { b.hp = 0; ev.push({ k: 'die', b: b.i }); }
+      if (b.hp <= 0) down(b);
       else if (b.d.king && b.hp < b.max / 2 && !b.rg) { b.rg = 1; b.up = .5; b.upT = 1e9; ev.push({ k: 'wrath', b: b.i }); }
       if (a.d.gx?.ls && a.hp > 0) a.hp = Math.min(a.max, a.hp + v * a.d.gx.ls);
-      const th = b.d.thorn && a.c !== 'arc' ? T.thorn : b.d.gx?.th || 0; if (th && a.hp > 0) { ev.push({ k: 'prick', b: a.i, v: v * th }); if (!b.side) b.dmg += v * th; lose(a, v * th); }
+      if (my) {
+        if (M.fire && a.c === 'arc' && b.hp > 0) { const d = a.atk * .6 * (M.oil ? 2 : 1); if (!(b.bnT > 0)) ev.push({ k: 'fire', b: b.i }); b.bn = Math.max(b.bnT > 0 ? b.bn : 0, d); b.bnT = 4; b.by = a.i; }
+        if (M.frost && !ult && b.hp > 0 && !(b.stun > 0) && R() < .12 * M.frost * (b.d.boss ? .4 : 1)) { b.stun = 1.3; b.ice = 1; b.ch = 0; }
+        if (M.leech && a.hp > 0) a.hp = Math.min(a.max, a.hp + v * .12 * M.leech);
+      }
+      const th = M?.hedge && !b.side ? .3 * M.hedge : b.d.thorn && a.c !== 'arc' ? T.thorn : b.d.gx?.th || 0; if (th && a.hp > 0) { ev.push({ k: 'prick', b: a.i, v: v * th }); if (!b.side) b.dmg += v * th; lose(a, v * th); }
       return v;
     }
     // 대장은 기력이 차면 잠깐 큰 기술을 모은다. 그 사이 직접 누른 공격 필살기가 닿으면 기술이 끊기고 빈틈이 생긴다
     const CUTS = { nuke: 1, snipe: 1, drain: 1, stun: 1, row: 1, all: 1 };
-    function ult(a, man) {
+    function ult(a, man, again) {
       const u = a.d.u, m = u.m * (a.d.tier > 1 ? 1 + T.ultUp : 1), e = 1 - a.side, l = live(e); if (!l.length) return;
-      a.rage = 0; ev.push({ k: 'ult', a: a.i, n: u.n });
+      if (!again) a.rage = 0; ev.push({ k: 'ult', a: a.i, n: again ? '메아리!' : u.n });
       const cut = man && CUTS[u.k] && l.find(x => x.ch > 0), low = cut || [...l].sort((x, y) => x.hp / x.max - y.hp / y.max)[0];
       if (u.k === 'all') l.forEach(b => hit(a, b, m, 1));
       else if (u.k === 'row') front(e).forEach(b => hit(a, b, m, 2));
@@ -332,6 +347,11 @@ const G = (() => {
       else if (u.k === 'rally') live(a.side).forEach(b => { b.up = m; b.upT = 6; ev.push({ k: 'rally', b: b.i }); });
       else if (u.k === 'shield') live(a.side).forEach(b => { b.sh = Math.max(b.sh, a.atk * m); ev.push({ k: 'shield', b: b.i }); });
       if (cut && cut.hp > 0) { cut.ch = 0; cut.rage = 0; cut.stun = Math.max(cut.stun, T.cutStun); cut.vul = T.cutVul; ev.push({ k: 'cut', a: a.i, b: cut.i }); }
+      if (M && !a.side && a.hp > 0) {
+        if (M.bolt) for (let i = 0; i < M.bolt; i++) { const k = live(1); if (k.length) { const b = pick(k); ev.push({ k: 'bolt', b: b.i }); hit(a, b, 2.3, 1); } }
+        if (M.share && !again) live(0).forEach(b => { if (b !== a) b.rage = Math.min(100, b.rage + 16 * M.share); });
+        if (M.echo && !again && live(1).length && R() < .5 * M.echo) ult(a, false, true);
+      }
     }
     o.cast = i => { const a = us[i]; if (a.hp > 0 && a.rage >= 100 && !a.stun && !o.over) { a.want = true; } };
     o.step = dt => {
@@ -340,7 +360,7 @@ const G = (() => {
       for (const a of us) {
         if (a.hp <= 0) continue;
         if (a.upT > 0) a.upT -= dt; if (a.tT > 0) a.tT -= dt; if (a.vul > 0) a.vul -= dt; if (a.d.gx?.regen) a.hp = Math.min(a.max, a.hp + a.max * a.d.gx.regen * dt);
-        if (a.bnT > 0) { a.bnT -= dt; a.bnA += a.bn * dt; if (a.bnA >= a.bn * .5) { const v = a.bnA, s = Math.min(a.sh, v); a.bnA = 0; a.sh -= s; a.hp -= v - s; ev.push({ k: 'burn', b: a.i, v }); if (a.hp <= 0) { a.hp = 0; ev.push({ k: 'die', b: a.i }); continue; } } }
+        if (a.bnT > 0) { a.bnT -= dt; a.bnA += a.bn * dt; if (a.bnA >= a.bn * .5) { const v = a.bnA, s = Math.min(a.sh, v); a.bnA = 0; a.sh -= s; a.hp -= v - s; if (a.by !== undefined) us[a.by].dmg += v; ev.push({ k: 'burn', b: a.i, v }); if (a.hp <= 0) { down(a); if (a.hp <= 0) continue; } } }
         if (a.stun > 0) { a.stun = Math.max(0, a.stun - dt); continue; }
         if (a.d.boss) { if (a.ch > 0) { a.ch -= dt; if (a.ch <= 0) { a.ch = 0; ult(a); a.cd = Math.max(a.cd, .5); continue; } } else if (a.rage >= T.chAt) { a.ch = T.chT; ev.push({ k: 'charge', b: a.i }); } }
         else if (a.rage >= 100 && (a.side === 1 || o.auto || a.want)) { const man = a.want; a.want = false; ult(a, man); a.cd = Math.max(a.cd, .5); continue; }
@@ -348,9 +368,10 @@ const G = (() => {
         if (a.hp > 0 && a.cd <= 0) {
           a.cd += a.d.iv; a.rage = Math.min(100, a.rage + 17);
           const e = 1 - a.side, back = live(e).filter(u => u.row === 1);
-          hit(a, lure(e, back.length && R() < (a.d.raid ? .85 : a.c === 'cav' ? .5 : 0) ? pick(back) : pick(front(e))), 1);    // 기병은 절반, 돌격대는 대부분 뒷줄을 노린다
+          hit(a, lure(e, back.length && R() < (a.d.raid ? .85 : a.c === 'cav' ? .5 : 0) ? pick(back) : pick(front(e))), 1); if (M?.twin && !a.side && R() < .25 * M.twin) hit(a, pick(front(e)), 1);    // 기병은 절반, 돌격대는 대부분 뒷줄을 노린다
         }
       }
+      if (M && o.t < .06 && M.oni) live(1).forEach(b => { b.hp *= .8; });
       if (!live(1).length) { o.over = o.win = true; } else if (!live(0).length || o.t >= (hunt ? T.huntT : 90)) o.over = true;
       return ev;
     };
@@ -358,6 +379,78 @@ const G = (() => {
     return o;
   }
   const army = S => units(S, S.team);
+
+  // 백귀야행: 레벨·별·장비를 빼고 모두 같은 힘으로 시작해, 이길 때마다 카드 셋 중 하나를 골라 열 번을 버틴다. 체력은 다음 싸움으로 이어진다
+  // g: 귀한 정도(1 보통, 2 귀함, 3 신묘), max: 겹칠 수 있는 장수, tag: 어울리는 묶음, c: 그 병종이 있어야 나온다, need: 그 카드를 먼저 가져야 나온다
+  const CARDS = {
+    blade: { n: '날 선 칼', g: 1, max: 5, tag: 'atk', i: 'crit', d: '모두 공격력 +18%' },
+    coat: { n: '솜 누비옷', g: 1, max: 5, tag: 'def', i: 'guard', d: '모두 최대 체력 +22%' },
+    wind: { n: '바람 부적', g: 1, max: 4, tag: 'atk', i: 'spd', d: '모두 공격 속도 +15%' },
+    inf: { n: '보병의 맹세', g: 1, max: 3, c: 'inf', tag: 'def', i: 'guard', d: '보병 체력 +35%, 공격력 +25%' },
+    cav: { n: '기병의 박차', g: 1, max: 3, c: 'cav', tag: 'atk', i: 'spd', d: '기병 공격력 +35%, 체력 +15%' },
+    arc: { n: '궁병의 시위', g: 1, max: 3, c: 'arc', tag: 'fire', i: 'adv', d: '궁병 공격력 +35%, 체력 +15%' },
+    eye: { n: '매서운 눈매', g: 1, max: 3, tag: 'crit', i: 'crit', d: '치명타 확률 +20%' },
+    shell: { n: '거북 등껍질', g: 1, max: 3, tag: 'def', i: 'guard', d: '싸움을 시작할 때 최대 체력의 13%만큼 보호막' },
+    mist: { n: '안개 걸음', g: 1, max: 2, tag: 'def', i: 'mist', d: '적의 평타를 18% 확률로 피함' },
+    frost: { n: '서리 부적', g: 1, max: 2, tag: 'def', i: 'ice', d: '평타가 12% 확률로 적을 얼림. 대장은 덜 얼어붙음' },
+    herb: { n: '약초 보따리', g: 1, max: 9, tag: 'def', i: 'regen', d: '고르는 즉시 모두 체력 40% 회복' },
+    fire: { n: '불화살', g: 2, max: 1, c: 'arc', tag: 'fire', i: 'fire', d: '궁병이 때린 적이 4초 동안 불탐' },
+    oil: { n: '기름 단지', g: 1, max: 1, need: 'fire', tag: 'fire', i: 'fire', d: '불타는 피해가 두 배' },
+    spread: { n: '번지는 불', g: 2, max: 1, need: 'fire', tag: 'fire', i: 'fire', d: '불타는 적이 쓰러지면 다른 적 모두에게 옮겨붙음' },
+    ember: { n: '잿불', g: 2, max: 1, need: 'fire', tag: 'fire', i: 'fire', d: '불타는 적에게 주는 피해 +60%' },
+    leech: { n: '흡혈 부적', g: 2, max: 2, tag: 'blood', i: 'ls', d: '준 피해의 12%만큼 체력 회복' },
+    blood: { n: '피의 맹세', g: 2, max: 1, tag: 'blood', i: 'ls', d: '체력이 절반 아래인 영웅은 주는 피해가 두 배' },
+    venge: { n: '복수', g: 2, max: 1, tag: 'blood', i: 'ls', d: '아군이 쓰러질 때마다 남은 영웅의 피해 +50%' },
+    hedge: { n: '가시 울타리', g: 2, max: 2, tag: 'def', i: 'th', d: '받은 피해의 30%를 되돌려줌' },
+    twin: { n: '연달아 치기', g: 2, max: 2, tag: 'atk', i: 'crit', d: '평타가 25% 확률로 한 번 더 나감' },
+    first: { n: '선제공격', g: 2, max: 1, tag: 'atk', i: 'spd', d: '처음 6초 동안 주는 피해 +50%' },
+    vital: { n: '급소 찌르기', g: 2, max: 1, need: 'eye', tag: 'crit', i: 'crit', d: '치명타 피해가 1.5배에서 2.8배로' },
+    drum: { n: '북소리', g: 2, max: 1, tag: 'ult', i: 'rage', d: '기력 30%를 채우고 싸움을 시작' },
+    spirit: { n: '신명', g: 2, max: 2, tag: 'ult', i: 'rage', d: '필살기 피해 +50%' },
+    share: { n: '기운 나눔', g: 2, max: 2, tag: 'ult', i: 'rage', d: '누가 필살기를 쓰면 나머지 기력 +16' },
+    bolt: { n: '천둥 부적', g: 2, max: 2, tag: 'ult', i: 'bolt', d: '필살기를 쓸 때마다 적 하나에게 벼락' },
+    giant: { n: '거인 사냥', g: 2, max: 1, tag: 'atk', i: 'adv', d: '대장에게 주는 피해 +80%' },
+    echo: { n: '메아리', g: 3, max: 2, tag: 'ult', i: 'bolt', d: '필살기가 50% 확률로 한 번 더 나감' },
+    last: { n: '마지막 불꽃', g: 3, max: 1, tag: 'blood', i: 'soul', d: '싸움마다 처음 쓰러질 영웅이 보호막을 두르고 버팀' },
+    oni: { n: '도깨비 방망이', g: 3, max: 1, tag: 'atk', i: 'hunt', d: '모든 적이 체력 20%를 잃고 시작' },
+    peach: { n: '천도복숭아', g: 3, max: 2, tag: 'def', i: 'regen', d: '즉시 모두 완전히 회복하고 최대 체력 +15%' },
+  };
+  const RUN_AT = 10, RUN_N = 10, RQ = { R: 1.08, SR: 1, SSR: .93 }, RUNF = [.42, .58, .64, .69, .78, .85, .98, 1.14, 1.33, 1.75], RREW = { 1: { food: 1 }, 2: { token: 1 }, 3: { book: 1 }, 4: { soul: 2 }, 5: { g: 2 }, 6: { wood: 1 }, 7: { token: 1 }, 8: { soul: 3 }, 9: { iron: 1 }, 10: { token: 2, g: 3 } };
+  const runMul = d => T.runF * 1.1 ** (d - 1);
+  function runTeam(S) { const t = S.rg.team.filter(i => S.h[i]); if (!t.length) for (const id of Object.keys(S.h).sort((a, b) => power(S, b) - power(S, a)).slice(0, 5)) t.push(id); return S.rg.team = t; }
+  function runDay(S, now) { const k = dayKey(now); if (k > S.rg.day) { S.rg.day = k; S.rg.got = 0; } return S.rg; }
+  function runStart(S, d, now, seed) { runDay(S, now); if (S.stage < RUN_AT || d < 1 || d > S.rg.top) return null; const team = [...runTeam(S)].sort((a, b) => HEROES[b].hp - HEROES[a].hp); return S.run = { d, n: 1, seed: seed | 0, team, hp: team.map(() => 1), cards: {}, pick: null, re: 1 }; }
+  function runFoes(run) {                                              // 씨앗이 같으면 같은 적이 나온다
+    const n = run.n, R = rng(run.seed * 31 + n * 977), one = l => l[Math.floor(R() * l.length)], boss = n % 5 === 0, dom = one(['inf', 'cav', 'arc']), alt = BEATS[BEATS[dom]], look = Math.floor(R() * 8), tr = n > 2 && !boss ? one(['', 'raid', 'fury', 'sha', 'wall', 'thorn']) : '';
+    const base = runMul(run.d) * RUNF[n - 1], list = boss ? [dom, dom, alt] : n < 2 ? [dom, dom, alt] : n < 4 ? [dom, dom, dom, alt] : [dom, dom, dom, alt, alt], mk = f => ({ ...f, look, hp: f.hp * base, atk: f.atk * base });
+    const foes = list.map(c => mk(FOES[c])); if (tr === 'sha') foes[foes.length - 1] = mk(FOES.sha); else if (tr) foes.forEach(f => f[tr] = 1);
+    if (boss) { const bi = Math.floor(R() * BOSSES.length), b = BOSSES[bi], f = FOES[dom]; foes[0] = { ...f, look, n: b.n, boss: true, bi, d: b.d, tip: b.tip, king: b.king, hp: f.hp * base * 2.6 * b.f, atk: f.atk * base * 1.3 * b.f, u: b.u }; }
+    return { run: true, n, d: run.d, boss, dom, trait: tr, look, foes };
+  }
+  function runUnits(S, run) {
+    const f0 = formOf(run.team), f = { atk: Math.min(.13, f0.atk), hp: Math.min(.13, f0.hp) }, M = run.cards, c = k => M[k] || 0;
+    return run.team.map((id, i) => { const h = HEROES[id], q = RQ[h.r], hp = h.hp * q * (1 + f.hp) * (1 + .22 * c('coat') + .15 * c('peach')) * (1 + (h.c === 'inf' ? .35 : .15) * c(h.c)), atk = h.atk * q * (1 + f.atk) * (1 + .18 * c('blade')) * (1 + (h.c === 'inf' ? .25 : .35) * c(h.c));
+      return { ...h, id, run: 1, tier: S.h[id] ? tier(S.h[id]) : 0, iv: h.iv / (1 + .15 * c('wind')), hp, atk, hp0: hp * run.hp[i] }; });
+  }
+  const runBattle = (S, run, auto = true, seed = run.seed * 7 + run.n) => battle(runUnits(S, run), runFoes(run).foes, seed, auto, false, run.cards);
+  function runDeal(run, extra = 0) {                                   // 가진 카드와 같은 묶음은 조금 더 잘 나온다. 대장을 이기면 한 장은 귀한 것 이상
+    const R = rng(run.seed * 13 + run.n * 401 + extra * 7919), cls = new Set(run.team.map(i => HEROES[i].c)), tags = {}; for (const k in run.cards) tags[CARDS[k].tag] = (tags[CARDS[k].tag] || 0) + run.cards[k];
+    let l = Object.keys(CARDS).filter(k => { const c = CARDS[k]; return (run.cards[k] || 0) < c.max && (!c.c || cls.has(c.c)) && (!c.need || run.cards[c.need]) && !(k === 'herb' && run.hp.every(h => h > .85)); }); const out = [];
+    for (let i = 0; i < 3 && l.length; i++) { const p = i || (run.n - 1) % 5 || run.n < 2 ? l : l.filter(k => CARDS[k].g > 1), w = p.map(k => [0, 10, 6, 2][CARDS[k].g] * (1 + Math.min(3, tags[CARDS[k].tag] || 0) * .3) * (CARDS[k].need ? 1.8 : 1)); let x = R() * w.reduce((a, b) => a + b, 0), j = 0; while (j < p.length - 1 && (x -= w[j]) > 0) j++; out.push(p[j]); l = l.filter(k => k !== p[j]); }
+    return out;
+  }
+  function runPick(S, k) { const r = S.run; if (!r?.pick?.includes(k)) return false; r.cards[k] = (r.cards[k] || 0) + 1; if (k === 'herb') r.hp = r.hp.map(h => Math.min(1, h + .4)); if (k === 'peach') r.hp = r.hp.map(() => 1); r.pick = null; return true; }
+  function runRoll(S) { const r = S.run; if (!r?.pick || r.re < 1) return false; r.re--; r.pick = runDeal(r, 1); return true; }
+  // 한 싸움이 끝난 뒤: 체력을 이어 붙이고, 오늘 처음 넘은 칸의 보상을 준다
+  function runEnd(S, b, now, rnd) {
+    const r = S.run, g = runDay(S, now), w = {}, items = [], us = b.us.filter(u => !u.side), out = { won: b.win, n: r.n, d: r.d, w, items, cards: r.cards, team: r.team, over: !b.win, clear: false };
+    if (!b.win) { g.best[r.d] = Math.max(g.best[r.d] || 0, r.n - 1); S.run = null; return out; }
+    r.hp = us.map(u => Math.min(1, u.hp > 0 ? u.hp / u.max + .15 : .3)); g.best[r.d] = Math.max(g.best[r.d] || 0, r.n);
+    if (r.n > g.got) { g.got = r.n; const q = RREW[r.n]; for (const k in q) if (k === 'g') items.push(drop(S, q[k], rnd)); else w[k] = k in RES ? Math.round(rate(S, k) * 20) : q[k]; }
+    if (r.n >= RUN_N) { out.over = out.clear = true; if (r.d === g.top) { g.top++; out.up = g.top; w.token = (w.token || 0) + 5; w.soul = (w.soul || 0) + 10; } g.clear++; S.run = null; }
+    else { r.n++; r.pick = runDeal(r); }
+    gain(S, w); return out;
+  }
 
   const Q = [
     ['본성을 2레벨로 올리기', S => S.b.castle >= 2, 'land'], ['영웅 1명 영입하기', S => S.pulls >= 1, 'pull'], ['1단계 돌파하기', S => S.stage >= 1, 'war'],
@@ -408,6 +501,7 @@ const G = (() => {
     tower: { t: v => `도깨비 탑 ${v}층`, now: S => S.tower, at: every(10), w: { token: 2 } },
     gear: { t: v => `${GR[v]} 장비 얻기`, now: S => Math.max(0, ...S.bag.map(i => i.g), ...Object.values(S.h).flatMap(h => Object.values(h.eq || {}).map(i => i.g))), at: steps([2, 3, 4, 5]), w: { token: 2 } },
     hunt: { t: v => `토벌 ${v}번 도전`, now: S => S.n.hunt, at: steps([5, 20, 50, 100, 200]), w: { soul: 5 } },
+    run: { t: v => `백귀야행 ${v}단 완주`, now: S => S.rg.top - 1, at: every(1), w: { soul: 5 } },
     pull: { t: v => `영웅 ${v}번 영입`, now: S => S.pulls, at: steps([30, 100, 200, 400, 700, 1000]), w: { token: 3 } },
   };
   const achs = S => Object.entries(ACH).map(([k, a]) => {
@@ -422,6 +516,6 @@ const G = (() => {
   const gift = (S, now) => GIFTS.find(g => now >= g.from && now < g.to && !S.gift?.[g.id]);
   function takeGift(S, now) { const g = gift(S, now); if (g) { (S.gift ??= {})[g.id] = 1; S.token += g.token; } return g; }
 
-  return { GR, MAIN, GEAR, BAG, gText, gName, eq, drop, merge, mergeAll, equip, unequip, autoEquip, gearUp, HUNT_AT, TRY, HREW, hunt, huntTeam, huntGo, huntBars, huntEnd, weekOf, BOSSES, released, pickup, upcoming, UP_MS, achs, claimAch, goals, claimGoals, lvOf, syncLv, ahead, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
+  return { CARDS, RUN_AT, RUN_N, RREW, runTeam, runDay, runStart, runFoes, runUnits, runBattle, runDeal, runPick, runRoll, runEnd, GR, MAIN, GEAR, BAG, gText, gName, eq, drop, merge, mergeAll, equip, unequip, autoEquip, gearUp, HUNT_AT, TRY, HREW, hunt, huntTeam, huntGo, huntBars, huntEnd, weekOf, BOSSES, released, pickup, upcoming, UP_MS, achs, claimAch, goals, claimGoals, lvOf, syncLv, ahead, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
 })();
 if (typeof module !== 'undefined') module.exports = G;

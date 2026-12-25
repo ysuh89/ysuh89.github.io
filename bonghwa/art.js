@@ -158,6 +158,10 @@ const ART = (() => {
     : '<path d="M0 0h200v110H0z" fill="#2a2c5c"/><circle cx="152" cy="30" r="20" fill="#fff3cf"/><path d="M0 76q60-30 110-6 50-22 90 2v38H0z" fill="#3b3f78"/><path d="M0 92q100-14 200 0v18H0z" fill="#232548"/>' + house(92, 62, 62, 26, '#4a3a7a') + '<g fill="#8fd8ff"><circle cx="78" cy="58" r="3"/><circle cx="168" cy="72" r="2.500"/><circle cx="86" cy="36" r="2"/><circle cx="180" cy="54" r="2"/></g>'}</svg>`;
   const I = {
     hunt: '<path d="M4 9Q3 3 7 1q1 4 5 4t5-4q4 2 3 8 1 9-8 14Q3 18 4 9" fill="currentColor"/><path d="m7 10 4 2m6-2-4 2M9 17q3-2 6 0" stroke="#0a2b2a" stroke-width="2" stroke-linecap="round" fill="none"/>',
+    fire: '<path d="M13 1q8 8 7 14-2 8-8 8t-8-8q0-6 4-9 0 4 2 5 4-4 3-10" fill="#ff7a3c"/><path d="M12 12q5 4 3 8-3 3-6 0-2-4 3-8" fill="#ffd96b"/>',
+    bolt: '<path d="M14 1 4 14h6l-2 9 12-14h-7z" fill="#ffd96b"/><path d="M14 1 9 14h1l-2 9 5-13z" fill="#fff3c0"/>',
+    ice: '<path d="M12 1v22M2.500 6.500l19 11m0-11-19 11" stroke="#9fe0ff" stroke-width="2.600" stroke-linecap="round"/><path d="m9 3 3 3 3-3M9 21l3-3 3 3" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>',
+    mist: '<path d="M3 8q4-4 8 0t9-1M2 13q5-4 9 0t11-1M5 18q3-3 7 0t8-1" stroke="#cfe6e4" stroke-width="2.800" fill="none" stroke-linecap="round"/>',
     gear: '<path d="M12 2 20 5v7q0 7-8 10-8-3-8-10V5z" fill="currentColor"/><path d="M12 6v11M8.500 9.500h7" stroke="#0a2b2a" stroke-width="2.400" stroke-linecap="round"/>',
     crit: '<path d="m20 2-1 5L9.500 16.500 7 14l9.500-9.500z" fill="#eef5f7"/><path d="m20 2-1 5L9.500 16.500l-1.200-1.200z" fill="#9fb4be"/><path d="m5 12 7 7M8 16l-5 5" stroke="#e8b23a" stroke-width="2.800" stroke-linecap="round"/>',
     spd: '<path d="M5 21 16 8" stroke="#a9693c" stroke-width="2.600" stroke-linecap="round"/><path d="m21 2-1.500 8-4.500-1-2-4z" fill="#eef5f7"/><path d="m21 2-1.500 8-4.500-1z" fill="#9fb4be"/><path d="M3 7h6M2 11h5" stroke="#59c3ff" stroke-width="2" stroke-linecap="round"/>',
