@@ -45,11 +45,24 @@ function top() {
   if ($('#nav').dataset.h !== n) { $('#nav').innerHTML = n; $('#nav').dataset.h = n; }
 }
 function scene() {
-  const k = JSON.stringify(S.b); if (k !== drawn) { $('#scene').innerHTML = ART.land(S.b); drawn = k; fit(); }
+  const team = byPower(crew()).slice(0, 3).map(i => [i, G.tier(S.h[i])]), ph = ART.phase(new Date().getHours()), k = JSON.stringify([S.b, team, ph]);
+  if (k !== drawn) { $('#scene').innerHTML = ART.land(S.b, { team, phase: ph }); drawn = k; }
   document.querySelectorAll('#scene [data-b]').forEach(g => { g.classList.toggle('on', g.dataset.b === sel); g.classList.toggle('up', S.q.some(j => j.id === g.dataset.b)); });
 }
+// 공사가 끝난 건물이 통 하고 튀며 먼지가 인다
+function builtFx(ids) {
+  if (calm || tab !== 'land' && innerWidth < 860) return;
+  for (const id of ids) { const g = $(`#scene g[data-b="${id}"]:not(.tag)`), b = g?.querySelector('.bd'); if (!b) continue; const q = b.getBBox(), o = `${q.x + q.width / 2}px ${q.y + q.height}px`;
+    b.style.transformOrigin = o; b.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06,.8)', offset: .2 }, { transform: 'scale(.93,1.17)', offset: .45 }, { transform: 'scale(1.04,.95)', offset: .7 }, { transform: 'none' }], 620);
+    for (let i = 0; i < 9; i++) { const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); c.setAttribute('cx', q.x + q.width * (i + .5) / 9); c.setAttribute('cy', q.y + q.height); c.setAttribute('r', 7); c.setAttribute('fill', i % 3 ? '#f4ead2' : '#ffd96b'); g.append(c); c.animate([{ transform: 'none', opacity: .95 }, { transform: `translate(${(i - 4) * 5}px,${-16 - (i % 3) * 12}px)`, opacity: 0 }], 620 + i * 30).onfinish = () => c.remove(); } }
+}
+const strip = id => { const t = G.lookOf(S.b[id]); return `<div class="lks">${G.LOOK.map((l, i) => `<span class="${i === t ? 'n' : i > t ? 'x' : ''}">${ART.look(id, l)}<small>${l}레벨</small></span>`).join('')}</div>`; };
+function lookNews() {                                                 // 모습이 바뀌었을 때: 전과 후를 나란히 보여준다. 한꺼번에 여럿이면 모아서 보여준다
+  const { l, t } = G.looksTake(S); save(); touch(); SFX.play('sr');
+  if (l.length === 1) { const x = l[0], N = ART.LOOK_NAME[x.id]; return dlg(`<h2 class="won">${N[x.to]}</h2><p style="margin:4px 0 10px">${BLD[x.id].n}의 모습이 바뀌었습니다.</p><div class="ba"><span>${ART.look(x.id, G.LOOK[x.from])}<small>${N[x.from]}</small></span><b>▸</b><span class="a">${ART.look(x.id, G.LOOK[x.to])}<small>${N[x.to]}</small></span></div><div class="rew">${list({ token: t })}</div>${x.to < 5 ? `<p class="note">다음 모습은 ${G.LOOK[x.to + 1]}레벨에 바뀝니다.</p>` : '<p class="note">마지막 모습입니다. 끝까지 키워냈습니다!</p>'}<button class="btn" style="width:100%;margin-top:12px" data-a="to-land">영지 보기</button>`); }
+  dlg(`<h2>영지가 새로워졌어요</h2><p style="margin:6px 0 10px">이제 건물마다 모습이 여섯 번 바뀝니다. 지금까지 올린 만큼 이미 바뀌어 있습니다.</p><div class="lkg">${l.map(x => `<span>${ART.look(x.id, G.LOOK[x.to])}<b>${ART.LOOK_NAME[x.id][x.to]}</b></span>`).join('')}</div><div class="rew">${list({ token: t })}</div><button class="btn" style="width:100%;margin-top:12px" data-a="to-land">영지 보기</button>`);
+}
 
-const fit = () => { const e = $('#scene'), v = e.firstElementChild; v?.setAttribute('preserveAspectRatio', 'xMidYMax ' + (e.clientWidth / e.clientHeight < 400 / 350 ? 'meet' : 'slice')); };
 const BOX = `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 20h36v24H6z" fill="#fbf3df"/><path d="M27 20h15v24H27z" fill="#e3d3ae"/><path d="M3 13h42v9H3z" fill="#fffaf0"/><path d="M20 13h8v31h-8z" fill="#1f7a5c"/><path d="M24 13Q8 13 11 5q6-5 13 8 7-13 13-8 3 8-13 8" fill="none" stroke="#1f7a5c" stroke-width="4"/></svg>`;
 const giftCard = () => { const g = G.gift(S, Date.now()); return g ? `<button class="gift" data-a="gift">${BOX}<b>${g.n}<small>${g.until} 한 번 받을 수 있어요</small></b><span>${ic('token')} ${g.token}장 받기</span></button>` : ''; };
 // 접속할 때(또는 켜 둔 채 기간이 시작되면) 선물 도착 창을 한 번 띄운다. 다른 창이나 전투가 끝날 때까지 기다린다
@@ -60,6 +73,7 @@ function giftNews() {
   if (C.code && C.rev && !C.told && S.stage > 2 && !B && $('#dlg').hidden) { C.told = 1; keepC(); return dlg(`<h2>기록이 안전해졌어요</h2><p style="margin:10px 0">이제 클라우드에도 자동으로 저장됩니다. 폰을 바꾸거나 방문 기록을 지워도 이 코드로 이어할 수 있어요.</p>${codeBox()}<p class="note">가입이 없어 코드를 잃으면 찾아드릴 수 없습니다. 이 화면을 캡처해 두세요. 설정에서 다시 볼 수 있습니다.</p><div class="two"><button class="btn alt" data-a="c-copy">코드 복사</button><button class="btn" data-a="close">캡처했어요</button></div>`); }
   const nh = G.pickup(); if (nh && S.seenH !== nh && S.pulls && !B && $('#dlg').hidden) { S.seenH = nh; save(); const h = H[nh]; return dlg(`<h2>새 영웅이 왔어요</h2><div class="top2" style="margin-top:12px"><div class="port ${h.r}">${ART.hero(nh)}</div><div><h2>${h.n}</h2><p>${mark(h.c)} ${h.r} ${CLS[h.c]}</p><p style="margin-top:6px"><b style="color:var(--gold)">${G.ROLES[nh][0]}</b> ${G.ROLES[nh][1]}</p><h3 style="margin-top:8px">${h.u.n}</h3><p style="color:var(--sub)">${h.u.d}</p></div></div><p>${md(h.from + G.UP_MS - 1)}까지 더 잘 나옵니다.</p><div class="two"><button class="btn alt" data-a="close">닫기</button><button class="btn" data-a="to-pull">영입하러 가기</button></div>`); }
   if (S.an && !B && $('#dlg').hidden && !G.quest(S)) { delete S.an; save(); const n = G.achs(S).reduce((x, a) => x + a.ready, 0); if (n) return dlg(`<h2>업적이 생겼어요</h2><p style="margin:10px 0">지금까지 이룬 것도 모두 인정됩니다. 받을 수 있는 업적이 ${n}개 있습니다.</p><div class="two"><button class="btn alt" data-a="close">나중에</button><button class="btn" data-a="to-ach">받으러 가기</button></div>`); }
+  if (!B && $('#dlg').hidden && G.looksUp(S).length) return lookNews();
   if (!S.kitNews && !B && $('#dlg').hidden) { S.kitNews = 1; save(); if (S.stage > 10) return dlg(`<h2>영웅들이 달라졌어요</h2><div class="news" style="text-align:left"><p><b>기본 공격</b> 영웅마다 때리는 방식이 다릅니다.</p><p><b>특성</b> 10레벨에 열리고 늘 켜져 있습니다. 별을 올리고 각성하면 더 강해집니다. 이미 키운 만큼 바로 적용됩니다.</p><p>그에 맞춰 기본 체력과 공격력을 조금씩 다시 맞췄습니다. 영웅을 누르고 <b>기술</b>을 열어 보세요. 레벨 올리기는 꾹 누르면 계속 올라갑니다.</p></div><div class="two"><button class="btn alt" data-a="close">닫기</button><button class="btn" data-a="to-kit">보러 가기</button></div>`); }
   if (!S.runNews && !S.gw && S.stage >= G.RUN_AT && !B && $('#dlg').hidden) { S.runNews = 1; save(); return dlg(`<h2>백귀야행이 열렸어요</h2><div class="news" style="text-align:left"><p>이길 때마다 카드 셋 중 하나를 골라 점점 강해지며 <b>열 번</b>을 버팁니다.</p><p>레벨과 장비는 빼고 모두 같은 힘으로 시작합니다. 카드를 잘 고르는 사람이 이깁니다.</p><p>횟수 제한이 없고, 보상은 날마다 새로 받습니다.</p></div><div class="two"><button class="btn alt" data-a="close">나중에</button><button class="btn" data-a="to-run">해 보기</button></div>`); }
   if (S.gw && !B && $('#dlg').hidden) { const n = S.gw; delete S.gw; save(); return dlg(`<h2>장비와 토벌이 생겼어요</h2><div class="news" style="text-align:left"><p><b>장비</b> 영웅마다 무기와 갑옷을 끼울 수 있습니다. 지금까지 돌파한 몫으로 ${n}개를 넣어드렸습니다.</p><p><b>주간 토벌</b> 매주 바뀌는 대장에게 60초 동안 피해를 얼마나 주는지 겨룹니다.</p><p><b>기술 끊기</b> 대장이 큰 기술을 모을 때 공격 필살기를 직접 누르면 끊을 수 있습니다.</p></div><div class="two"><button class="btn alt" data-a="close">닫기</button><button class="btn" data-a="to-bag">장비 보러 가기</button></div>`); }
@@ -123,7 +137,7 @@ const rank = id => S.q.some(j => j.id === id) ? 0 : !G.block(S, id) ? 1 : S.b[id
 const brief = id => { const b = BLD[id], l = S.b[id]; return b.res ? `분당 ${fmt(G.rate(S, b.res))} → ${fmt(G.rate(S, b.res) * G.T.prodG)}` : id === 'camp' ? `능력치 +${Math.round((l - 1) * 6)}% → +${l * 6}%` : `최고 레벨 ${l * 5} → ${l * 5 + 5}` + (l === 4 ? ', 일꾼 2명' : ''); };
 const rows = () => { ord ??= Object.keys(BLD).sort((a, b) => rank(a) - rank(b)); return ord.map(id => {
       const b = BLD[id], j = S.q.find(j => j.id === id), why = G.block(S, id), max = S.b[id] >= G.T.maxB, left = j ? j.end - Date.now() : 0, shut = !j && !max && /필요/.test(why);
-      return `<div class="row ${sel === id ? 'sel' : ''}${shut ? ' shut' : ''}" id="b-${id}"><h3 data-a="b-info" data-id="${id}">${b.n} ${S.b[id]}<small>${max ? '완성' : brief(id)}</small></h3>${j ? `<div class="bar"><i style="width:${100 - left / j.t * 100}%"></i></div>` : max ? '' : shut ? `<p>${why}</p>` : costs(G.cost(S, id))}${sel === id ? `<p class="ds">${b.d}</p>` : ''}
+      return `<div class="row ${sel === id ? 'sel' : ''}${shut ? ' shut' : ''}" id="b-${id}"><span class="th" data-a="b-info" data-id="${id}">${ART.look(id, S.b[id])}</span><h3 data-a="b-info" data-id="${id}">${b.n} ${S.b[id]}<small>${max ? '완성' : brief(id)}</small></h3>${j ? `<div class="bar"><i style="width:${100 - left / j.t * 100}%"></i></div>` : max ? '' : shut ? `<p>${why}</p>` : costs(G.cost(S, id))}${sel === id ? `<div class="ds"><p><b>${ART.LOOK_NAME[id][G.lookOf(S.b[id])]}</b> ${b.d}</p>${strip(id)}</div>` : ''}
       ${shut || max ? '' : `<button class="btn" data-a="build" data-id="${id}" aria-disabled="${!!why}">${j ? `<span class="num">${dur(left)}</span>` : `올리기<small>${dur(G.time(S, id))}</small>`}</button>`}</div>`; }).join(''); };
 Object.assign(V, {
   hero() {
@@ -479,6 +493,7 @@ const act = {
   'r-cards'() { dlg(`<h2>가진 카드</h2>${cardList(S.run?.cards || {}, 1)}<button class="btn alt" style="width:100%;margin-top:12px" data-a="close">닫기</button>`); },
   'r-quit'() { dlg(`<h2>이 판을 그만둘까요?</h2><p style="margin:10px 0">모은 카드는 사라집니다. 지금까지 받은 보상은 그대로입니다.</p><div class="two"><button class="btn alt" data-a="close">계속하기</button><button class="btn" data-a="r-quit2">그만두기</button></div>`); },
   'r-quit2'() { S.run = null; close(); },
+  'to-land'() { close(); go('land'); setTimeout(() => builtFx(Object.keys(BLD)), 120); },
   'to-kit'() { close(); go('hero'); heroTab = 'skill'; heroDlg(byPower(crew())[0]); },
   'to-run'() { close(); mode = 'run'; go('war'); },
   bag() { bagDlg(); }, 'to-bag'() { close(); go('hero'); bagDlg(); }, gear(d) { gearDlg(d.n); },
@@ -617,11 +632,11 @@ function start(d) {
   let s = null; try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
   const c = [d && d.s, s].filter(valid).sort((a, b) => b.last - a.last)[0], now = Date.now();
   S = c || G.newState(now); const isOld = c && !c.exp, soul0 = G.migrate(S); if (c && S.stage && (S.nv || 0) < 2) S.news = isOld ? 1 : 2; if (c && (S.nv || 0) < 3) S.an = 1; S.nv = 3; const away = now - S.last, was = { ...S.res }, done = G.settle(S, now); if (d && ['land', 'hero', 'war', 'day', 'pull'].includes(d.tab)) tab = d.tab;
-  SFX.set(S.snd !== false); render(); save(); addEventListener('resize', fit);
+  SFX.set(S.snd !== false); render(); save(); addEventListener('resize', () => {});
   if (away > 5 * 60e3) dlg(`<h2>다녀오셨어요</h2><p style="margin:8px 0">${dur(Math.min(away, G.T.offline))} 동안 모은 자원입니다. 최대 8시간까지 쌓입니다.</p><div class="rew">${list(Object.fromEntries(Object.keys(RES).map(r => [r, S.res[r] - was[r]])))}</div>${Object.values(S.exp).some(e => e.end <= now) ? '<p>파견 간 영웅이 돌아왔습니다. 할 일에서 보상을 받으세요.</p>' : ''}${done.length ? `<p>공사 완료: ${done.map(i => BLD[i].n).join(', ')}</p>` : ''}<button class="btn" style="width:100%;margin-top:10px" data-a="close">확인</button>`);
   if (soul0) toast(`남아 있던 별 재료가 혼 ${soul0}개로 바뀌었습니다`);
   giftNews(); cloudCheck(); let tick = 0;
-  setInterval(() => { if (++tick % 20 === 0 && !document.hidden && Date.now() - (C.at || 0) > EVERY) cloudSave(); giftNews(); const x = G.settle(S, Date.now()); if (x.length) ord = null; if (x.length && !B && !GA) SFX.play('done'); if (x.length && !B) toast(x.map(i => `${BLD[i].n} ${S.b[i]}레벨 완성`).join(', ')); if (!B) render(); save(); }, 1000);
+  setInterval(() => { if (++tick % 20 === 0 && !document.hidden && Date.now() - (C.at || 0) > EVERY) cloudSave(); giftNews(); const x = G.settle(S, Date.now()); if (x.length) ord = null; if (x.length && !B && !GA) SFX.play('done'); if (x.length && !B) setTimeout(() => builtFx(x), 60); if (x.length && !B) toast(x.map(i => `${BLD[i].n} ${S.b[i]}레벨 완성`).join(', ')); if (!B) render(); save(); }, 1000);
 }
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ s: S, tab }));
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});

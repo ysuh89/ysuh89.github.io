@@ -101,6 +101,10 @@ const G = (() => {
     camp:   { n: '병영',   d: '모든 영웅의 능력치를 올립니다.', cost: { food: 80, iron: 50 },         t: 4 },
     school: { n: '서당',   d: '영웅을 키우는 병서를 씁니다.', res: 'book', cost: { food: 70, wood: 70 }, t: 4 },
   };
+  // 건물 모습은 이 레벨마다 바뀐다. 처음 바뀔 때마다 영입패 한 장(본성은 두 장)
+  const LOOK = [1, 3, 6, 9, 12, 15], lookOf = l => LOOK.filter(x => l >= x).length - 1;
+  const looksUp = S => Object.keys(BLD).map(id => ({ id, from: S.look[id] || 0, to: lookOf(S.b[id]) })).filter(x => x.to > x.from), lookPay = l => l.reduce((a, x) => a + (x.to - x.from) * (x.id === 'castle' ? 2 : 1), 0);
+  const looksTake = S => { const l = looksUp(S), t = lookPay(l); l.forEach(x => S.look[x.id] = x.to); S.token += t; return { l, t }; };
   const RES = { food: '군량', wood: '목재', iron: '철', book: '병서' };
   const BASE = { food: 90, wood: 80, iron: 50, book: 30 };          // 1레벨 분당 생산량
   const T = { maxB: 15, costG: 1.72, prodG: 1.34, timeG: 1.85, lvG: 1.085, bookG: 1.17, star: .16, aw: .05, awC: 6, awG: 1.17, ultUp: .15, rage0: 20, camp: .06, chAt: 78, chT: 2, cutStun: 2, cutVul: 4, vul: 1.35, thorn: .1, shade: 8, huntT: 60, huntUp: 1.35, huntHp: 1, huntAtk: 1, runF: 1.9,
@@ -110,11 +114,11 @@ const G = (() => {
   const migrate = S => {
     // 장비가 생기기 전에 돌파한 단계와 탑의 몫을 한 번만 돌려준다
     if (!S.bag) { S.bag = []; const a = Math.min(30, Math.max(0, Math.floor((S.stage - 10) / 2)) + (S.tower || 0) - Math.floor((S.tower || 0) / 5)), b = Math.min(20, Math.floor(S.stage / 10) * 2 * (S.stage > 10 ? 1 : 0) + Math.floor((S.tower || 0) / 5)); for (let i = 0; i < a; i++) drop(S, 1); for (let i = 0; i < b; i++) drop(S, 2); if (a + b) S.gw = a + b; } S.hunt ??= { w: 0, n: 0, best: 0, day: '', t: 0, team: [] };
-    S.rg ??= { top: 1, best: {}, day: '', got: 0, clear: 0, team: [] }; S.run ??= null;
+    S.look ??= {}; S.rg ??= { top: 1, best: {}, day: '', got: 0, clear: 0, team: [] }; S.run ??= null;
     S.soul ??= 0; S.exp ??= {}; S.tower ??= 0; S.tteam ??= []; S.n ??= { back: 0, form: {} }; S.n.hunt ??= 0; S.goals ??= []; S.gi ??= 0; S.ach ??= {};
     // 예전 임무(15단계부터 5단계마다 영입패 1장) 중 받지 않고 지나간 것을 한 번만 돌려준다
     if (!S.paid) { S.paid = 1; if (S.quest >= 12) { const n = Math.floor((S.stage - 15) / 5) + 1 - (S.quest - 12); if (n > 0) { S.token += n; S.owed = n; } } } S.day ??= { k: '', c: {}, got: [], total: 0 }; return meltAll(S); };
-  const newState = now => ({ v: 1, bag: [], rg: { top: 1, best: {}, day: '', got: 0, clear: 0, team: [] }, run: null, hunt: { w: 0, n: 0, best: 0, day: '', t: 0, team: [] }, exp: {}, tower: 0, tteam: [], n: { back: 0, hunt: 0, form: {} }, goals: [], gi: 0, paid: 1, ach: {}, day: { k: '', c: {}, got: [], total: 0 }, res: { food: 200, wood: 260, iron: 120, book: 60 }, token: 2, soul: 0,
+  const newState = now => ({ v: 1, look: {}, bag: [], rg: { top: 1, best: {}, day: '', got: 0, clear: 0, team: [] }, run: null, hunt: { w: 0, n: 0, best: 0, day: '', t: 0, team: [] }, exp: {}, tower: 0, tteam: [], n: { back: 0, hunt: 0, form: {} }, goals: [], gi: 0, paid: 1, ach: {}, day: { k: '', c: {}, got: [], total: 0 }, res: { food: 200, wood: 260, iron: 120, book: 60 }, token: 2, soul: 0,
     b: { castle: 1, field: 1, lumber: 1, mine: 1, camp: 1, school: 1 }, q: [],
     h: { dol: { lv: 1, star: 0, dup: 0 }, baram: { lv: 1, star: 0, dup: 0 }, cho: { lv: 1, star: 0, dup: 0 } },
     team: ['dol', null, 'cho', 'baram', null], stage: 0, last: now, freeAt: now, pity: 0, pulls: 0, quest: 0, auto: true, spd: 1 });
@@ -574,6 +578,6 @@ const G = (() => {
   const gift = (S, now) => GIFTS.find(g => now >= g.from && now < g.to && !S.gift?.[g.id]);
   function takeGift(S, now) { const g = gift(S, now); if (g) { (S.gift ??= {})[g.id] = 1; S.token += g.token; } return g; }
 
-  return { KIT, PSTEP, prank, pText, ROLES, CARDS, RUN_AT, RUN_N, RREW, runTeam, runDay, runStart, runFoes, runUnits, runBattle, runDeal, runPick, runRoll, runEnd, GR, MAIN, GEAR, BAG, gText, gName, eq, drop, merge, mergeAll, equip, unequip, autoEquip, gearUp, HUNT_AT, TRY, HREW, hunt, huntTeam, huntGo, huntBars, huntEnd, weekOf, BOSSES, released, pickup, upcoming, UP_MS, achs, claimAch, goals, claimGoals, lvOf, syncLv, ahead, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
+  return { LOOK, lookOf, looksUp, looksTake, KIT, PSTEP, prank, pText, ROLES, CARDS, RUN_AT, RUN_N, RREW, runTeam, runDay, runStart, runFoes, runUnits, runBattle, runDeal, runPick, runRoll, runEnd, GR, MAIN, GEAR, BAG, gText, gName, eq, drop, merge, mergeAll, equip, unequip, autoEquip, gearUp, HUNT_AT, TRY, HREW, hunt, huntTeam, huntGo, huntBars, huntEnd, weekOf, BOSSES, released, pickup, upcoming, UP_MS, achs, claimAch, goals, claimGoals, lvOf, syncLv, ahead, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
 })();
 if (typeof module !== 'undefined') module.exports = G;
