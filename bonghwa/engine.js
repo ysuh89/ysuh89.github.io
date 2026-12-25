@@ -9,19 +9,19 @@ const G = (() => {
 
   // hp/atk: 1레벨 능력치, iv: 공격 간격(초), p: 실제 승률에 맞춘 전투력 보정(보호막·회복 같은 가치를 반영)
   const HEROES = {
-    dol:   { n: '돌쇠', r: 'R',   c: 'inf', hp: 705, atk: 49, iv: 1.5, p: 1.03, u: { k: 'stun',  n: '떡메치기',   m: 2.4, d: '앞의 적이나 주술사를 크게 때려 2초 기절시키고 기력을 없앱니다.' } },
-    baram: { n: '바람', r: 'R',   c: 'cav', hp: 515, atk: 56, iv: 1.2, p: 1.05, u: { k: 'nuke',  n: '질풍 돌파',   m: 3.9, d: '체력이 가장 낮은 적에게 돌진합니다.' } },
-    cho:   { n: '초롱', r: 'R',   c: 'arc', hp: 500, atk: 68, iv: 1.3, p: 0.99, u: { k: 'row',   n: '불화살',     m: 1.9, d: '앞줄의 적 모두에게 불화살을 쏩니다.' } },
-    muso:  { n: '무소', r: 'SR',  c: 'inf', hp: 815, atk: 42.5, iv: 1.6, p: 1.25, u: { k: 'shield',n: '철벽진',     m: 2.7, d: '아군 모두에게 피해를 막는 보호막을 씌웁니다.' } },
-    maru:  { n: '마루', r: 'SR',  c: 'cav', hp: 650, atk: 61, iv: 1.2, p: 0.98, u: { k: 'drain', n: '범의 이빨',   m: 4.0, d: '적 하나를 물어뜯고 준 피해의 절반만큼 회복합니다.' } },
-    sol:   { n: '솔개', r: 'SR',  c: 'arc', hp: 550, atk: 79, iv: 1.3, p: 1.00, u: { k: 'snipe', n: '매의 눈',     m: 4.6, d: '주술사나 공격력이 가장 높은 적을 꿰뚫습니다.' } },
-    yeon:  { n: '연두', r: 'SR',  c: 'arc', hp: 620, atk: 61.5, iv: 1.3, p: 1.04, u: { k: 'heal',  n: '약초 달이기', m: 3.2, d: '아군 모두의 체력을 회복합니다.' } },
-    dan:   { n: '단야', r: 'SSR', c: 'inf', hp: 920, atk: 65.5, iv: 1.3, p: 0.96, u: { k: 'row',   n: '달구벼락',   m: 2.8, d: '앞줄의 적 모두를 달군 칼로 벱니다.' } },
-    seori: { n: '서리', r: 'SSR', c: 'cav', hp: 740, atk: 75.5, iv: 1.1, p: 0.90, u: { k: 'nuke',  n: '서릿발 창',   m: 5.0, d: '체력이 가장 낮은 적을 꿰뚫습니다.' } },
-    hani:  { n: '하늬', r: 'SSR', c: 'arc', hp: 660, atk: 79, iv: 1.2, p: 1.01, u: { k: 'all',   n: '별똥 화살비', m: 1.8, d: '모든 적에게 화살비를 내립니다.' } },
+    dol:   { n: '돌쇠', r: 'R',   c: 'inf', hp: 705, atk: 49, iv: 1.9, p: 1.159, u: { k: 'stun',  n: '떡메치기',   m: 2.4, d: '앞의 적이나 주술사를 크게 때려 2초 기절시키고 기력을 없앱니다.' } },
+    baram: { n: '바람', r: 'R',   c: 'cav', hp: 485, atk: 52.5, iv: 1.2, p: 1.117, u: { k: 'nuke',  n: '질풍 돌파',   m: 3.9, d: '체력이 가장 낮은 적에게 돌진합니다.' } },
+    cho:   { n: '초롱', r: 'R',   c: 'arc', hp: 540, atk: 73.5, iv: 1.3, p: 0.916, u: { k: 'row',   n: '불화살',     m: 1.9, d: '앞줄의 적 모두에게 불화살을 쏩니다.' } },
+    muso:  { n: '무소', r: 'SR',  c: 'inf', hp: 795, atk: 41.5, iv: 1.6, p: 1.281, u: { k: 'shield',n: '철벽진',     m: 2.7, d: '아군 모두에게 피해를 막는 보호막을 씌웁니다.' } },
+    maru:  { n: '마루', r: 'SR',  c: 'cav', hp: 665, atk: 62.5, iv: 1.2, p: 0.957, u: { k: 'drain', n: '범의 이빨',   m: 4.0, d: '적 하나를 물어뜯고 준 피해의 절반만큼 회복합니다.' } },
+    sol:   { n: '솔개', r: 'SR',  c: 'arc', hp: 620, atk: 89, iv: 1.75, p: 1.030, u: { k: 'snipe', n: '매의 눈',     m: 4.6, d: '주술사나 공격력이 가장 높은 적을 꿰뚫습니다.' } },
+    yeon:  { n: '연두', r: 'SR',  c: 'arc', hp: 505, atk: 50, iv: 1.3, p: 1.278, u: { k: 'heal',  n: '약초 달이기', m: 3.2, d: '아군 모두의 체력을 회복합니다.' } },
+    dan:   { n: '단야', r: 'SSR', c: 'inf', hp: 875, atk: 62, iv: 1.3, p: 1.012, u: { k: 'row',   n: '달구벼락',   m: 2.8, d: '앞줄의 적 모두를 달군 칼로 벱니다.' } },
+    seori: { n: '서리', r: 'SSR', c: 'cav', hp: 720, atk: 73.5, iv: 1.1, p: 0.925, u: { k: 'nuke',  n: '서릿발 창',   m: 5.0, d: '체력이 가장 낮은 적을 꿰뚫습니다.' } },
+    hani:  { n: '하늬', r: 'SSR', c: 'arc', hp: 705, atk: 84, iv: 1.2, p: 0.948, u: { k: 'all',   n: '별똥 화살비', m: 1.8, d: '모든 적에게 화살비를 내립니다.' } },
     // from: 공개 시각. 그 전에는 영입에 나오지 않고 그림자로만 예고된다. 공개 뒤 3일은 같은 등급의 절반이 이 영웅이다
-    byeol: { n: '한별', r: 'SR',  c: 'cav', hp: 650, atk: 62.5, iv: 1.2, p: 0.98, from: Date.parse('2026-12-25T00:00+09:00'), u: { k: 'rally', n: '새벽 깃발', m: .35, d: '깃발을 올려 6초 동안 아군 모두의 공격력을 35% 높입니다.' } },
-    bau:   { n: '바우', r: 'R',   c: 'inf', hp: 800, atk: 49.5, iv: 1.5, p: 0.96, from: Date.parse('2026-12-28T00:00+09:00'), u: { k: 'taunt', n: '징 울리기', m: 5, d: '징을 쳐서 5초 동안 적의 눈길을 모두 끕니다. 그동안 받는 피해가 45% 줄어듭니다.' } },
+    byeol: { n: '한별', r: 'SR',  c: 'cav', hp: 590, atk: 56.5, iv: 1.2, p: 1.082, from: Date.parse('2026-12-25T00:00+09:00'), u: { k: 'rally', n: '새벽 깃발', m: .35, d: '깃발을 올려 6초 동안 아군 모두의 공격력을 35% 높입니다.' } },
+    bau:   { n: '바우', r: 'R',   c: 'inf', hp: 745, atk: 46, iv: 1.5, p: 1.032, from: Date.parse('2026-12-28T00:00+09:00'), u: { k: 'taunt', n: '징 울리기', m: 5, d: '징을 쳐서 5초 동안 적의 눈길을 모두 끕니다. 그동안 받는 피해가 45% 줄어듭니다.' } },
   };
   const DAY = 864e5, UP_MS = 3 * DAY;
   const released = (id, now = Date.now()) => !(HEROES[id].from > now);
@@ -32,6 +32,24 @@ const G = (() => {
   // 별 5개를 채운 영웅의 남는 재료는 혼이 된다. 혼으로 다른 영웅의 별 재료를 사거나, 별 5개 영웅을 끝없이 각성시킨다
   const SOUL = { R: 1, SR: 3, SSR: 10 }, SOUL_BUY = { R: 3, SR: 10, SSR: 30 };
 
+  // 기본 공격 k와 늘 켜져 있는 특성 v(1단계 값). 특성은 10레벨에 열리고 별과 각성으로 강해진다
+  const KIT = {
+    dan: { k: 'cleave', b: ['크게 휘두르기', '앞의 적을 베고, 옆의 적에게도 3분의 1의 피해를 줍니다.'], n: '달아오른 피', v: .35, d: v => `체력을 잃을수록 세집니다. 바닥에 가까우면 피해 +${v}%` },
+    seori: { k: 'pierce', b: ['꿰뚫는 창', '앞의 적을 찌르고, 뒤에 선 적까지 40%의 피해로 꿰뚫습니다.'], n: '연속 처형', v: .35, d: v => `적을 쓰러뜨릴 때마다 기력이 ${v}% 찹니다` },
+    hani: { k: 'triple', b: ['세 갈래 화살', '화살 세 발을 여러 적에게 흩뿌립니다.'], n: '별무리', v: .05, d: v => `살아 있는 적 하나마다 피해 +${v}%` },
+    muso: { k: 'bash', b: ['방패 밀치기', '방패로 밀쳐 적의 기력을 조금 깎습니다.'], n: '든든한 등', v: .1, d: v => `무소가 서 있으면 뒷줄 아군이 받는 피해 -${v}%` },
+    maru: { k: 'combo', b: ['두 번 할퀴기', '발톱으로 빠르게 두 번 할큅니다.'], n: '궁지의 범', v: .3, d: v => `체력이 절반 아래면 공격 속도 +${v}%` },
+    sol: { k: 'aim', b: ['조준 사격', '느리지만 아주 센 화살로 공격력이 가장 높은 적을 노립니다.'], n: '집중', v: .15, d: v => `같은 적을 계속 쏘면 한 발마다 피해 +${v}% (다섯 번까지)` },
+    yeon: { k: 'herb', b: ['약초 화살', '적을 맞히고, 가장 지친 아군을 조금 회복시킵니다.'], n: '응급 처치', v: .1, d: v => `체력이 30% 아래로 떨어진 아군을 한 번씩 ${v}% 회복` },
+    dol: { k: 'smash', b: ['내려찍기', '느리지만 묵직하게 찍고, 가끔 적을 잠깐 기절시킵니다.'], n: '맷집', v: .3, d: v => `필살기로 받는 피해 -${v}%` },
+    baram: { k: 'dash', b: ['기습', '어디에 있든 체력이 가장 낮은 적에게 달려가 찌릅니다.'], n: '첫바람', v: .25, d: v => `싸움을 시작하고 6초 동안 공격 속도 +${v}%` },
+    cho: { k: 'flame', b: ['불씨 화살', '맞은 적이 3초 동안 조금씩 불탑니다.'], n: '부채질', v: .16, d: v => `불타는 적에게 주는 피해 +${v}%` },
+    byeol: { k: 'flag', b: ['깃대 휘두르기', '적을 때리고, 아군 하나의 기력을 조금 채웁니다.'], n: '새벽 북소리', v: .05, d: v => `한별이 서 있으면 팀 전체 공격 +${v}%` },
+    bau: { k: 'gong', b: ['징 울림', '징 소리로 앞줄의 적을 모두 때립니다.'], n: '되갚기', v: .1, d: v => `받은 피해의 ${v}%를 되돌려줍니다` },
+  };
+  // 특성 단계: [조건 이름, 달성했는지]
+  const PSTEP = [['10레벨', (S, id) => lvOf(S, id) >= 10], ['별 2개', (S, id) => S.h[id].star >= 2], ['별 4개', (S, id) => S.h[id].star >= 4], ['각성 1', (S, id) => (S.h[id].aw || 0) >= 1], ['각성 6', (S, id) => (S.h[id].aw || 0) >= 6]], PMUL = [0, 1, 1.25, 1.5, 1.8, 2.1];
+  const prank = (S, id) => { let n = 0; while (n < 5 && PSTEP[n][1](S, id)) n++; return n; }, pval = (id, n) => KIT[id].v * PMUL[n], pText = (id, n) => KIT[id].d(+(pval(id, n) * 100).toFixed(1));
   // 역할 이름, 한 줄 설명, 언제 쓰면 좋은지
   const ROLES = {
     dol: ['방해꾼', '떡메로 때려 기절시켜 적의 필살기를 막습니다.', '주술사나 필살기가 무서운 적에게 좋습니다.'],
@@ -85,7 +103,7 @@ const G = (() => {
   };
   const RES = { food: '군량', wood: '목재', iron: '철', book: '병서' };
   const BASE = { food: 90, wood: 80, iron: 50, book: 30 };          // 1레벨 분당 생산량
-  const T = { maxB: 15, costG: 1.72, prodG: 1.34, timeG: 1.85, lvG: 1.085, bookG: 1.17, star: .16, aw: .05, awC: 6, awG: 1.17, ultUp: .15, rage0: 20, camp: .06, chAt: 78, chT: 2, cutStun: 2, cutVul: 4, vul: 1.35, thorn: .1, shade: 8, huntT: 60, huntUp: 1.35, huntHp: 1, huntAtk: 1, runF: 1.6,
+  const T = { maxB: 15, costG: 1.72, prodG: 1.34, timeG: 1.85, lvG: 1.085, bookG: 1.17, star: .16, aw: .05, awC: 6, awG: 1.17, ultUp: .15, rage0: 20, camp: .06, chAt: 78, chT: 2, cutStun: 2, cutVul: 4, vul: 1.35, thorn: .1, shade: 8, huntT: 60, huntUp: 1.35, huntHp: 1, huntAtk: 1, runF: 1.9,
               fury: 12, twA: 12, twB: 1.6, twF: 40, dayM: 10, twS: 1, exp: .15, foeE: 1.16, foeG: 1.08, foeBase: .53, rewG: 1.06, timeM: 2, questG: 1.2, goalM: 2, offline: 8 * 3600e3, free: 30 * 60e3 };
 
   // 나중에 생긴 항목을 예전 저장에도 채운다
@@ -175,7 +193,7 @@ const G = (() => {
   const gearUp = (S, ids) => ids.some(id => ['w', 'a'].some(s => S.bag.some(i => i.s === s && i.g > (eq(S, id)[s]?.g || 0))));
   const stat = (S, id) => { const m = mult(S, id), d = HEROES[id]; return { hp: d.hp * m * main(S, id, 'a'), atk: d.atk * m * main(S, id, 'w') }; };
   const pw = d => Math.sqrt(d.hp * d.atk / d.iv) * 1.6;
-  const power = (S, id) => Math.round(pw(HEROES[id]) * HEROES[id].p * mult(S, id) * Math.sqrt(main(S, id, 'w') * main(S, id, 'a')) * (1 + ((eq(S, id).w?.g || 0) + (eq(S, id).a?.g || 0)) * .012));
+  const power = (S, id) => Math.round(pw(HEROES[id]) * HEROES[id].p * mult(S, id) * Math.sqrt(main(S, id, 'w') * main(S, id, 'a')) * (1 + ((eq(S, id).w?.g || 0) + (eq(S, id).a?.g || 0)) * .012) * (1 + prank(S, id) * .02));
   const teamPower = (S, t = S.team) => { const f = formOf(t); return Math.round(t.reduce((a, id) => a + (id ? power(S, id) : 0), 0) * Math.sqrt((1 + f.atk) * (1 + f.hp))); };
   // 파견: 영웅을 보내 자원과 혼을 얻는다. 파견 간 영웅도 전투에는 그대로 나온다. 어울리는 병종이면 30% 더 얻는다
   const PLACES = { mine: { n: '버려진 광산', c: 'inf', res: ['wood', 'iron'] }, road: { n: '역참 길', c: 'cav', res: ['food', 'book'] }, shrine: { n: '달빛 사당', c: 'arc', soul: 1 } };
@@ -226,7 +244,7 @@ const G = (() => {
     return t;
   }
   const lineup = (S, t) => [...t].sort((a, b) => stat(S, b).hp - stat(S, a).hp);
-  const units = (S, t) => { const f = formOf(t); return t.map(id => { if (!id) return id; const s = stat(S, id), x = gx(S, id); return { ...HEROES[id], id, gx: x, iv: HEROES[id].iv / (1 + (x.spd || 0)), tier: tier(S.h[id]), hp: s.hp * (1 + f.hp), atk: s.atk * (1 + f.atk) }; }); };
+  const units = (S, t) => { const f = formOf(t); return t.map(id => { if (!id) return id; const s = stat(S, id), x = gx(S, id); return { ...HEROES[id], id, k: KIT[id].k, pv: pval(id, prank(S, id)), gx: x, iv: HEROES[id].iv / (1 + (x.spd || 0)), tier: tier(S.h[id]), hp: s.hp * (1 + f.hp), atk: s.atk * (1 + f.atk) }; }); };
   const odds = (us, foes, n = 30) => { let w = 0; for (let i = 0; i < n; i++) w += battle(us, foes, i * 7919 + 13).run().win; return w / n; };
   const won = (S, t) => { const n = formOf(t).n; if (n) S.n.form[n] = (S.n.form[n] || 0) + 1; };
   function winTower(S, fl) { if (fl.n !== S.tower + 1) return; won(S, S.tteam); S.tower = fl.n; S.tteam = []; gain(S, fl.reward); return [drop(S, fl.n % 5 ? 1 : 2)]; }
@@ -303,7 +321,9 @@ const G = (() => {
     const R = rng(seed), us = [];                                      // M: 백귀야행에서 고른 카드 {이름: 장수}. 없으면 평소 전투와 똑같다
     const add = (d, side, slot) => us.push({ i: us.length, d, side, slot, row: slot < 2 ? 0 : 1, c: d.c, max: d.hp, hp: d.hp0 ?? d.hp, atk: d.atk, cd: .4 + R() * d.iv, rage: (d.tier > 2 && !d.run ? T.rage0 : 0) + (d.gx?.rage || 0) * 100, ch: 0, vul: 0, stun: 0, sh: 0, up: 0, upT: 0, tT: 0, bn: 0, bnT: 0, bnA: 0, dmg: 0 });
     A.forEach((d, i) => d && add(d, 0, i)); B.forEach((d, i) => d && add(d, 1, i));
-    const o = { us, t: 0, over: false, win: false, auto };
+    const o = { us, t: 0, over: false, win: false, auto }, by = {}; let fx = '';
+    for (const u of us) if (!u.side && u.d.pv) by[u.d.id] = u;            // 특성이 켜진 영웅. 같은 영웅은 한 명뿐이다
+    const up = k => by[k] && by[k].hp > 0 ? by[k].d.pv : 0;
     if (M) for (const u of us) if (!u.side) { if (M.drum) u.rage = 30; if (M.shell) u.sh = u.max * .13 * M.shell; }
     let ev = [];
     const live = s => us.filter(u => u.side === s && u.hp > 0);
@@ -324,10 +344,15 @@ const G = (() => {
       let v = a.atk * m * (adv > 0 ? ADV + (a.d.gx?.adv || 0) : adv < 0 ? DIS : 1) * (.92 + R() * .16) * (crit ? my && M.vital ? 2.8 : 1.5 : 1) * (a.d.fury && o.t >= T.fury ? 2 : 1) * (a.upT > 0 ? 1 + a.up : 1), wall = b.d.wall && b.row === 0 && ult !== 2;
       if (wall) v *= .4; if (b.tT > 0) v *= .55; if (b.d.shade && o.t < T.shade) v *= .35; if (b.vul > 0) v *= T.vul; if (b.d.gx?.guard) v *= 1 - b.d.gx.guard; if (hunt && a.side) v *= T.huntUp ** (o.t / 10);
       if (my) v *= (M.blood && a.hp < a.max / 2 ? 2 : 1) * (1 + (a.rv || 0)) * (M.first && o.t < 6 ? 1.5 : 1) * (M.ember && b.bnT > 0 ? 1.6 : 1) * (M.spirit && ult ? 1 + .5 * M.spirit : 1) * (M.giant && b.d.boss ? 1.8 : 1);
+      if (!a.side) {
+        const p = a.d.pv, id = a.d.id; v *= 1 + up('byeol');
+        if (p) { if (id === 'dan') v *= 1 + p * (1 - a.hp / a.max); else if (id === 'hani') v *= 1 + p * live(1).length; else if (id === 'cho') { if (b.bnT > 0) v *= 1 + p; } else if (id === 'sol' && !ult) { a.tn = a.tg === b.i ? Math.min(5, a.tn + 1) : 0; a.tg = b.i; v *= 1 + p * a.tn; } }
+      } else { if (ult && b.d.id === 'dol') v *= 1 - (b.d.pv || 0); if (b.row === 1) v *= 1 - up('muso'); }
       a.dmg += v; const s = Math.min(b.sh, v); b.sh -= s; b.hp -= v - s;
       b.rage = Math.min(100, b.rage + v / b.max * 60);
-      ev.push({ k: 'hit', a: a.i, b: b.i, v, adv, crit, ult, wall });
-      if (b.hp <= 0) down(b);
+      ev.push({ k: 'hit', a: a.i, b: b.i, v, adv, crit, ult, wall, f: ult ? '' : fx });
+      if (b.hp <= 0) { down(b); if (a.d.id === 'seori' && a.d.pv && b.hp <= 0) a.rage = Math.min(100, a.rage + a.d.pv * 100); }
+      else if (!b.side && !b.aid && b.hp < b.max * .3 && up('yeon')) { b.aid = 1; const h = b.max * up('yeon'); b.hp += h; ev.push({ k: 'heal', b: b.i, v: h }); }
       else if (b.d.king && b.hp < b.max / 2 && !b.rg) { b.rg = 1; b.up = .5; b.upT = 1e9; ev.push({ k: 'wrath', b: b.i }); }
       if (a.d.gx?.ls && a.hp > 0) a.hp = Math.min(a.max, a.hp + v * a.d.gx.ls);
       if (my) {
@@ -335,8 +360,26 @@ const G = (() => {
         if (M.frost && !ult && b.hp > 0 && !(b.stun > 0) && R() < .12 * M.frost * (b.d.boss ? .4 : 1)) { b.stun = 1.3; b.ice = 1; b.ch = 0; }
         if (M.leech && a.hp > 0) a.hp = Math.min(a.max, a.hp + v * .12 * M.leech);
       }
-      const th = M?.hedge && !b.side ? .3 * M.hedge : b.d.thorn && a.c !== 'arc' ? T.thorn : b.d.gx?.th || 0; if (th && a.hp > 0) { ev.push({ k: 'prick', b: a.i, v: v * th }); if (!b.side) b.dmg += v * th; lose(a, v * th); }
+      const th = M?.hedge && !b.side ? .3 * M.hedge : b.d.thorn && a.c !== 'arc' ? T.thorn : (b.d.gx?.th || 0) + (b.d.id === 'bau' ? b.d.pv || 0 : 0); if (th && a.hp > 0) { ev.push({ k: 'prick', b: a.i, v: v * th }); if (!b.side) b.dmg += v * th; lose(a, v * th); }
       return v;
+    }
+    // 영웅마다 다른 기본 공격. b는 평소 규칙대로 고른 상대
+    function strike(a, b, e) {
+      const k = a.d.k, row0 = () => live(e).filter(u => u.row === 0); fx = k || '';
+      if (!k) hit(a, b, 1);
+      else if (k === 'cleave') { const s = live(e).find(u => u !== b && u.row === b.row); hit(a, b, .85); if (s) hit(a, s, .33); }
+      else if (k === 'pierce') { hit(a, b, .85); const s = live(e).filter(u => u !== b && u.row === 1); if (s.length) hit(a, pick(s), .4); }
+      else if (k === 'triple') for (let i = 0; i < 3; i++) { const l = live(e); if (l.length) hit(a, pick(l), .36); }
+      else if (k === 'bash') { hit(a, b, 1); if (b && b.hp > 0) b.rage = Math.max(0, b.rage - 6); }
+      else if (k === 'combo') { hit(a, b, .5); hit(a, b && b.hp > 0 ? b : pick(live(e)), .55); }
+      else if (k === 'aim') { const l = live(e), s = l.find(u => u.i === a.tg); hit(a, lure(e, s || [...l].sort((x, y) => y.atk - x.atk)[0]), 1.45); }
+      else if (k === 'herb') { const v = hit(a, b, .85), w = live(a.side).sort((x, y) => x.hp / x.max - y.hp / y.max)[0]; if (w && w.hp < w.max) { const h = Math.min(w.max - w.hp, a.atk * .16); w.hp += h; ev.push({ k: 'heal', b: w.i, v: h }); } }
+      else if (k === 'smash') { hit(a, b, 1.35); if (b && b.hp > 0 && !b.d.boss && R() < .15) b.stun = Math.max(b.stun, .7); }
+      else if (k === 'dash') hit(a, lure(e, [...live(e)].sort((x, y) => x.hp / x.max - y.hp / y.max)[0]), .92);
+      else if (k === 'flame') { hit(a, b, .9); if (b && b.hp > 0) { if (!(b.bnT > 0)) { b.bn = 0; ev.push({ k: 'fire', b: b.i, s: 1 }); } b.bn = Math.max(b.bn, a.atk * .13); b.bnT = Math.max(b.bnT, 3); b.by = a.i; } }
+      else if (k === 'flag') { hit(a, b, 1); const l = live(a.side).filter(u => u !== a); if (l.length) { const w = pick(l); w.rage = Math.min(100, w.rage + 7); } }
+      else if (k === 'gong') { const l = row0(); (l.length ? l : live(e).slice(0, 1)).forEach(u => hit(a, u, l.length > 1 ? .52 : .9)); }
+      fx = '';
     }
     // 대장은 기력이 차면 잠깐 큰 기술을 모은다. 그 사이 직접 누른 공격 필살기가 닿으면 기술이 끊기고 빈틈이 생긴다
     const CUTS = { nuke: 1, snipe: 1, drain: 1, stun: 1, row: 1, all: 1 };
@@ -381,9 +424,9 @@ const G = (() => {
         else if (a.rage >= 100 && (a.side === 1 || o.auto || a.want)) { const man = a.want; a.want = false; ult(a, man); a.cd = Math.max(a.cd, .5); continue; }
         a.cd -= dt;
         if (a.hp > 0 && a.cd <= 0) {
-          a.cd += a.d.iv; a.rage = Math.min(100, a.rage + 17);
+          a.cd += a.d.iv / (!a.side && a.d.pv && (a.d.id === 'baram' && o.t < 6 || a.d.id === 'maru' && a.hp < a.max / 2) ? 1 + a.d.pv : 1); a.rage = Math.min(100, a.rage + 17);
           const e = 1 - a.side, back = live(e).filter(u => u.row === 1);
-          hit(a, lure(e, back.length && R() < (a.d.raid ? .85 : a.c === 'cav' ? .5 : 0) ? pick(back) : pick(front(e))), 1); if (M?.twin && !a.side && R() < .25 * M.twin) hit(a, pick(front(e)), 1);    // 기병은 절반, 돌격대는 대부분 뒷줄을 노린다
+          strike(a, lure(e, back.length && R() < (a.d.raid ? .85 : a.c === 'cav' ? .5 : 0) ? pick(back) : pick(front(e))), e); if (M?.twin && !a.side && R() < .25 * M.twin) hit(a, pick(front(e)), 1);    // 기병은 절반, 돌격대는 대부분 뒷줄을 노린다
         }
       }
       if (M && o.t < .06 && M.oni) live(1).forEach(b => { b.hp *= .8; });
@@ -445,7 +488,7 @@ const G = (() => {
   function runUnits(S, run) {
     const f0 = formOf(run.team), f = { atk: Math.min(.13, f0.atk), hp: Math.min(.13, f0.hp) }, M = run.cards, c = k => M[k] || 0;
     return run.team.map((id, i) => { const h = HEROES[id], q = RQ[h.r], hp = h.hp * q * (1 + f.hp) * (1 + .22 * c('coat') + .15 * c('peach')) * (1 + (h.c === 'inf' ? .35 : .15) * c(h.c)), atk = h.atk * q * (1 + f.atk) * (1 + .18 * c('blade')) * (1 + (h.c === 'inf' ? .25 : .35) * c(h.c));
-      return { ...h, id, run: 1, tier: S.h[id] ? tier(S.h[id]) : 0, iv: h.iv / (1 + .15 * c('wind')), hp, atk, hp0: hp * run.hp[i] }; });
+      return { ...h, id, k: KIT[id].k, pv: pval(id, 2), run: 1, tier: S.h[id] ? tier(S.h[id]) : 0, iv: h.iv / (1 + .15 * c('wind')), hp, atk, hp0: hp * run.hp[i] }; });
   }
   const runBattle = (S, run, auto = true, seed = run.seed * 7 + run.n) => battle(runUnits(S, run), runFoes(run).foes, seed, auto, false, run.cards);
   function runDeal(run, extra = 0) {                                   // 가진 카드와 같은 묶음은 조금 더 잘 나온다. 대장을 이기면 한 장은 귀한 것 이상
@@ -531,6 +574,6 @@ const G = (() => {
   const gift = (S, now) => GIFTS.find(g => now >= g.from && now < g.to && !S.gift?.[g.id]);
   function takeGift(S, now) { const g = gift(S, now); if (g) { (S.gift ??= {})[g.id] = 1; S.token += g.token; } return g; }
 
-  return { ROLES, CARDS, RUN_AT, RUN_N, RREW, runTeam, runDay, runStart, runFoes, runUnits, runBattle, runDeal, runPick, runRoll, runEnd, GR, MAIN, GEAR, BAG, gText, gName, eq, drop, merge, mergeAll, equip, unequip, autoEquip, gearUp, HUNT_AT, TRY, HREW, hunt, huntTeam, huntGo, huntBars, huntEnd, weekOf, BOSSES, released, pickup, upcoming, UP_MS, achs, claimAch, goals, claimGoals, lvOf, syncLv, ahead, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
+  return { KIT, PSTEP, prank, pText, ROLES, CARDS, RUN_AT, RUN_N, RREW, runTeam, runDay, runStart, runFoes, runUnits, runBattle, runDeal, runPick, runRoll, runEnd, GR, MAIN, GEAR, BAG, gText, gName, eq, drop, merge, mergeAll, equip, unequip, autoEquip, gearUp, HUNT_AT, TRY, HREW, hunt, huntTeam, huntGo, huntBars, huntEnd, weekOf, BOSSES, released, pickup, upcoming, UP_MS, achs, claimAch, goals, claimGoals, lvOf, syncLv, ahead, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
 })();
 if (typeof module !== 'undefined') module.exports = G;
