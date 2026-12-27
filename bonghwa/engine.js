@@ -100,26 +100,30 @@ const G = (() => {
     mine:   { n: '철광',   d: '철을 캡니다.',            res: 'iron', cost: { food: 50, wood: 50 },  t: 3 },
     camp:   { n: '병영',   d: '모든 영웅의 능력치를 올립니다.', cost: { food: 80, iron: 50 },         t: 4 },
     school: { n: '서당',   d: '영웅을 키우는 병서를 씁니다.', res: 'book', cost: { food: 70, wood: 70 }, t: 4 },
+    // 나중에 짓는 건물: at은 지을 수 있는 본성 레벨. 레벨 0은 빈 터다. 시간이 지나면 물건이 모이고 눌러서 받는다
+    smith:  { n: '대장간', at: 8,  t: 3,  cost: { wood: 70, iron: 60 }, d: '시간이 지나면 장비를 만들어 둡니다. 레벨이 오르면 더 좋은 장비를 만듭니다.' },
+    altar:  { n: '혼 제단', at: 11, t: 3,  cost: { wood: 60, iron: 70 }, d: '시간이 지나면 혼이 모입니다. 레벨이 오르면 더 빨리 모입니다.' },
+    inn:    { n: '주막', at: 14, t: 3,  cost: { wood: 90, food: 90 }, d: '나그네가 묵고 가며 영입패를 두고 갑니다. 레벨이 오르면 더 자주 들릅니다.' },
   };
   // 건물 모습은 이 레벨마다 바뀐다. 처음 바뀔 때마다 영입패 한 장(본성은 두 장)
-  const LOOK = [1, 3, 6, 9, 12, 15], lookOf = l => LOOK.filter(x => l >= x).length - 1;
+  const LOOK = [1, 3, 6, 9, 12, 15, 20, 25, 30], lookOf = l => LOOK.filter(x => l >= x).length - 1;
   const looksUp = S => Object.keys(BLD).map(id => ({ id, from: S.look[id] || 0, to: lookOf(S.b[id]) })).filter(x => x.to > x.from), lookPay = l => l.reduce((a, x) => a + (x.to - x.from) * (x.id === 'castle' ? 2 : 1), 0);
   const looksTake = S => { const l = looksUp(S), t = lookPay(l); l.forEach(x => S.look[x.id] = x.to); S.token += t; return { l, t }; };
   const RES = { food: '군량', wood: '목재', iron: '철', book: '병서' };
   const BASE = { food: 90, wood: 80, iron: 50, book: 30 };          // 1레벨 분당 생산량
-  const T = { maxB: 15, costG: 1.72, prodG: 1.34, timeG: 1.85, lvG: 1.085, bookG: 1.17, star: .16, aw: .05, awC: 6, awG: 1.17, ultUp: .15, evoR: .5, evoA: .3, evoN: .3, rage0: 20, camp: .06, chAt: 78, chT: 2, cutStun: 2, cutVul: 4, vul: 1.35, thorn: .1, shade: 8, huntT: 60, huntUp: 1.35, huntHp: 1, huntAtk: 1, runF: 1.9,
+  const T = { maxB: 30, timeL: 1.06, costG: 1.72, prodG: 1.34, timeG: 1.85, lvG: 1.085, bookG: 1.17, star: .16, aw: .05, awC: 6, awG: 1.17, ultUp: .15, evoR: .5, evoA: .3, evoN: .3, rage0: 20, camp: .06, chAt: 78, chT: 2, cutStun: 2, cutVul: 4, vul: 1.35, thorn: .1, shade: 8, huntT: 60, huntUp: 1.35, huntHp: 1, huntAtk: 1, runF: 1.9,
               fury: 12, twA: 12, twB: 1.6, twF: 40, dayM: 10, twS: 1, exp: .15, foeE: 1.16, foeG: 1.08, foeBase: .53, rewG: 1.06, timeM: 2, questG: 1.2, goalM: 2, offline: 8 * 3600e3, free: 30 * 60e3 };
 
   // 나중에 생긴 항목을 예전 저장에도 채운다
   const migrate = S => {
     // 장비가 생기기 전에 돌파한 단계와 탑의 몫을 한 번만 돌려준다
     if (!S.bag) { S.bag = []; const a = Math.min(30, Math.max(0, Math.floor((S.stage - 10) / 2)) + (S.tower || 0) - Math.floor((S.tower || 0) / 5)), b = Math.min(20, Math.floor(S.stage / 10) * 2 * (S.stage > 10 ? 1 : 0) + Math.floor((S.tower || 0) / 5)); for (let i = 0; i < a; i++) drop(S, 1); for (let i = 0; i < b; i++) drop(S, 2); if (a + b) S.gw = a + b; } S.hunt ??= { w: 0, n: 0, best: 0, day: '', t: 0, team: [] };
-    S.look ??= {}; S.rg ??= { top: 1, best: {}, day: '', got: 0, clear: 0, team: [] }; S.run ??= null;
+    S.mk ??= {}; for (const k in BLD) S.b[k] ??= 0; S.look ??= {}; S.rg ??= { top: 1, best: {}, day: '', got: 0, clear: 0, team: [] }; S.run ??= null;
     S.soul ??= 0; S.exp ??= {}; S.tower ??= 0; S.tteam ??= []; S.n ??= { back: 0, form: {} }; S.n.hunt ??= 0; S.goals ??= []; S.gi ??= 0; S.ach ??= {};
     // 예전 임무(15단계부터 5단계마다 영입패 1장) 중 받지 않고 지나간 것을 한 번만 돌려준다
     if (!S.paid) { S.paid = 1; if (S.quest >= 12) { const n = Math.floor((S.stage - 15) / 5) + 1 - (S.quest - 12); if (n > 0) { S.token += n; S.owed = n; } } } S.day ??= { k: '', c: {}, got: [], total: 0 }; return meltAll(S); };
-  const newState = now => ({ v: 1, look: {}, bag: [], rg: { top: 1, best: {}, day: '', got: 0, clear: 0, team: [] }, run: null, hunt: { w: 0, n: 0, best: 0, day: '', t: 0, team: [] }, exp: {}, tower: 0, tteam: [], n: { back: 0, hunt: 0, form: {} }, goals: [], gi: 0, paid: 1, ach: {}, day: { k: '', c: {}, got: [], total: 0 }, res: { food: 200, wood: 260, iron: 120, book: 60 }, token: 2, soul: 0,
-    b: { castle: 1, field: 1, lumber: 1, mine: 1, camp: 1, school: 1 }, q: [],
+  const newState = now => ({ v: 1, mk: {}, look: {}, bag: [], rg: { top: 1, best: {}, day: '', got: 0, clear: 0, team: [] }, run: null, hunt: { w: 0, n: 0, best: 0, day: '', t: 0, team: [] }, exp: {}, tower: 0, tteam: [], n: { back: 0, hunt: 0, form: {} }, goals: [], gi: 0, paid: 1, ach: {}, day: { k: '', c: {}, got: [], total: 0 }, res: { food: 200, wood: 260, iron: 120, book: 60 }, token: 2, soul: 0,
+    b: { castle: 1, field: 1, lumber: 1, mine: 1, camp: 1, school: 1, smith: 0, altar: 0, inn: 0 }, q: [],
     h: { dol: { lv: 1, star: 0, dup: 0 }, baram: { lv: 1, star: 0, dup: 0 }, cho: { lv: 1, star: 0, dup: 0 } },
     team: ['dol', null, 'cho', 'baram', null], stage: 0, last: now, freeAt: now, pity: 0, pulls: 0, quest: 0, auto: true, spd: 1 });
 
@@ -132,20 +136,36 @@ const G = (() => {
   function settle(S, now) {                                         // 자리를 비운 사이의 생산과 공사 완료를 순서대로 반영
     const done = [];
     S.q.sort((a, b) => a.end - b.end);
-    while (S.q.length && S.q[0].end <= now) { const j = S.q.shift(); accrue(S, j.end); S.b[j.id]++; done.push(j.id); }
+    while (S.q.length && S.q[0].end <= now) { const j = S.q.shift(); accrue(S, j.end); S.b[j.id]++; if (BLD[j.id].at && S.b[j.id] === 1) S.mk[j.id] = j.end; done.push(j.id); }
     accrue(S, now);
     return done;
   }
-  const slots = S => S.b.castle >= 5 ? 2 : 1;
-  const cost = (S, id) => Object.fromEntries(Object.entries(BLD[id].cost).map(([r, v]) => [r, Math.round(v * T.costG ** (S.b[id] - 1))]));
-  const time = (S, id) => Math.round(BLD[id].t * (S.b[id] > 1 ? T.timeM : 1) * T.timeG ** (S.b[id] - 1)) * 1e3;
+  // 모이는 물건: 한 개가 모이는 시간(시간)과 최대로 쌓이는 개수
+  const MAKE = {
+    smith: { w: 'gear', h: l => 6 - l / 15, max: () => 3, g: l => l >= 20 ? 4 : l >= 12 ? 3 : l >= 6 ? 2 : 1 },
+    altar: { w: 'soul', h: l => 1 / (.3 + .12 * l), max: l => Math.round((.3 + .12 * l) * 10) },
+    inn:   { w: 'token', h: l => 10 - l / 6, max: () => 2 },
+  };
+  const made = (S, id, now) => { const l = S.b[id], m = MAKE[id]; return l < 1 ? 0 : Math.max(0, Math.min(m.max(l), Math.floor((now - (S.mk[id] ?? now)) / (m.h(l) * 36e5)))); };
+  const madeFull = (S, id, now) => S.b[id] > 0 && made(S, id, now) >= MAKE[id].max(S.b[id]);
+  function take(S, id, now, rnd) {
+    const n = made(S, id, now), m = MAKE[id], u = m.h(S.b[id]) * 36e5; if (!n) return null; const out = { n, w: {}, items: [] };
+    S.mk[id] = madeFull(S, id, now) ? now : S.mk[id] + n * u;
+    if (m.w === 'gear') for (let i = 0; i < n; i++) out.items.push(drop(S, m.g(S.b[id]), rnd)); else { out.w[m.w] = n; gain(S, out.w); }
+    return out;
+  }
+  const slots = S => S.b.castle >= 16 ? 3 : S.b.castle >= 5 ? 2 : 1;
+  const eff = (S, id) => BLD[id].at ? 10 + S.b[id] * .65 : S.b[id];         // 나중에 짓는 건물은 비용과 시간이 10레벨쯤에서 시작한다
+  const cost = (S, id) => Object.fromEntries(Object.entries(BLD[id].cost).map(([r, v]) => [r, Math.round(v * T.costG ** (eff(S, id) - 1))]));
+  const time = (S, id) => { if (!S.b[id]) return 6e4; const e = eff(S, id); return Math.round(BLD[id].t * (e > 1 ? T.timeM : 1) * T.timeG ** (Math.min(14, e) - 1) * T.timeL ** Math.max(0, e - 14)) * 1e3; };
   const can = (S, c) => Object.entries(c).every(([r, v]) => S.res[r] >= v);
   const pay = (S, c) => { for (const r in c) S.res[r] -= c[r]; };
-  const others = S => Object.keys(BLD).reduce((a, k) => a + (k === 'castle' ? 0 : S.b[k]), 0);
+  const others = S => Object.keys(BLD).reduce((a, k) => a + (k === 'castle' || BLD[k].at ? 0 : S.b[k]), 0), allLv = S => Object.keys(BLD).reduce((a, k) => a + S.b[k], 0);
   const needSum = S => S.b.castle * 5 - 1;
   function block(S, id) {                                            // 지을 수 없는 이유. 없으면 ''
     if (S.b[id] >= T.maxB) return '최고 레벨';
     if (S.q.some(j => j.id === id)) return '공사 중';
+    if (BLD[id].at > S.b.castle) return `본성 ${BLD[id].at}레벨 필요`;
     if (id !== 'castle' && S.b[id] >= S.b.castle) return `본성 ${S.b.castle + 1}레벨 필요`;
     if (id === 'castle' && others(S) < needSum(S)) return `다른 건물 레벨 합 ${needSum(S)} 필요 (지금 ${others(S)})`;
     if (S.q.length >= slots(S)) return '일꾼이 모두 공사 중';
@@ -537,7 +557,7 @@ const G = (() => {
   const starSum = S => Object.values(S.h).reduce((a, h) => a + h.star + (h.aw || 0), 0) + (S.back || 0);
   // now: 지금 값, make: 새 목표(지금 줄 수 없으면 null)
   const GOALS = {
-    land: { now: (S, g) => S.b[g.id], make: S => { const l = Object.keys(BLD).filter(k => S.b[k] < T.maxB && !S.q.some(j => j.id === k) && (k === 'castle' ? others(S) >= needSum(S) : S.b[k] < S.b.castle)).sort((a, b) => S.b[a] - S.b[b]); return l[0] ? { id: l[0], to: S.b[l[0]] + 1 } : null; }, t: g => `${BLD[g.id].n} ${g.to}레벨로 올리기`, tab: 'land' },
+    land: { now: (S, g) => S.b[g.id], make: S => { const l = Object.keys(BLD).filter(k => S.b[k] < T.maxB && !(BLD[k].at > S.b.castle) && !S.q.some(j => j.id === k) && (k === 'castle' ? others(S) >= needSum(S) : S.b[k] < S.b.castle)).sort((a, b) => S.b[a] - S.b[b]); return l[0] ? { id: l[0], to: S.b[l[0]] + 1 } : null; }, t: g => `${BLD[g.id].n} ${g.to}레벨로 올리기`, tab: 'land' },
     war: { now: S => S.stage, make: S => ({ to: S.stage + 5 }), t: g => `${g.to}단계 돌파하기`, tab: 'war' },
     send: { now: S => S.n.back, make: S => expOpen(S) ? { to: S.n.back + 2 } : null, t: () => '파견 보상 2번 받기', tab: 'day', span: 2, soul: 1 },
     level: { now: S => syncLv(S), make: S => syncLv(S) < cap(S) ? { to: Math.min(cap(S), syncLv(S) + 3) } : null, t: g => `영웅 다섯 명을 ${g.to}레벨로 키우기`, tab: 'hero' },
@@ -563,8 +583,8 @@ const G = (() => {
   const every = n => i => (i + 1) * n, steps = l => i => l[i];
   const ACH = {
     stage: { t: v => `${v}단계 돌파`, now: S => S.stage, at: every(10), w: { token: 2 } },
-    castle: { t: v => `본성 ${v}레벨`, now: S => S.b.castle, at: steps([3, 5, 7, 9, 11, 13, 15]), w: { token: 2 } },
-    build: { t: v => `건물 레벨 합 ${v}`, now: S => others(S) + S.b.castle, at: steps([20, 35, 50, 65, 80, 90]), w: { token: 1 } },
+    castle: { t: v => `본성 ${v}레벨`, now: S => S.b.castle, at: steps([3, 5, 7, 9, 11, 13, 15, 17, 20, 23, 26, 30]), w: { token: 2 } },
+    build: { t: v => `건물 레벨 합 ${v}`, now: allLv, at: steps([20, 35, 50, 65, 80, 90, 120, 150, 190, 230, 270]), w: { token: 1 } },
     hero: { t: v => `영웅 ${v}명 모으기`, now: S => Object.keys(S.h).length, at: steps([5, 7, 10]), w: { token: 2 } },
     level: { t: v => `영웅 다섯 명 ${v}레벨`, now: S => syncLv(S), at: every(10), w: { token: 2 } },
     star: { t: v => `별 모두 합쳐 ${v}개`, now: S => Object.values(S.h).reduce((a, h) => a + h.star, 0), at: steps([5, 10, 20, 30, 40, 50]), w: { soul: 5 } },
@@ -587,6 +607,6 @@ const G = (() => {
   const gift = (S, now) => GIFTS.find(g => now >= g.from && now < g.to && !S.gift?.[g.id]);
   function takeGift(S, now) { const g = gift(S, now); if (g) { (S.gift ??= {})[g.id] = 1; S.token += g.token; } return g; }
 
-  return { awCap, awFull, awOver, awRefund, awBack, LOOK, lookOf, looksUp, looksTake, KIT, PSTEP, prank, pText, ROLES, CARDS, RUN_AT, RUN_N, RREW, runTeam, runDay, runStart, runFoes, runUnits, runBattle, runDeal, runPick, runRoll, runEnd, GR, MAIN, GEAR, BAG, gText, gName, eq, drop, merge, mergeAll, equip, unequip, autoEquip, gearUp, HUNT_AT, TRY, HREW, hunt, huntTeam, huntGo, huntBars, huntEnd, weekOf, BOSSES, released, pickup, upcoming, UP_MS, achs, claimAch, goals, claimGoals, lvOf, syncLv, ahead, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
+  return { MAKE, made, madeFull, take, awCap, awFull, awOver, awRefund, awBack, LOOK, lookOf, looksUp, looksTake, KIT, PSTEP, prank, pText, ROLES, CARDS, RUN_AT, RUN_N, RREW, runTeam, runDay, runStart, runFoes, runUnits, runBattle, runDeal, runPick, runRoll, runEnd, GR, MAIN, GEAR, BAG, gText, gName, eq, drop, merge, mergeAll, equip, unequip, autoEquip, gearUp, HUNT_AT, TRY, HREW, hunt, huntTeam, huntGo, huntBars, huntEnd, weekOf, BOSSES, released, pickup, upcoming, UP_MS, achs, claimAch, goals, claimGoals, lvOf, syncLv, ahead, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
 })();
 if (typeof module !== 'undefined') module.exports = G;
