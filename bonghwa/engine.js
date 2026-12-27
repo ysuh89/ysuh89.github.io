@@ -142,7 +142,7 @@ const G = (() => {
   }
   // 모이는 물건: 한 개가 모이는 시간(시간)과 최대로 쌓이는 개수
   const MAKE = {
-    smith: { w: 'gear', h: l => 6 - l / 15, max: () => 3, g: l => l >= 20 ? 4 : l >= 12 ? 3 : l >= 6 ? 2 : 1 },
+    smith: { w: 'gear', h: l => 6 - l / 15, max: () => 3, g: l => l >= 27 ? 5 : l >= 20 ? 4 : l >= 12 ? 3 : l >= 6 ? 2 : 1 },
     altar: { w: 'soul', h: l => 1 / (.3 + .12 * l), max: l => Math.round((.3 + .12 * l) * 10) },
     inn:   { w: 'token', h: l => 10 - l / 6, max: () => 2 },
   };
@@ -195,21 +195,24 @@ const G = (() => {
   const ahead = S => Object.values(S.h).filter(h => h.lv > syncLv(S)).length;    // 공명 레벨을 넘어선 영웅 수. 다섯이 되면 모두 오른다
   const mult = (S, id) => T.lvG ** (lvOf(S, id) - 1) * (1 + T.star * S.h[id].star + T.aw * (S.h[id].aw || 0)) * (1 + T.camp * (S.b.camp - 1));
   // 장비: 무기와 갑옷을 하나씩. 등급이 기본 능력치를, 종류가 성격을 정한다. 같은 등급 셋을 합치면 한 등급 위가 된다
-  const GR = ['', '낡은', '쓸 만한', '빼어난', '이름난', '전설의'], MAIN = [0, .04, .07, .11, .16, .22];
+  const GR = ['', '낡은', '쓸 만한', '빼어난', '이름난', '전설의', '신령한', '하늘의', '봉황의'], MAIN = [0, .04, .07, .11, .16, .22, .29, .37, .46], GMAX = 8;
   const GEAR = {
-    w: { crit: { n: '매서운 칼날', v: [.04, .07, .1, .15, .2], d: v => `치명타 확률 +${v}%` }, spd: { n: '날랜 창', v: [.03, .05, .08, .12, .16], d: v => `공격 속도 +${v}%` }, ls: { n: '피 묻은 도끼', v: [.03, .05, .08, .11, .15], d: v => `준 피해의 ${v}% 회복` }, adv: { n: '사냥꾼의 활', v: [.06, .1, .16, .23, .32], d: v => `유리한 상대에게 피해 +${v}%` } },
-    a: { guard: { n: '두꺼운 갑옷', v: [.03, .05, .07, .1, .13], d: v => `받는 피해 -${v}%` }, rage: { n: '기운찬 도포', v: [.1, .16, .24, .32, .4], d: v => `기력 ${v}%로 시작` }, regen: { n: '약초 두루마기', v: [.002, .0035, .005, .0075, .01], d: v => `1초마다 체력 ${v}% 회복` }, th: { n: '가시 갑옷', v: [.04, .07, .11, .16, .22], d: v => `받은 피해의 ${v}%를 되돌림` } },
+    w: { crit: { n: '매서운 칼날', v: [.04, .07, .1, .15, .2, .25, .3, .35], d: v => `치명타 확률 +${v}%` }, spd: { n: '날랜 창', v: [.03, .05, .08, .12, .16, .19, .22, .25], d: v => `공격 속도 +${v}%` }, ls: { n: '피 묻은 도끼', v: [.03, .05, .08, .11, .15, .18, .21, .24], d: v => `준 피해의 ${v}% 회복` }, adv: { n: '사냥꾼의 활', v: [.06, .1, .16, .23, .32, .4, .48, .56], d: v => `유리한 상대에게 피해 +${v}%` } },
+    a: { guard: { n: '두꺼운 갑옷', v: [.03, .05, .07, .1, .13, .16, .19, .22], d: v => `받는 피해 -${v}%` }, rage: { n: '기운찬 도포', v: [.1, .16, .24, .32, .4, .48, .56, .64], d: v => `기력 ${v}%로 시작` }, regen: { n: '약초 두루마기', v: [.002, .0035, .005, .0075, .01, .0125, .015, .0175], d: v => `1초마다 체력 ${v}% 회복` }, th: { n: '가시 갑옷', v: [.04, .07, .11, .16, .22, .28, .34, .4], d: v => `받은 피해의 ${v}%를 되돌림` } },
   };
-  const BAG = 80, gText = i => GEAR[i.s][i.k].d(+(GEAR[i.s][i.k].v[i.g - 1] * 100).toFixed(2)), gName = i => `${GR[i.g]} ${GEAR[i.s][i.k].n}`;
-  const eq = (S, id) => S.h[id].eq || {}, gx = (S, id) => { const e = eq(S, id), o = {}; for (const k in e) if (e[k]) o[e[k].k] = GEAR[k][e[k].k].v[e[k].g - 1]; return o; };
+  // 신령한 등급부터는 짝이 되는 능력이 하나 더 붙는다. 세기는 네 등급 아래의 것과 같다
+  const PAIR = { crit: 'spd', spd: 'ls', ls: 'adv', adv: 'crit', guard: 'regen', regen: 'th', th: 'rage', rage: 'guard' };
+  const gEff = i => [[i.k, i.g], ...(i.g > 5 ? [[PAIR[i.k], i.g - 4]] : [])].map(([k, g]) => [k, GEAR[i.s][k].v[g - 1]]);
+  const BAG = 80, gText = i => gEff(i).map(([k, v]) => GEAR[i.s][k].d(+(v * 100).toFixed(2))).join(', '), gName = i => `${GR[i.g]} ${GEAR[i.s][i.k].n}`;
+  const eq = (S, id) => S.h[id].eq || {}, gx = (S, id) => { const e = eq(S, id), o = {}; for (const k in e) if (e[k]) for (const [n, v] of gEff(e[k])) o[n] = v; return o; };
   const main = (S, id, s) => 1 + (eq(S, id)[s] ? MAIN[eq(S, id)[s].g] : 0);
   function drop(S, g, rnd = Math.random) { const s = rnd() < .5 ? 'w' : 'a', ks = Object.keys(GEAR[s]), i = { s, g, k: ks[Math.floor(rnd() * ks.length)] }; if (S.bag.length >= BAG) mergeAll(S, rnd); S.bag.push(i); return i; }
   function merge(S, s, g, rnd = Math.random) {                         // 같은 종류가 둘 이상이면 그 종류로, 아니면 셋 중 하나로 나온다
-    const l = S.bag.filter(i => i.s === s && i.g === g); if (g >= 5 || l.length < 3) return null;
+    const l = S.bag.filter(i => i.s === s && i.g === g); if (g >= GMAX || l.length < 3) return null;
     const n = {}; l.forEach(i => n[i.k] = (n[i.k] || 0) + 1); l.sort((a, b) => n[b.k] - n[a.k] || (a.k < b.k ? -1 : 1)); const u = l.slice(0, 3), k = u[0].k === u[1].k ? u[0].k : u[Math.floor(rnd() * 3)].k;
     S.bag = S.bag.filter(i => !u.includes(i)); const o = { s, g: g + 1, k }; S.bag.push(o); return o;
   }
-  function mergeAll(S, rnd = Math.random) { const out = []; for (let g = 1; g < 5; g++) for (const s of ['w', 'a']) for (let o; (o = merge(S, s, g, rnd));) out.push(o); return out.filter(o => S.bag.includes(o)); }
+  function mergeAll(S, rnd = Math.random) { const out = []; for (let g = 1; g < GMAX; g++) for (const s of ['w', 'a']) for (let o; (o = merge(S, s, g, rnd));) out.push(o); return out.filter(o => S.bag.includes(o)); }
   function equip(S, id, i) { const it = S.bag[i], h = S.h[id]; if (!it || !h) return false; S.bag.splice(i, 1); h.eq ??= {}; if (h.eq[it.s]) S.bag.push(h.eq[it.s]); h.eq[it.s] = it; return true; }
   function unequip(S, id, s) { const h = S.h[id]; if (!h?.eq?.[s]) return false; S.bag.push(h.eq[s]); delete h.eq[s]; return true; }
   const LIKE = { inf: { w: ['ls', 'crit', 'spd', 'adv'], a: ['guard', 'th', 'regen', 'rage'] }, cav: { w: ['spd', 'ls', 'crit', 'adv'], a: ['regen', 'guard', 'rage', 'th'] }, arc: { w: ['crit', 'adv', 'spd', 'ls'], a: ['rage', 'regen', 'guard', 'th'] } };
@@ -220,8 +223,9 @@ const G = (() => {
   }
   const gearUp = (S, ids) => ids.some(id => ['w', 'a'].some(s => S.bag.some(i => i.s === s && i.g > (eq(S, id)[s]?.g || 0))));
   const stat = (S, id) => { const m = mult(S, id), d = HEROES[id]; return { hp: d.hp * m * main(S, id, 'a'), atk: d.atk * m * main(S, id, 'w') }; };
+  const GP = [0, .012, .025, .04, .063, .08, .128, .157, .195];          // 장비 능력이 전투력에 보태는 몫 (전투를 돌려 잰 값)
   const pw = d => Math.sqrt(d.hp * d.atk / d.iv) * 1.6;
-  const power = (S, id) => Math.round(pw(HEROES[id]) * HEROES[id].p * mult(S, id) * Math.sqrt(main(S, id, 'w') * main(S, id, 'a')) * (1 + ((eq(S, id).w?.g || 0) + (eq(S, id).a?.g || 0)) * .012) * (1 + prank(S, id) * .02) * (HEROES[id].evo && tier(S.h[id]) > 2 ? 1.06 : 1));
+  const power = (S, id) => Math.round(pw(HEROES[id]) * HEROES[id].p * mult(S, id) * Math.sqrt(main(S, id, 'w') * main(S, id, 'a')) * (1 + GP[eq(S, id).w?.g || 0] + GP[eq(S, id).a?.g || 0]) * (1 + prank(S, id) * .02) * (HEROES[id].evo && tier(S.h[id]) > 2 ? 1.06 : 1));
   const teamPower = (S, t = S.team) => { const f = formOf(t); return Math.round(t.reduce((a, id) => a + (id ? power(S, id) : 0), 0) * Math.sqrt((1 + f.atk) * (1 + f.hp))); };
   // 파견: 영웅을 보내 자원과 혼을 얻는다. 파견 간 영웅도 전투에는 그대로 나온다. 어울리는 병종이면 30% 더 얻는다
   const PLACES = { mine: { n: '버려진 광산', c: 'inf', res: ['wood', 'iron'] }, road: { n: '역참 길', c: 'cav', res: ['food', 'book'] }, shrine: { n: '달빛 사당', c: 'arc', soul: 1 } };
@@ -590,7 +594,7 @@ const G = (() => {
     star: { t: v => `별 모두 합쳐 ${v}개`, now: S => Object.values(S.h).reduce((a, h) => a + h.star, 0), at: steps([5, 10, 20, 30, 40, 50]), w: { soul: 5 } },
     awake: { t: v => `한 영웅 각성 ${v}`, now: S => Math.max(0, ...Object.values(S.h).map(h => h.aw || 0)), at: steps([1, 6, 11, 16, 21]), w: { soul: 10 } },
     tower: { t: v => `도깨비 탑 ${v}층`, now: S => S.tower, at: every(10), w: { token: 2 } },
-    gear: { t: v => `${GR[v]} 장비 얻기`, now: S => Math.max(0, ...S.bag.map(i => i.g), ...Object.values(S.h).flatMap(h => Object.values(h.eq || {}).map(i => i.g))), at: steps([2, 3, 4, 5]), w: { token: 2 } },
+    gear: { t: v => `${GR[v]} 장비 얻기`, now: S => Math.max(0, ...S.bag.map(i => i.g), ...Object.values(S.h).flatMap(h => Object.values(h.eq || {}).map(i => i.g))), at: steps([2, 3, 4, 5, 6, 7, 8]), w: { token: 2 } },
     hunt: { t: v => `토벌 ${v}번 도전`, now: S => S.n.hunt, at: steps([5, 20, 50, 100, 200]), w: { soul: 5 } },
     run: { t: v => `백귀야행 ${v}단 완주`, now: S => S.rg.top - 1, at: every(1), w: { soul: 5 } },
     pull: { t: v => `영웅 ${v}번 영입`, now: S => S.pulls, at: steps([30, 100, 200, 400, 700, 1000]), w: { token: 3 } },
@@ -607,6 +611,6 @@ const G = (() => {
   const gift = (S, now) => GIFTS.find(g => now >= g.from && now < g.to && !S.gift?.[g.id]);
   function takeGift(S, now) { const g = gift(S, now); if (g) { (S.gift ??= {})[g.id] = 1; S.token += g.token; } return g; }
 
-  return { MAKE, made, madeFull, take, awCap, awFull, awOver, awRefund, awBack, LOOK, lookOf, looksUp, looksTake, KIT, PSTEP, prank, pText, ROLES, CARDS, RUN_AT, RUN_N, RREW, runTeam, runDay, runStart, runFoes, runUnits, runBattle, runDeal, runPick, runRoll, runEnd, GR, MAIN, GEAR, BAG, gText, gName, eq, drop, merge, mergeAll, equip, unequip, autoEquip, gearUp, HUNT_AT, TRY, HREW, hunt, huntTeam, huntGo, huntBars, huntEnd, weekOf, BOSSES, released, pickup, upcoming, UP_MS, achs, claimAch, goals, claimGoals, lvOf, syncLv, ahead, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
+  return { MAKE, made, madeFull, take, awCap, awFull, awOver, awRefund, awBack, LOOK, lookOf, looksUp, looksTake, KIT, PSTEP, prank, pText, ROLES, CARDS, RUN_AT, RUN_N, RREW, runTeam, runDay, runStart, runFoes, runUnits, runBattle, runDeal, runPick, runRoll, runEnd, GR, GMAX, PAIR, MAIN, GEAR, BAG, gText, gName, eq, drop, merge, mergeAll, equip, unequip, autoEquip, gearUp, HUNT_AT, TRY, HREW, hunt, huntTeam, huntGo, huntBars, huntEnd, weekOf, BOSSES, released, pickup, upcoming, UP_MS, achs, claimAch, goals, claimGoals, lvOf, syncLv, ahead, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
 })();
 if (typeof module !== 'undefined') module.exports = G;
