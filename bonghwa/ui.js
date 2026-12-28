@@ -287,7 +287,7 @@ function heroDlg(id) {
   $('#dlg').firstElementChild.classList.add('hd'); $('#dlg').firstElementChild.scrollTop = y;
 }
 // 키울 때의 반응: 영웅이 뛰고 빛이 퍼진다. 특성 단계가 오르면 크게 알린다
-function cheer(r0) {
+function cheer(r0) { const st = $('#dlg'); st.classList.add('fj'); clearTimeout(st.ft); st.ft = setTimeout(() => st.classList.remove('fj'), 1100);
   const w = $('#dlg .shw'), id = heroOpen; if (!w || !id) return; const r = G.prank(S, id);
   if (r > r0) { const e = document.createElement('div'); e.className = 'mil'; e.innerHTML = `<b>${G.KIT[id].n} ${r}단계</b><small>${G.pText(id, r)}</small>`; w.append(e); setTimeout(() => e.remove(), 2600); SFX.play('sr'); }
   if (calm) return; w.querySelector('.shh').firstElementChild.animate([{ transform: 'none' }, { transform: 'translateY(6px) scale(1.08,.9)', offset: .2 }, { transform: 'translateY(-24px) scale(.95,1.07)', offset: .5 }, { transform: 'none' }], 380);
@@ -348,6 +348,7 @@ addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
 /* 전투 화면 */
 const POS = [[36, 60], [32, 90], [18, 50], [11, 73], [15, 97]];
 function fight(tw) {
+  $('#war').classList.remove('fj');
   held = null;
   const hu = tw === 'hunt', ru = tw === 'run'; tw = tw === 'tower'; const now = Date.now(), st = ru ? G.runFoes(S.run) : hu ? G.hunt(S, now) : tw ? G.floor(S.tower + 1) : G.stage(S.stage + 1), us = ru ? G.runUnits(S, S.run) : hu ? G.units(S, G.lineup(S, G.huntTeam(S))) : tw ? G.units(S, G.lineup(S, S.tteam)) : G.army(S);
   if (!us.some(Boolean)) return toast('편성된 영웅이 없습니다');
@@ -391,7 +392,7 @@ function show(ev) {
       SFX.play(e.crit ? 'crit' : a.c === 'arc' ? 'arrow' : 'hit');
       if (e.ult || e.crit) { if (e.ult) big = Math.max(big, a.d.boss ? 7 : a.d.tier ? 5 : 3); float(b, fmt(e.v) + (e.crit ? '!' : ''), (e.wall ? 'dis' : e.adv > 0 ? 'adv' : e.adv < 0 ? 'dis' : '') + (e.crit ? ' cr' : ''), 850); }
       else { const c = b.acc ??= { v: 0, adv: 0 }; c.v += e.v; c.adv = e.wall ? -1 : e.adv; } }
-    else if (e.k === 'ult') { const a = us[e.a], t = a.d.tier || 0, k = a.d.u.k; if (a.d.boss) unch(); lane(a, e.n); SFX.play(a.side ? 'foe' : k === 'heal' || k === 'shield' || k === 'rally' ? k : k === 'taunt' ? 'gong' : 'ult'); if (!calm) { burst(a, t, t ? 2.2 : 1.5); if (t > 1) sweep(t); } }
+    else if (e.k === 'ult') { const a = us[e.a], t = a.d.tier || 0, k = a.d.u.k; if (a.d.boss) unch(); lane(a, e.n); if (!a.side) { a.el.classList.add('fs'); clearTimeout(a.ft); a.ft = setTimeout(() => a.el.classList.remove('fs'), 1100 / S.spd); } SFX.play(a.side ? 'foe' : k === 'heal' || k === 'shield' || k === 'rally' ? k : k === 'taunt' ? 'gong' : 'ult'); if (!calm) { burst(a, t, t ? 2.2 : 1.5); if (t > 1) sweep(t); } }
     else if (e.k === 'heal' && e.v >= 1) healed[e.b] = (healed[e.b] || 0) + e.v;
     else if (e.k === 'rally') { const b = us[e.b]; float(b, '공격 ↑', 'adv sm'); }
     else if (e.k === 'taunt') { SFX.play('gong'); float(us[e.b], '이리 와라!', 'adv sm', 1000); shake(3); }
@@ -412,8 +413,8 @@ function show(ev) {
 }
 function draw() { const ps = $('#ports').children, bc = B.b.us.some(u => u.ch > 0 && u.hp > 0); let k = 0;
   for (const u of B.b.us) { u.el.firstElementChild.firstElementChild.style.width = u.hp / u.max * 100 + '%'; u.el.classList.toggle('sh', u.sh > 1 && u.hp > 0); u.el.classList.toggle('vu', u.vul > 0 && u.hp > 0); if (u.d.shade) u.el.classList.toggle('shd', B.b.t < G.T.shade); if (B.st.hunt && u.side) { const v = G.huntBars(B.b); u.el.firstElementChild.firstElementChild.style.width = (1 - v % 1) * 100 + '%'; $('#hc').textContent = `${v.toFixed(1)}겹  ${Math.max(0, Math.ceil(G.T.huntT - B.b.t))}초`; } u.el.classList.toggle('st', u.stun > 0); u.el.classList.toggle('rl', u.upT > 0 && u.hp > 0); u.el.classList.toggle('tn', u.tT > 0 && u.hp > 0); u.el.classList.toggle('bnf', u.bnT > 0 && u.hp > 0); if (u.ice) { if (u.stun <= 0) u.ice = 0; u.el.classList.toggle('icd', !!u.ice && u.hp > 0); }
-    if (!u.side) { const p = ps[k++]; p.querySelector('i').style.width = u.rage + '%'; p.classList.toggle('rdy', u.rage >= 100 && u.hp > 0); p.classList.toggle('cutr', bc && !S.auto && u.rage >= 100 && u.hp > 0 && !!DMG[u.d.u.k]); p.classList.toggle('dead', u.hp <= 0); } } }
-function loop(t) { if (!B) return; if (B.hold) { if (t < B.hold) { B.t = t; return requestAnimationFrame(loop); } B.hold = 0; $('#fld .bi')?.remove(); } const dt = Math.min(.1, (t - B.t) / 1e3) * S.spd; B.t = t; B.acc += dt; let ev = []; while (B.acc >= .05 && !B.b.over) { B.acc -= .05; ev = ev.concat(B.b.step(.05)); } if (ev.length) show(ev); tally(t); draw(); if (B.b.over) { if (!ended) { ended = true; setTimeout(finish, 850); } } else requestAnimationFrame(loop); }
+    if (!u.side) { const p = ps[k++]; p.querySelector('i').style.width = u.rage + '%'; p.classList.toggle('rdy', u.rage >= 100 && u.hp > 0); p.classList.toggle('cutr', bc && !S.auto && u.rage >= 100 && u.hp > 0 && !!DMG[u.d.u.k]); p.classList.toggle('dead', u.hp <= 0); const lo = u.hp < u.max * .35; u.el.classList.toggle('fh', lo); p.classList.toggle('fh', lo); } } }
+function loop(t) { if (!B) return; if (B.hold) { if (t < B.hold) { B.t = t; return requestAnimationFrame(loop); } B.hold = 0; $('#fld .bi')?.remove(); } const dt = Math.min(.1, (t - B.t) / 1e3) * S.spd; B.t = t; B.acc += dt; let ev = []; while (B.acc >= .05 && !B.b.over) { B.acc -= .05; ev = ev.concat(B.b.step(.05)); } if (ev.length) show(ev); tally(t); draw(); if (B.b.over) { if (!ended) { ended = true; if (B.b.win) $('#war').classList.add('fj'); setTimeout(finish, 850); } } else requestAnimationFrame(loop); }
 function loseTips(st) {
   const team = st.tower ? S.tteam : S.team, L = tips(st, team, true).slice(0, 3), n = st.tower ? needLv(G.units(S, G.lineup(S, S.tteam)), st.foes) : tipV.need;
   return `<p style="margin-top:4px">${n ? `지금 편성 그대로면 <b style="color:var(--gold)">${n}레벨쯤</b> 더 필요합니다.` : '아직 차이가 큽니다. 차근차근 키워 보세요.'}</p>${L.length ? `<div class="tips">${L.map(tipBtn).join('')}</div>` : ''}`;

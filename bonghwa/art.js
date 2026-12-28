@@ -36,7 +36,7 @@ const ART = (() => {
     rock: '<path d="m70 52 4-16 14-7 14 9 1 14-12 9-14-1z" fill="#8f9296"/><path d="m103 52-12 9-14-1-7-8 18 1 14-15z" fill="#66696e"/>',
   };
   const hats = {
-    sangtu: '<circle cx="48" cy="9" r="9" fill="#241a16"/><path d="M40 15h16" stroke="#c2321f" stroke-width="5" stroke-linecap="round"/><path d="M25 39q23-12 46 0" stroke="#e9d9b0" stroke-width="7" fill="none"/><path d="M34 58q14 12 28 0 1 13-14 14-14-1-14-14" fill="#241a16"/><path d="M42 60q6 3 12 0" stroke="#f6cfa6" stroke-width="3" fill="none" stroke-linecap="round"/>',
+    sangtu: '<circle cx="48" cy="9" r="9" fill="#241a16"/><path d="M40 15h16" stroke="#c2321f" stroke-width="5" stroke-linecap="round"/><path d="M25 39q23-12 46 0" stroke="#e9d9b0" stroke-width="7" fill="none"/><path d="M34 58q14 12 28 0 1 13-14 14-14-1-14-14" fill="#241a16"/>',
     fur: '<path d="M20 52q-4-43 28-43t28 43l-8 7q1-23-20-23t-20 23z" fill="#c8281c"/><path d="M48 9q32 0 28 43l-8 7q1-23-12-23 0-18-8-27" fill="#8f1a12"/><path d="M24 56q-2-23 24-23t24 23" fill="none" stroke="#fff8ea" stroke-width="8" stroke-linecap="round"/><circle cx="48" cy="7" r="7" fill="#fff8ea"/><path d="M52 2a7 7 0 0 1-2 11q5-4 2-11" fill="#d9cbb0"/><path d="m48 17 2 4 4 .4-3 3 1 4-4-2-4 2 1-4-3-3 4-.4z" fill="#ffd96b"/>',
     band: '<path d="M25 38q22-10 45 0v6q-22-9-45 0z" fill="#f4ead0"/><path d="m27 40-12 4 3 7 11-7z" fill="#f4ead0"/>',
     jeon: '<ellipse cx="48" cy="33" rx="31" ry="8" fill="#23262b"/><path d="M31 33q0-23 17-23t17 23q-17 6-34 0" fill="#34393f"/><path d="M31 31q17 6 34 0v4q-17 6-34 0z" fill="#e2452b"/><path d="M48 10q8-12 19-7-8 2-12 11z" fill="#e2452b"/>',
@@ -51,15 +51,62 @@ const ART = (() => {
     none: '',
   };
   const horse = h => `<path d="M14 84q-14 5-9 26 7-6 12-16z" fill="#2a2020"/><path d="M12 92q4-14 26-13h28q9-5 12-21l9-5 1 6 13 12-3 8-11-1q-4 15-10 21l1 20h-9l-3-17H33l-6 17h-9l3-17q-9-3-9-10" fill="${h}"/><path d="M12 92q30 10 65-3l-2 10 1 19h-8l-3-17H33l-6 17h-9l3-17q-9-3-9-9" fill="#000" opacity=".18"/><path d="M66 79q9-6 12-21l5-2q0 15-9 26z" fill="#2a2020"/><circle cx="91" cy="66" r="1.800" fill="#1a1212"/><path d="M34 80q12-7 26 0v13q-13 5-26 0z" fill="#c2321f"/>`;
+  // 얼굴: 영웅마다 눈·눈썹·입이 다르다. 전투에서는 외칠 때(ms), 다쳤을 때(mh), 이겼을 때(mj) 표정이 바뀐다
+  const K = '#22181a', ln = (d, w = 2.600, c = K) => `<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const eye = (x, rx, ry, c, y = 47) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${K}"/>${c ? `<ellipse cx="${x}" cy="${y + ry * .3}" rx="${rx * .72}" ry="${ry * .58}" fill="${c}"/>` : ''}<circle cx="${x + rx * .32}" cy="${y - ry * .4}" r="${rx * .36}" fill="#fff"/>`;
+  const eyes = (rx, ry, c, y) => eye(43, rx, ry, c, y) + eye(61, rx, ry, c, y);
+  const blush = (o = .45, c = '#f08a6c') => `<circle cx="35.500" cy="54" r="4" fill="${c}" opacity="${o}"/><circle cx="67.500" cy="54" r="3.500" fill="${c}" opacity="${o}"/>`;
+  const FACE = {
+    // 돌쇠: 이를 다 드러내고 웃는 순박한 얼굴
+    dol: { e: eyes(2.700, 3.300), b: ln('M36 40.500q6-3.500 11 0M57 40.500q6-3.500 11 0', 4.200, '#2b1d1a'), m: '<path d="M42 53.500h19q-1 9-9.500 9t-9.500-9z" fill="#7a2a22"/><path d="M43 53.500h17l-.5 3.500h-16z" fill="#fff"/>' + blush(.6) },
+    // 바람: 한쪽 눈썹을 올린 건방진 웃음
+    baram: { e: eyes(3.200, 3.600) + '<path d="M38.500 46.500q4.500-3.500 9 0v-4h-9z" fill="#f6cfa6"/>' + ln('M39 46q4-2 8.500 0', 2.200), b: ln('M37 43l9 .5M56 38.500q6-3.500 11 1', 2.800, '#3a2a24'), m: ln('M45 57q8 2.500 14-4.500', 2.800, '#8a3f30') + ln('M59 52l2 1.500', 2, '#8a3f30') },
+    // 초롱: 눈이 동그란 호기심쟁이
+    cho: { e: eyes(4.400, 5.800, '#8a5220', 47.500), b: ln('M39 38.500q4-2 7-.5M58 38q4-1.500 7 .5', 2, '#251a1f'), m: '<path d="M47 55.500h10q0 6.500-5 6.500t-5-6.500z" fill="#a33a30"/><path d="M49 60q3-2.500 6 0-3 3.500-6 0z" fill="#ff9a8a"/>' + blush(.75, '#ff7f6a') },
+    // 무소: 흉터가 있는 근엄한 얼굴
+    muso: { e: eyes(3, 2.600, 0, 48), b: ln('M36.500 43l10.500 1.500M57.500 44.500 68 43', 4, '#222'), m: ln('M46 58h12', 3, '#7a3f30') + ln('M65 49l3.500 9M64.500 54.500l5-1.500', 1.600, '#b0604a') + ln('M47 62.500h9', 1.400, '#dfa57a') },
+    // 마루: 송곳니를 드러낸 사나운 웃음
+    maru: { e: eyes(3.200, 3.400, '#e8a02c', 48) + ln('M37.500 45.500l10 1.500M66.500 45.500l-10 1.500', 2.200), b: ln('M35.500 39.500 47 44M68.500 39.500 57 44', 3.600, '#2a1d16'), m: '<path d="M41 54q11 4 21-1-1 9.500-10.500 9.500T41 54z" fill="#6b1f1c"/><path d="m44 55 2.500 5 2.500-4.200zm10 .8 2.500 4.200 2.500-5.800z" fill="#fff"/>' + ln('M31 51l6 1M31 56l6-.5M73 50l-5 1.500M73 55l-5 0', 1.800, '#a8622a') },
+    // 솔개: 한쪽 눈을 감고 겨누는 얼굴
+    sol: { e: ln('M37.500 48.500q5-3 9.500 0', 3) + eye(61, 3.200, 3.400, '#6a7f3a', 48) + ln('M56 45h10', 2.400), b: ln('M36.500 44l9 1M56 41.500l11-1', 3, '#1f1a18'), m: ln('M48 57.500q4-1.500 8 .5', 2.600, '#7a3f30') + '<path d="M40 59q11 9 24-2-3 8-13 8-7 0-11-6z" fill="#1f1a18" opacity=".22"/>' },
+    // 연두: 눈웃음 짓는 다정한 얼굴
+    yeon: { e: ln('M38 48.500q5-6 10 0M56 48.500q5-6 10 0', 3), b: ln('M39 40.500q4-2.500 8-.5M58 40q4-2 8 .5', 2, '#4a2c22'), m: ln('M46.500 55q5.500 5 11 0', 2.600, '#b0503f') + blush(.8, '#ff8f7a') },
+    // 단야: 불꽃 같은 눈의 당찬 얼굴
+    dan: { e: eyes(3.600, 4.400, '#d8401f') + ln('M37 43.500q6-3 11 1.500M67 43.500q-6-3-11 1.500M37 43.500l-2.500-1.500M67 43.500l2.500-1.500', 2.400), b: ln('M36 37.500l11 3.500M68 37.500 57 41', 3, '#1d1414'), m: '<path d="M46 55q8 2.500 13-2-1 7-7 7-5 0-6-5z" fill="#8e2a24"/><path d="M47.500 55.500q6 1.200 10.500-1.200l-.6 2q-4.400 1.700-9.400.7z" fill="#fff"/>' + blush(.35) },
+    // 서리: 반쯤 감은 얼음빛 눈의 무표정
+    seori: { e: eyes(3.900, 4.200, '#6cc4ee', 48) + '<path d="M38 47.500h10v-5H38zM56 47.500h10v-5H56z" fill="#f6cfa6"/>' + ln('M37.500 47h10.500M55.500 47h10.500M37.500 47l-2 1.500M66 47l2 1.500', 2.200), b: ln('M38 41h8M58 41h8', 1.800, '#b4c2d2'), m: ln('M49 57.500h6', 2.200, '#a55f5a') },
+    // 하늬: 속눈썹이 긴 도도한 얼굴
+    hani: { e: eyes(3.900, 5, '#9a55e8') + ln('M37.500 44.500q5.500-4 10.500 0M66.500 44.500q-5.500-4-10.500 0M37.500 44.500l-3.500-2M38.500 42.500l-2.500-3M66.500 44.500l3.500-2M65.500 42.500l2.500-3', 2.100), b: ln('M39 37.500q4-2.500 8-.5M57 37q4-2 8 .5', 1.800, '#2c1a3a'), m: '<path d="M47.500 56q2.500-2 4.500-.6 2-1.400 4.500.6-4.500 5-9 0z" fill="#d8304a"/><circle cx="62" cy="57.500" r="1.200" fill="#22181a"/>' + blush(.4, '#ff7fa0') },
+    // 한별: 한쪽 눈을 찡긋하는 활짝 웃는 얼굴
+    byeol: { e: eye(43, 3.900, 4.900, '#2f8f6c') + ln('M56 48.500q5-5.500 10 0', 3), b: ln('M38 40q4-2 8 0M58 41q4-2.500 8 0', 2.200, '#3a231c'), m: '<path d="M43 53.500q9 3 17-1-.5 10-8 10-8 0-9-9z" fill="#9a3028"/><path d="M47 60q4.500-3.500 9.500-.5-4.500 5-9.500.5z" fill="#ff9a8a"/>' + blush(.7) },
+    // 바우: 수염 위로 부릅뜬 고집스러운 얼굴
+    bau: { e: '<ellipse cx="43" cy="48" rx="4" ry="3.700" fill="#fff"/><ellipse cx="61" cy="48" rx="4" ry="3.700" fill="#fff"/><circle cx="44" cy="48" r="2.200" fill="#22181a"/><circle cx="60" cy="48" r="2.200" fill="#22181a"/>', b: ln('M35.500 42.500l11.500 1.500M68.500 42.500 57 44', 5, '#241a16') + ln('M50.500 43v3m3-3v3', 1.400, '#c98a60'), m: '<path d="M41 57.500q11-6 22 0-5 3-11 1.200-6 1.800-11-1.200z" fill="#3a2a22"/>' + ln('M47 63.500q5-3 10 0', 2.600, '#f0b592') },
+  };
+  // 웃는 얼굴도 성격대로: 활짝, 싱긋, 씩, 도도하게
+  const up = (w = 3.200, c) => ln('M37.500 48.500q5.500-7 10.500 0M56 48.500q5.500-7 10.500 0', w, c), grin = '<path d="M42.500 53h19q-1 10-9.500 10t-9.500-10z" fill="#8e2a24"/><path d="M47 60.500q5-3.500 10 0-5 4.500-10 0z" fill="#ff9a8a"/>', J = (k, x) => FACE[k].j = x;
+  J('dol', up(3.600) + FACE.dol.b + FACE.dol.m);
+  J('baram', eyes(3.200, 3.600) + FACE.baram.b + '<path d="M44 55q9 3 17-3-1 9-9 9-6 0-8-6z" fill="#8a3f30"/><path d="M45.500 55.500q8 2 14.500-2l-.8 2.800q-6 3-12.500 1.700z" fill="#fff"/>');
+  J('cho', eyes(4.600, 6, '#8a5220', 47.500) + '<circle cx="41" cy="50" r="1.300" fill="#fff"/><circle cx="59" cy="50" r="1.300" fill="#fff"/>' + FACE.cho.b + grin + blush(.9, '#ff7f6a'));
+  J('muso', FACE.muso.e + FACE.muso.b + ln('M45 57q7 4 14 0', 3, '#7a3f30') + ln('M65 49l3.500 9M64.500 54.500l5-1.500', 1.600, '#b0604a'));
+  J('maru', up(3.400) + FACE.maru.b + FACE.maru.m);
+  J('sol', FACE.sol.e + FACE.sol.b + ln('M46 57q7 3.500 13-2.500', 2.800, '#7a3f30') + '<path d="M40 59q11 9 24-2-3 8-13 8-7 0-11-6z" fill="#1f1a18" opacity=".22"/>');
+  J('yeon', up() + FACE.yeon.b + '<path d="M46 54.500h12q-.5 7-6 7t-6-7z" fill="#a33a30"/>' + blush(.95, '#ff8f7a'));
+  J('dan', FACE.dan.e + FACE.dan.b + '<path d="M42.500 53q10 3 19-1-1 11-9.500 11t-9.500-10z" fill="#8e2a24"/><path d="M43 53.200q10 2.600 18-.8l-.5 3q-8.500 3-17 1z" fill="#fff"/>' + blush(.5));
+  J('seori', FACE.seori.e + FACE.seori.b + ln('M48 56.500q4 2.800 8 0', 2.200, '#a55f5a') + blush(.5, '#ff9fae'));
+  J('hani', up(2.800) + ln('M37.500 48.500l-3.500 1M38.500 46l-3-1.500M66.500 48.500l3.500 1M65.500 46l3-1.500', 2) + FACE.hani.b + '<path d="M46 55q6 2 12 0-1 6-6 6t-6-6z" fill="#d8304a"/><circle cx="62.500" cy="57.500" r="1.200" fill="#22181a"/>' + blush(.6, '#ff7fa0'));
+  J('byeol', up() + FACE.byeol.b + FACE.byeol.m);
+  J('bau', up(3) + FACE.bau.b + '<path d="M41 57.500q11-6 22 0-5 3-11 1.200-6 1.800-11-1.200z" fill="#3a2a22"/><path d="M45.500 61q6.500 2 13 0-1 6-6.500 6t-6.500-6z" fill="#8e2a24"/><path d="M46 61.200q6 1.600 12 0l-.5 2q-5.500 1.200-11 0z" fill="#fff"/>');
+  const MOOD = f => `<g class="m0">${f.e}${f.b}${f.m}</g><g class="ms" display="none">${f.e}${ln('M35.500 38.500 47 43M68.500 38.500 57 43', 3.600)}<ellipse cx="52" cy="58.500" rx="6.500" ry="6" fill="#6b1f1c"/><path d="M47 55.500q5-2.500 10 0l-.8 1.500h-8.400z" fill="#fff"/><path d="M48 62q4-3 8 0-4 3.500-8 0z" fill="#ff8a7a"/></g>`
+    + `<g class="mh" display="none">${ln('M38 43.500l8.500 4-8.500 4M66 43.500l-8.500 4 8.500 4', 3)}${ln('M44 60.500q3-4 5.500-1t5.500-.5 5 .5', 2.600, '#7a2a22')}<path d="M70 38q5 6.500 0 9-5-2.500 0-9z" fill="#8fdcff"/></g>`
+    + `<g class="mj" display="none">${f.j}</g>`;
   function body(o) {
     const sk = o.skin || '#f6cfa6', dk = o.skin2 || '#dfa57a', foe = !!o.skin;
     const legs = o.horse ? '' : `<path d="M35 98h11v16H33zM51 98h11l2 16H51z" fill="#2d2624"/>`;
     const g = `${o.bk || ''}${legs}<path d="M33 64q15-7 30 0l8 36q-23 9-46 0z" fill="${o.c}"/><path d="M52 61q7 0 11 3l8 36q-9 4-17 4z" fill="#000" opacity=".17"/><path d="m40 62 8 13 8-13" fill="none" stroke="${o.t}" stroke-width="5"/><path d="M29 83q19 7 38 0l1 6q-20 7-40 0z" fill="${o.t}"/><path d="M34 68 24 86" stroke="${o.c}" stroke-width="11" stroke-linecap="round"/><circle cx="23" cy="88" r="5" fill="${sk}"/>`
       + `<ellipse cx="48" cy="42" rx="24" ry="23" fill="${sk}"/><path d="M66 26q12 22-6 36-10 5-19 1 27-4 25-37" fill="${dk}" opacity=".55"/>`
       + (foe ? '' : `<path d="M24 42q-2-27 24-27t24 27q-5-3-8-10-16 5-30 0-3 7-10 10" fill="${o.hair}"/>`)
-      + `<ellipse cx="44" cy="46" rx="3" ry="4.200" fill="#22181a"/><ellipse cx="61" cy="46" rx="3" ry="4.200" fill="#22181a"/><circle cx="45" cy="44.500" r="1.200" fill="#fff"/><circle cx="62" cy="44.500" r="1.200" fill="#fff"/>`
-      + (foe ? `<path d="m37 37 11 4m20-4-10 4" stroke="#22181a" stroke-width="3.500" stroke-linecap="round"/><path d="M43 55q10 6 19 0z" fill="#5b1d1d"/><path d="m46 55 2-6 3 6zm9 0 2-6 3 6z" fill="#fff"/>` : `<path d="M49 55q4 3 8 0" stroke="#a5553f" stroke-width="2.500" fill="none" stroke-linecap="round"/><circle cx="38" cy="53" r="4" fill="#f08a6c" opacity=".45"/><circle cx="66" cy="53" r="3.500" fill="#f08a6c" opacity=".45"/>`)
-      + (o.hatb || '') + (o.horn || hats[o.hat] || '') + (o.x || '') + (wpn[o.w] || '') + `<path d="M62 70 74 82" stroke="${o.c}" stroke-width="10" stroke-linecap="round"/><circle cx="75" cy="83" r="5.500" fill="${sk}"/>${o.ft || ''}`;
+      + (foe ? `<ellipse cx="44" cy="46" rx="3" ry="4.200" fill="#22181a"/><ellipse cx="61" cy="46" rx="3" ry="4.200" fill="#22181a"/><circle cx="45" cy="44.500" r="1.200" fill="#fff"/><circle cx="62" cy="44.500" r="1.200" fill="#fff"/><path d="m37 37 11 4m20-4-10 4" stroke="#22181a" stroke-width="3.500" stroke-linecap="round"/><path d="M43 55q10 6 19 0z" fill="#5b1d1d"/><path d="m46 55 2-6 3 6zm9 0 2-6 3 6z" fill="#fff"/>` : '')
+      + (o.hatb || '') + (o.horn || hats[o.hat] || '') + (o.f ? MOOD(o.f) : '') + (o.x || '') + (wpn[o.w] || '') + `<path d="M62 70 74 82" stroke="${o.c}" stroke-width="10" stroke-linecap="round"/><circle cx="75" cy="83" r="5.500" fill="${sk}"/>${o.ft || ''}`;
     return o.horse ? horse(o.horse) + `<g transform="translate(9 -9) scale(.86)">${g}</g>` : g;
   }
   const F = {
@@ -89,6 +136,7 @@ const ART = (() => {
     { c: '#7a1430', t: '#ffd36b', skin: ['#d2503f', '#8f2a24'], w: 'mace', bk: cape('#3a1d66', '#24104a'), hatb: '<path d="m20 36-4-26 15 11L48-3l17 24 15-11-4 26q-28-14-56 0" fill="#f6c93c"/><path d="m48-3 17 24 15-11-4 26q-12-6-28-7z" fill="#c08a1c"/><circle cx="48" cy="22" r="5.500" fill="#5cc8ff"/><circle cx="28" cy="27" r="3" fill="#e2452b"/><circle cx="68" cy="27" r="3" fill="#e2452b"/>', horn: HORN, x: '<path d="M28 52q2 26 24 30 20-4 20-32-6 10-12 9-8-5-14 0-10 0-18-7" fill="#2b1420"/><path d="M45 61q7 5 14 0z" fill="#fff"/>' },
     { c: '#20242e', t: '#7fe0c8', skin: ['#b7c9c6', '#7f9693'], w: 'oar', horse: '#2a3038', bk: cape('#14171e', '#090b10'), hatb: '<path d="M-2 42 48-4l50 46q-50 18-100 0" fill="#4a4336"/><path d="m48-4 50 46q-24 8.500-50 9z" fill="#2c281f"/><path d="M14 29q34 13 68 0M29 15q19 8 38 0" stroke="#766b54" stroke-width="2.500" fill="none"/>', horn: '', x: '<ellipse cx="44" cy="50" rx="5.500" ry="5" fill="#0e1218"/><ellipse cx="61" cy="50" rx="5.500" ry="5" fill="#0e1218"/><circle cx="44.500" cy="50" r="2.500" fill="#7fffd9"/><circle cx="61.500" cy="50" r="2.500" fill="#7fffd9"/><path d="M36 61q0 20 14 30 16-8 18-30-15 8-32 0" fill="#e4ebe8"/><path d="M54 64q-2 14-4 27 16-8 18-30-6 3-14 3" fill="#aebdb9"/>' },
     { c: '#3f8fb5', t: '#ffe08a', skin: ['#8fd6c4', '#4d9c90'], w: 'orb', horse: '#e6ecff', bk: '<path d="M30 70Q-14 74 2 108q14 16 40 8Q8 108 34 88z" fill="#5fb8a8"/><path d="M2 100q8 18 40 16-26-4-24-20z" fill="#3a8a80"/><path d="M66 64q36 8 32 40-6 10-20 12 12-26-14-36z" fill="#4d9c90"/><g fill="#fff"><circle cx="8" cy="110" r="10"/><circle cx="22" cy="113" r="9"/><circle cx="88" cy="112" r="11"/><circle cx="74" cy="114" r="8"/></g>', hatb: '<path d="M22 44q-4-34 26-34t26 34q-7-9-12-20-3 9-8 12-3-8-7-12-4 9-9 12-4-3-6-9-4 9-10 17" fill="#2c6fa0"/><path d="M31 20Q17 12 18-6m1 12L8 0m59 20q14-8 13-26m-1 12L90 0" stroke="#ffe9b0" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="48" cy="25" r="5" fill="#ffe08a"/>', horn: '', x: '<path d="M39 56Q22 54 16 70m50-14q18-2 24 14" stroke="#ffe9b0" stroke-width="3.500" fill="none" stroke-linecap="round"/><path d="M34 66h26M36 76h26" stroke="#ffe08a" stroke-width="2.500" opacity=".7"/>' }];
+  for (const k in FACE) L[k].f = FACE[k];
   const svg = (o, crop) => `<svg viewBox="${crop ? '14 -3 70 70' : '-4 -6 112 124'}" aria-hidden="true">${body(o)}</svg>`;
   // 각성 단계별 차림: 1 망토, 2 어깨 갑옷, 3 날개와 후광. 앞 단계의 것도 함께 입는다. 색을 안 봐도 윤곽으로 구분되게 한다
   const TIER = [null, ['#ff5a34', '#ffc65c'], ['#2f9be8', '#b8f1ff'], ['#9a55e8', '#f3d2ff']];
