@@ -22,6 +22,9 @@ const G = (() => {
     // from: 공개 시각. 그 전에는 영입에 나오지 않고 그림자로만 예고된다. 공개 뒤 3일은 같은 등급의 절반이 이 영웅이다
     byeol: { n: '한별', r: 'SR',  c: 'cav', hp: 590, atk: 56.5, iv: 1.2, p: 1.082, from: Date.parse('2026-12-25T00:00+09:00'), u: { k: 'rally', n: '새벽 깃발', m: .35, d: '깃발을 올려 6초 동안 아군 모두의 공격력을 35% 높입니다.' } },
     bau:   { n: '바우', r: 'R',   c: 'inf', hp: 745, atk: 46, iv: 1.5, p: 1.032, from: Date.parse('2026-12-28T00:00+09:00'), u: { k: 'taunt', n: '징 울리기', m: 5, d: '징을 쳐서 5초 동안 적의 눈길을 모두 끕니다. 그동안 받는 피해가 45% 줄어듭니다.' } },
+    noeul: { n: '노을', r: 'SSR', c: 'arc', hp: 625, atk: 64.5, iv: 1.3, p: 1.175, from: Date.parse('2026-12-31T00:00+09:00'), u: { k: 'dusk', n: '해질녘 가락', m: 1.4, d: '비파를 울려 모든 적을 때리고 5초 동안 느리게 만듭니다. 느려진 적은 광폭해지지 못합니다.' }, evo: { n: '밤을 부르는 가락', d: '필살기에 맞은 적은 느려진 동안 공격력도 20% 줄어듭니다.' } },
+    geum:  { n: '그믐', r: 'R',   c: 'cav', hp: 360, atk: 35.5, iv: 1.15, p: 1.518, from: Date.parse('2027-01-03T00:00+09:00'), u: { k: 'steal', n: '기력 훔치기', m: 2.5, d: '기력이 가장 많은 적을 베고, 그 기력의 절반 이상을 빼앗아 아군에게 나눠 줍니다. 대장에게서는 거의 다 빼앗습니다.' } },
+    nuri:  { n: '누리', r: 'SSR', c: 'inf', hp: 680, atk: 53, iv: 1.35, p: 1.267, from: Date.parse('2027-01-06T00:00+09:00'), u: { k: 'dawn', n: '해돋이', m: 2.6, d: '앞줄의 적 모두를 월도로 베고, 자신에게 보호막을 두릅니다.' }, evo: { n: '한낮의 해돋이', d: '보호막을 아군 모두에게 나눠 줍니다.' } },
   };
   const DAY = 864e5, UP_MS = 3 * DAY;
   const released = (id, now = Date.now()) => !(HEROES[id].from > now);
@@ -46,6 +49,9 @@ const G = (() => {
     cho: { k: 'flame', b: ['불씨 화살', '맞은 적이 3초 동안 조금씩 불탑니다.'], n: '부채질', v: .16, d: v => `불타는 적에게 주는 피해 +${v}%` },
     byeol: { k: 'flag', b: ['깃대 휘두르기', '적을 때리고, 아군 하나의 기력을 조금 채웁니다.'], n: '새벽 북소리', v: .05, d: v => `한별이 서 있으면 팀 전체 공격 +${v}%` },
     bau: { k: 'gong', b: ['징 울림', '징 소리로 앞줄의 적을 모두 때립니다.'], n: '되갚기', v: .1, d: v => `받은 피해의 ${v}%를 되돌려줍니다` },
+    noeul: { k: 'string', b: ['비파 소리', '적 둘을 울려 때리고, 2초 동안 조금 느리게 만듭니다.'], n: '긴 그림자', v: .04, d: v => `느려진 적에게 팀 전체가 주는 피해 +${v}%` },
+    geum: { k: 'pinch', b: ['슬쩍 베기', '적을 베면서 기력을 조금 훔쳐 자기 것으로 만듭니다.'], n: '빈 주머니', v: .12, d: v => `기력이 절반이 안 되는 적에게 주는 피해 +${v}%, 대장에게는 언제나 그 세 배` },
+    nuri: { k: 'glaive', b: ['월도 춤', '세 번째 공격마다 크게 내려쳐 두 배 가까운 피해를 줍니다.'], n: '다시 뜨는 해', v: .25, d: v => `쓰러지면 싸움마다 한 번, 체력 ${v}%로 다시 일어납니다` },
   };
   // 특성 단계: [조건 이름, 달성했는지]
   const PSTEP = [['10레벨', (S, id) => lvOf(S, id) >= 10], ['별 2개', (S, id) => S.h[id].star >= 2], ['별 4개', (S, id) => S.h[id].star >= 4], ['각성 1', (S, id) => (S.h[id].aw || 0) >= 1], ['각성 6', (S, id) => (S.h[id].aw || 0) >= 6]], PMUL = [0, 1, 1.25, 1.5, 1.8, 2.1];
@@ -64,6 +70,9 @@ const G = (() => {
     hani: ['포격수', '모든 적에게 한꺼번에 피해를 줍니다.', '적이 많을 때, 앞뒤를 가리지 않고 때릴 때 좋습니다.'],
     byeol: ['응원단장', '깃발을 올려 팀 전체의 공격력을 높입니다.', '공격력이 높은 영웅이 많을수록 좋습니다.'],
     bau: ['방패막이', '적의 눈길을 모두 끌어 혼자 맞아 줍니다.', '뒷줄을 노리는 돌격대에게 좋습니다.'],
+    noeul: ['악사', '비파 가락으로 모든 적을 느리게 만듭니다.', '광폭한 적이나 숫자가 많은 적에게 좋습니다.'],
+    geum: ['기력 도둑', '적의 기력을 빼앗아 아군에게 나눠 줍니다.', '필살기가 무서운 대장과 싸울 때 좋습니다.'],
+    nuri: ['불사신', '쓰러져도 한 번 다시 일어납니다.', '오래 버텨야 하는 앞줄에 좋습니다.'],
   };
   const FOES = {
     inf: { n: '방망이 도깨비', c: 'inf', hp: 560, atk: 40, iv: 1.5, u: { k: 'stun', n: '방망이질', m: 2 } },
@@ -351,7 +360,7 @@ const G = (() => {
   // 전투: step(dt)이 그 사이 일어난 일(ev)을 돌려준다
   function battle(A, B, seed, auto = true, hunt = false, M = null) {
     const R = rng(seed), us = [];                                      // M: 백귀야행에서 고른 카드 {이름: 장수}. 없으면 평소 전투와 똑같다
-    const add = (d, side, slot) => us.push({ i: us.length, d, side, slot, row: slot < 2 ? 0 : 1, c: d.c, max: d.hp, hp: d.hp0 ?? d.hp, atk: d.atk, cd: .4 + R() * d.iv, rage: (d.tier > 2 && !d.run ? T.rage0 : 0) + (d.gx?.rage || 0) * 100, ch: 0, vul: 0, stun: 0, sh: 0, up: 0, upT: 0, tT: 0, bn: 0, bnT: 0, bnA: 0, dmg: 0 });
+    const add = (d, side, slot) => us.push({ i: us.length, d, side, slot, row: slot < 2 ? 0 : 1, c: d.c, max: d.hp, hp: d.hp0 ?? d.hp, atk: d.atk, cd: .4 + R() * d.iv, rage: (d.tier > 2 && !d.run ? T.rage0 : 0) + (d.gx?.rage || 0) * 100, ch: 0, vul: 0, stun: 0, sh: 0, up: 0, upT: 0, tT: 0, bn: 0, bnT: 0, bnA: 0, dmg: 0, slT: 0, sl: 0, wk: 0 });
     A.forEach((d, i) => d && add(d, 0, i)); B.forEach((d, i) => d && add(d, 1, i));
     const o = { us, t: 0, over: false, win: false, auto }, by = {}; let fx = '';
     for (const u of us) if (!u.side && u.d.pv) by[u.d.id] = u;            // 특성이 켜진 영웅. 같은 영웅은 한 명뿐이다
@@ -364,21 +373,23 @@ const G = (() => {
     const lure = (e, b) => us.find(u => u.side === e && u.hp > 0 && u.tT > 0) || b;      // 도발 중인 상대가 있으면 그쪽을 친다
     const down = b => {                                                // 체력이 다한 뒤 처리: 마지막 불꽃, 복수, 번지는 불
       if (M?.last && !b.side && !o.saved) { o.saved = 1; b.hp = 1; b.sh = b.max * .35; ev.push({ k: 'save', b: b.i }); return; }
+      if (b.d.id === 'nuri' && b.d.pv && !b.side && !b.rise) { b.rise = 1; b.hp = b.max * b.d.pv; b.stun = 0; b.bnT = 0; ev.push({ k: 'rise', b: b.i }); return; }
       b.hp = 0; ev.push({ k: 'die', b: b.i }); if (!M) return;
       if (M.venge && !b.side) live(0).forEach(u => { u.rv = (u.rv || 0) + .5; ev.push({ k: 'rally', b: u.i }); });
       if (M.spread && b.side && b.bnT > 0) live(1).filter(u => !(u.bnT > 0)).forEach(u => { u.bn = b.bn; u.bnT = 4; u.by = b.by; ev.push({ k: 'fire', b: u.i }); });
     };
+    const slow = (b, v, t) => { v *= b.d.boss ? .6 : 1; if (!(b.slT > 0)) b.sl = b.wk = 0; b.sl = Math.max(b.sl, v); b.slT = Math.max(b.slT, t); };
     const lose = (u, v) => { const s = Math.min(u.sh, v); u.sh -= s; u.hp -= v - s; if (u.hp <= 0) down(u); };
     function hit(a, b, m, ult) {
       if (!b || b.hp <= 0) return 0;
       const my = M && !a.side; if (M?.mist && !b.side && !ult && R() < .18 * M.mist) { ev.push({ k: 'miss', b: b.i }); return 0; }
       const adv = BEATS[a.c] === b.c ? 1 : BEATS[b.c] === a.c ? -1 : 0, crit = R() < .12 + (a.d.gx?.crit || 0) + (my && M.eye ? .2 * M.eye : 0);
-      let v = a.atk * m * (adv > 0 ? ADV + (a.d.gx?.adv || 0) : adv < 0 ? DIS : 1) * (.92 + R() * .16) * (crit ? my && M.vital ? 2.8 : 1.5 : 1) * (a.d.fury && o.t >= T.fury ? 2 : 1) * (a.upT > 0 ? 1 + a.up : 1), wall = b.d.wall && b.row === 0 && ult !== 2;
+      let v = a.atk * m * (adv > 0 ? ADV + (a.d.gx?.adv || 0) : adv < 0 ? DIS : 1) * (.92 + R() * .16) * (crit ? my && M.vital ? 2.8 : 1.5 : 1) * (a.d.fury && o.t >= T.fury && !(a.slT > 0) ? 2 : 1) * (a.slT > 0 && a.wk ? .8 : 1) * (a.upT > 0 ? 1 + a.up : 1), wall = b.d.wall && b.row === 0 && ult !== 2;
       if (wall) v *= .4; if (b.tT > 0) v *= .55; if (b.d.shade && o.t < T.shade) v *= .35; if (b.vul > 0) v *= T.vul; if (b.d.gx?.guard) v *= 1 - b.d.gx.guard; if (hunt && a.side) v *= T.huntUp ** (o.t / 10);
       if (my) v *= (M.blood && a.hp < a.max / 2 ? 2 : 1) * (1 + (a.rv || 0)) * (M.first && o.t < 6 ? 1.5 : 1) * (M.ember && b.bnT > 0 ? 1.6 : 1) * (M.spirit && ult ? 1 + .5 * M.spirit : 1) * (M.giant && b.d.boss ? 1.8 : 1);
       if (!a.side) {
-        const p = a.d.pv, id = a.d.id; v *= 1 + up('byeol');
-        if (p) { if (id === 'dan') v *= 1 + p * (1 - a.hp / a.max); else if (id === 'hani') v *= 1 + p * live(1).length; else if (id === 'cho') { if (b.bnT > 0) v *= 1 + p; } else if (id === 'sol' && !ult) { a.tn = a.tg === b.i ? Math.min(5, a.tn + 1) : 0; a.tg = b.i; v *= 1 + p * a.tn; } }
+        const p = a.d.pv, id = a.d.id; v *= 1 + up('byeol'); if (b.slT > 0) v *= 1 + up('noeul');
+        if (p) { if (id === 'dan') v *= 1 + p * (1 - a.hp / a.max); else if (id === 'hani') v *= 1 + p * live(1).length; else if (id === 'geum') { if (b.d.boss) v *= 1 + 3 * p; else if (b.rage < 50) v *= 1 + p; } else if (id === 'cho') { if (b.bnT > 0) v *= 1 + p; } else if (id === 'sol' && !ult) { a.tn = a.tg === b.i ? Math.min(5, a.tn + 1) : 0; a.tg = b.i; v *= 1 + p * a.tn; } }
       } else { if (ult && b.d.id === 'dol') v *= 1 - (b.d.pv || 0); if (b.row === 1) v *= 1 - up('muso'); }
       a.dmg += v; const s = Math.min(b.sh, v); b.sh -= s; b.hp -= v - s;
       b.rage = Math.min(100, b.rage + v / b.max * 60);
@@ -411,10 +422,13 @@ const G = (() => {
       else if (k === 'flame') { hit(a, b, .9); if (b && b.hp > 0) { if (!(b.bnT > 0)) { b.bn = 0; ev.push({ k: 'fire', b: b.i, s: 1 }); } b.bn = Math.max(b.bn, a.atk * .13); b.bnT = Math.max(b.bnT, 3); b.by = a.i; } }
       else if (k === 'flag') { hit(a, b, 1); const l = live(a.side).filter(u => u !== a); if (l.length) { const w = pick(l); w.rage = Math.min(100, w.rage + 7); } }
       else if (k === 'gong') { const l = row0(); (l.length ? l : live(e).slice(0, 1)).forEach(u => hit(a, u, l.length > 1 ? .52 : .9)); }
+      else if (k === 'string') { const s = live(e).filter(u => u !== b); hit(a, b, .75); if (b && b.hp > 0) slow(b, .15, 2); if (s.length) { const c = pick(s); hit(a, c, .4); if (c.hp > 0) slow(c, .15, 2); } }
+      else if (k === 'pinch') { hit(a, b, 1); if (b && b.hp > 0) { const q = Math.min(b.d.boss ? 9 : 4, b.rage); b.rage -= q; a.rage = Math.min(100, a.rage + q); } }
+      else if (k === 'glaive') { a.n3 = (a.n3 || 0) + 1; if (a.n3 % 3) hit(a, b, .85); else { fx = 'glaive3'; hit(a, b, 1.9); } }
       fx = '';
     }
     // 대장은 기력이 차면 잠깐 큰 기술을 모은다. 그 사이 직접 누른 공격 필살기가 닿으면 기술이 끊기고 빈틈이 생긴다
-    const CUTS = { nuke: 1, snipe: 1, drain: 1, stun: 1, row: 1, all: 1 };
+    const CUTS = { nuke: 1, snipe: 1, drain: 1, stun: 1, row: 1, all: 1, dusk: 1, steal: 1, dawn: 1 };
     function ult(a, man, again) {
       const u = a.d.u, evo = !a.side && a.d.evo && a.d.tier > 2 && !a.d.run, m = u.m * (a.d.tier > 1 && !a.d.run ? 1 + T.ultUp : 1), e = 1 - a.side, l = live(e); if (!l.length) return;
       if (!again) a.rage = 0; ev.push({ k: 'ult', a: a.i, n: again ? '메아리!' : evo ? a.d.evo.n : u.n });
@@ -427,6 +441,9 @@ const G = (() => {
       else if (u.k === 'drain') { const v = hit(a, cut || lure(e, pick(front(e))), m, 1); a.hp = Math.min(a.max, a.hp + v / 2); ev.push({ k: 'heal', b: a.i, v: v / 2 }); }
       else if (u.k === 'heal') live(a.side).forEach(b => { const v = Math.min(b.max - b.hp, a.atk * m); b.hp += v; ev.push({ k: 'heal', b: b.i, v }); });
       else if (u.k === 'taunt') { a.tT = m; ev.push({ k: 'taunt', b: a.i }); }
+      else if (u.k === 'dusk') l.forEach(b => { hit(a, b, m, 1); if (b.hp > 0) { slow(b, .3, 5); if (evo) b.wk = 1; ev.push({ k: 'slow', b: b.i }); } });
+      else if (u.k === 'steal') { const b = cut || lure(e, [...l].sort((x, y) => y.rage - x.rage || y.atk - x.atk)[0]), q = b.rage * (b.d.boss ? .9 : .6), w = live(a.side).filter(x => x !== a); hit(a, b, m, 1); if (b.hp > 0) b.rage = Math.max(0, Math.min(b.rage, 100) - q); w.forEach(x => { x.rage = Math.min(100, x.rage + q / w.length); }); ev.push({ k: 'steal', b: b.i, v: q }); }
+      else if (u.k === 'dawn') { front(e).forEach(b => hit(a, b, m, 2)); (evo ? live(a.side) : [a]).forEach(b => { b.sh = Math.max(b.sh, a.max * (b === a ? .2 : .1)); ev.push({ k: 'shield', b: b.i }); }); }
       else if (u.k === 'back') { const k = l.filter(b => b.row === 1); (k.length ? k : l).forEach(b => hit(a, b, m, 1)); }
       else if (u.k === 'tide') l.forEach(b => { hit(a, b, m, 1); b.rage /= 2; });
       else if (u.k === 'drown') [...l].sort((x, y) => x.hp / x.max - y.hp / y.max).slice(0, 2).forEach(b => hit(a, b, m, 1));
@@ -454,12 +471,12 @@ const G = (() => {
       if (o.t >= T.fury && o.t - dt < T.fury && live(1).some(u => u.d.fury)) ev.push({ k: 'fury' });
       for (const a of us) {
         if (a.hp <= 0) continue;
-        if (a.upT > 0) a.upT -= dt; if (a.tT > 0) a.tT -= dt; if (a.vul > 0) a.vul -= dt; if (a.d.gx?.regen) a.hp = Math.min(a.max, a.hp + a.max * a.d.gx.regen * dt);
+        if (a.upT > 0) a.upT -= dt; if (a.tT > 0) a.tT -= dt; if (a.vul > 0) a.vul -= dt; if (a.slT > 0) a.slT -= dt; if (a.d.gx?.regen) a.hp = Math.min(a.max, a.hp + a.max * a.d.gx.regen * dt);
         if (a.bnT > 0) { a.bnT -= dt; a.bnA += a.bn * dt; if (a.bnA >= a.bn * .5) { const v = a.bnA, s = Math.min(a.sh, v); a.bnA = 0; a.sh -= s; a.hp -= v - s; if (a.by !== undefined) us[a.by].dmg += v; ev.push({ k: 'burn', b: a.i, v }); if (a.hp <= 0) { down(a); if (a.hp <= 0) continue; } } }
         if (a.stun > 0) { a.stun = Math.max(0, a.stun - dt); continue; }
         if (a.d.boss) { if (a.ch > 0) { a.ch -= dt; if (a.ch <= 0) { a.ch = 0; ult(a); a.cd = Math.max(a.cd, .5); continue; } } else if (a.rage >= T.chAt) { a.ch = T.chT; ev.push({ k: 'charge', b: a.i }); } }
         else if (a.rage >= 100 && (a.side === 1 || o.auto || a.want)) { const man = a.want; a.want = false; ult(a, man); a.cd = Math.max(a.cd, .5); continue; }
-        a.cd -= dt;
+        a.cd -= a.slT > 0 ? dt * (1 - a.sl) : dt;
         if (a.hp > 0 && a.cd <= 0) {
           a.cd += a.d.iv / (!a.side && a.d.pv && (a.d.id === 'baram' && o.t < 6 || a.d.id === 'maru' && a.hp < a.max / 2) ? 1 + a.d.pv : 1); a.rage = Math.min(100, a.rage + 17);
           const e = 1 - a.side, back = live(e).filter(u => u.row === 1);
