@@ -85,6 +85,7 @@ function giftNews() {
   if (S.an && !B && $('#dlg').hidden && !G.quest(S)) { delete S.an; save(); const n = G.achs(S).reduce((x, a) => x + a.ready, 0); if (n) return dlg(`<h2>업적이 생겼어요</h2><p style="margin:10px 0">지금까지 이룬 것도 모두 인정됩니다. 받을 수 있는 업적이 ${n}개 있습니다.</p><div class="two"><button class="btn alt" data-a="close">나중에</button><button class="btn" data-a="to-ach">받으러 가기</button></div>`); }
   if (!B && $('#dlg').hidden && G.looksUp(S).length) return lookNews();
   if (!S.landNews && !B && $('#dlg').hidden) { S.landNews = 1; save(); if (S.b.castle >= 8) return dlg(`<h2>영지가 넓어졌어요</h2><p style="margin:6px 0 10px">건물을 <b>30레벨</b>까지 올릴 수 있고, 20, 25, 30레벨에서 모습이 또 바뀝니다. 새 건물 세 채도 지을 수 있습니다.</p><div class="lkg">${Object.keys(G.MAKE).map(i => `<span>${ART.look(i, 12)}<b>${BLD[i].n}</b><small>${MT[i]}${josa(MT[i])} 모아 줌<br>본성 ${BLD[i].at}레벨</small></span>`).join('')}</div><p class="note">본성 16레벨이 되면 일꾼이 3명으로 늘어납니다. 영지 그림은 옆으로 밀어서 볼 수 있습니다.</p><button class="btn" style="width:100%;margin-top:12px" data-a="to-land">영지 보기</button>`); }
+  if (!S.wallNews && S.stage >= G.TOWER_AT && !B && $('#dlg').hidden) { S.wallNews = 1; save(); if (Wl.news()) return; }
   if (!S.gearNews && !B && $('#dlg').hidden) { S.gearNews = 1; save(); if (topG() >= 4) return dlg(`<h2>더 높은 장비가 생겼어요</h2><p style="margin:6px 0 10px"><b>전설의</b> 위로 세 등급이 더 있습니다. 지금까지처럼 같은 등급의 무기나 갑옷 셋을 합치면 올라갑니다.</p>${gLadder()}<p class="note">대장간이 27레벨이 되면 전설의 장비를 만듭니다.</p><div class="two"><button class="btn alt" data-a="close">확인</button><button class="btn" data-a="to-bag">가방 보기</button></div>`); }
   if (!S.capNews && !B && $('#dlg').hidden) { S.capNews = 1; save(); const ov = Object.keys(S.h).filter(i => G.awOver(S, i)); if (S.stage > 10) return dlg(`<h2>등급마다 끝이 달라졌어요</h2>${gradeTable()}${ov.length ? `<p style="margin-top:10px"><b>${ov.map(i => H[i].n).join(', ')}</b>${josa(H[ov[ov.length - 1]].n) === '을' ? '은' : '는'} 이미 한도를 넘겨서 <b>지금 그대로</b> 쓸 수 있습니다. 원할 때 영웅 창에서 되돌리면 넘친 만큼 쓴 혼을 모두 돌려받습니다.</p>` : ''}<button class="btn" style="width:100%;margin-top:14px" data-a="close">확인</button>`); }
   if (!S.kitNews && !B && $('#dlg').hidden) { S.kitNews = 1; save(); if (S.stage > 10) return dlg(`<h2>영웅들이 달라졌어요</h2><div class="news" style="text-align:left"><p><b>기본 공격</b> 영웅마다 때리는 방식이 다릅니다.</p><p><b>특성</b> 10레벨에 열리고 늘 켜져 있습니다. 별을 올리고 각성하면 더 강해집니다. 이미 키운 만큼 바로 적용됩니다.</p><p>그에 맞춰 기본 체력과 공격력을 조금씩 다시 맞췄습니다. 영웅을 누르고 <b>기술</b>을 열어 보세요. 레벨 올리기는 꾹 누르면 계속 올라갑니다.</p></div><div class="two"><button class="btn alt" data-a="close">닫기</button><button class="btn" data-a="to-kit">보러 가기</button></div>`); }
@@ -217,8 +218,8 @@ Object.assign(V, {
     <div class="fbar hf"><p>오늘 <b>${Q.left}번</b> 남음<small>도전마다 장비 1개</small></p><button class="btn go" data-a="h-fight" aria-disabled="${Q.left < 1}">도전하기</button></div>`;
   },
   war() {
-    const open = S.stage >= G.TOWER_AT, seg = `<div class="seg"><button data-a="mode" data-id="stage" aria-pressed="${mode === 'stage'}">단계</button><button data-a="mode" data-id="tower" aria-pressed="${mode === 'tower'}" aria-disabled="${!open}">탑</button><button data-a="mode" data-id="hunt" aria-pressed="${mode === 'hunt'}" aria-disabled="${!open}">토벌${open ? cnt(G.hunt(S, Date.now()).left) : ''}</button><button data-a="mode" data-id="run" aria-pressed="${mode === 'run'}" aria-disabled="${!open}">야행</button><button data-a="mode" data-id="exp" aria-pressed="${mode === 'exp'}">파견${cnt(back(Date.now()).length)}</button></div>`;
-    return seg + (mode === 'exp' ? V.exped() : mode === 'tower' && open ? V.tower() : mode === 'hunt' && open ? V.hunt() : mode === 'run' && open ? V.run() : V.stage());
+    const open = S.stage >= G.TOWER_AT, seg = `<div class="seg"><button data-a="mode" data-id="stage" aria-pressed="${mode === 'stage'}">단계</button><button data-a="mode" data-id="wall" aria-pressed="${mode === 'wall'}" aria-disabled="${!open}">방어</button><button data-a="mode" data-id="tower" aria-pressed="${mode === 'tower'}" aria-disabled="${!open}">탑</button><button data-a="mode" data-id="hunt" aria-pressed="${mode === 'hunt'}" aria-disabled="${!open}">토벌${open ? cnt(G.hunt(S, Date.now()).left) : ''}</button><button data-a="mode" data-id="run" aria-pressed="${mode === 'run'}" aria-disabled="${!open}">야행</button><button data-a="mode" data-id="exp" aria-pressed="${mode === 'exp'}">파견${cnt(back(Date.now()).length)}</button></div>`;
+    return seg + (mode === 'wall' && open ? Wl.view() : mode === 'exp' ? V.exped() : mode === 'tower' && open ? V.tower() : mode === 'hunt' && open ? V.hunt() : mode === 'run' && open ? V.run() : V.stage());
   },
   stage() {
     const st = G.stage(S.stage + 1), k = S.stage % 10, T = G.TRAITS[st.trait], lost = S.lose?.n === st.n ? S.lose.c : 0, all = Object.keys(S.h).sort((a, b) => G.power(S, b) - G.power(S, a)), pc = chance(G.army(S), st.foes, 's' + st.n);
@@ -436,6 +437,7 @@ function finish() {
   ${b.win ? '' : loseTips(st)}<p class="note">입힌 피해</p>${us.map(u => `<div style="display:grid;grid-template-columns:44px 1fr 56px;gap:8px;align-items:center;font-size:15px"><span>${u.d.n}</span><div class="bar"><i style="width:${u.dmg / mx * 100}%"></i></div><b style="text-align:right">${fmt(u.dmg)}</b></div>`).join('')}
   <div class="two">${st.tower && b.win ? '' : `<button class="btn alt" data-a="leave">${b.win ? '돌아가기' : '편성 바꾸기'}</button>`}<button class="btn${st.tower && b.win ? ' wide' : ''}" data-a="${st.tower && b.win ? 'leave' : 'again'}">${b.win ? st.tower ? '다음 층 준비' : '다음 단계' : '다시 도전'}</button></div>`);
 }
+const Wl = WALL({ get S() { return S; }, $, H, CLS, SFX, calm, dlg, close, toast, list, items, mark, rar, acls, josa, ic, fmt, pic, save, battle: b => { B = b; ended = false; }, touch: () => touch(), leave: () => { leave(); tab = 'war'; mode = 'wall'; render(); }, toWall: () => { mode = 'wall'; go('war'); }, gain: w => { S.token += w.token || 0; S.soul += w.soul || 0; } });
 const leave = () => { B = null; $('#war').hidden = true; $('#war').innerHTML = ''; close(); };
 const go = t => { tab = t; held = null; ord = null; render('top'); };
 
@@ -541,7 +543,7 @@ const act = {
   async 'g-all'() { const me = GA; if (me.run) { me.skip = true; me.g.forEach((_, i) => flip(i, true)); return; } me.run = true; gbar(); for (let i = 0; i < me.g.length && GA === me && !me.skip; i++) if (!me.open.has(i)) { await flip(i); await wait(170); } if (GA === me) { me.run = false; gbar(); } },
   snd() { S.snd = S.snd === false; SFX.set(S.snd); if (S.snd) SFX.play('win'); $('#dlg [data-a=snd]').textContent = S.snd ? '소리 켜짐' : '소리 꺼짐'; },
   'b-go'() { if (B) B.hold = 0; },
-  mode(d) { if ((d.id === 'tower' || d.id === 'hunt' || d.id === 'run') && S.stage < G.TOWER_AT) return toast(`${G.TOWER_AT}단계를 돌파하면 열립니다`); mode = d.id; held = null; },
+  mode(d) { if ((d.id === 'tower' || d.id === 'hunt' || d.id === 'run' || d.id === 'wall') && S.stage < G.TOWER_AT) return toast(`${G.TOWER_AT}단계를 돌파하면 열립니다`); mode = d.id; held = null; },
   'tw-auto'() { S.tteam = G.towerTeam(S, G.floor(S.tower + 1)); toast('전투력이 높은 순서로 편성했습니다'); },
   'tw-pick'(d) { S.tteam = pickTeam(S.tteam, d.id, G.floor(S.tower + 1).rule); },
   'tw-fight'() { fight('tower'); },
@@ -594,6 +596,7 @@ const act = {
   reset() { dlg(`<h2>처음부터 다시 할까요?</h2><p style="margin:10px 0">지금까지 키운 성과 영웅이 모두 사라집니다.${cloudOn && C.code ? ` 지금 기록은 코드 <b>${showCode(C.code)}</b>로 클라우드에 남으니, 적어 두면 나중에 되살릴 수 있습니다.` : ' 되돌릴 수 없습니다.'}</p><div class="two"><button class="btn alt" data-a="close">그대로 두기</button><button class="btn" data-a="reset2">모두 지우기</button></div>`); },
   async reset2() { if (C.code) await cloudSave(); C = {}; clash = null; keepC(); S = G.newState(Date.now()); save(); close(); go('land'); },
 };
+Object.assign(act, Wl.act);
 addEventListener('click', e => {
   if (Date.now() - noClick < 60) return;                               // 끌어 놓은 직후의 눌림은 무시
   const t = e.target.closest('[data-tab]'); if (t && t.id !== 'app') return go(t.dataset.tab);
