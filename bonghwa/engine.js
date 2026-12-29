@@ -130,8 +130,11 @@ const G = (() => {
     S.mk ??= {}; for (const k in BLD) S.b[k] ??= 0; S.look ??= {}; S.rg ??= { top: 1, best: {}, day: '', got: 0, clear: 0, team: [] }; S.run ??= null;
     S.soul ??= 0; S.exp ??= {}; S.tower ??= 0; S.tteam ??= []; S.n ??= { back: 0, form: {} }; S.n.hunt ??= 0; S.goals ??= []; S.gi ??= 0; S.ach ??= {};
     // 예전 임무(15단계부터 5단계마다 영입패 1장) 중 받지 않고 지나간 것을 한 번만 돌려준다
-    if (!S.paid) { S.paid = 1; if (S.quest >= 12) { const n = Math.floor((S.stage - 15) / 5) + 1 - (S.quest - 12); if (n > 0) { S.token += n; S.owed = n; } } } S.day ??= { k: '', c: {}, got: [], total: 0 }; return meltAll(S); };
-  const newState = now => ({ v: 1, mk: {}, look: {}, bag: [], rg: { top: 1, best: {}, day: '', got: 0, clear: 0, team: [] }, run: null, hunt: { w: 0, n: 0, best: 0, day: '', t: 0, team: [] }, exp: {}, tower: 0, tteam: [], n: { back: 0, hunt: 0, form: {} }, goals: [], gi: 0, paid: 1, ach: {}, day: { k: '', c: {}, got: [], total: 0 }, res: { food: 200, wood: 260, iron: 120, book: 60 }, token: 2, soul: 0,
+    if (!S.paid) { S.paid = 1; if (S.quest >= 12) { const n = Math.floor((S.stage - 15) / 5) + 1 - (S.quest - 12); if (n > 0) { S.token += n; S.owed = n; } } } S.day ??= { k: '', c: {}, got: [], total: 0 };
+    // 자리를 직접 정하게 되기 전의 편성(자리 구분이 없던 목록)을 한 번만 알맞은 줄에 세운다
+    if (!S.pos) { S.pos = 1; for (const o of [[S.hunt, 'team'], [S, 'tteam'], [S.rg, 'team']]) if (o[0][o[1]].length) o[0][o[1]] = arrange(S, o[0][o[1]]); }
+    return meltAll(S); };
+  const newState = now => ({ v: 1, pos: 1, mk: {}, look: {}, bag: [], rg: { top: 1, best: {}, day: '', got: 0, clear: 0, team: [] }, run: null, hunt: { w: 0, n: 0, best: 0, day: '', t: 0, team: [] }, exp: {}, tower: 0, tteam: [], n: { back: 0, hunt: 0, form: {} }, goals: [], gi: 0, paid: 1, ach: {}, day: { k: '', c: {}, got: [], total: 0 }, res: { food: 200, wood: 260, iron: 120, book: 60 }, token: 2, soul: 0,
     b: { castle: 1, field: 1, lumber: 1, mine: 1, camp: 1, school: 1, smith: 0, altar: 0, inn: 0 }, q: [],
     h: { dol: { lv: 1, star: 0, dup: 0 }, baram: { lv: 1, star: 0, dup: 0 }, cho: { lv: 1, star: 0, dup: 0 } },
     team: ['dol', null, 'cho', 'baram', null], stage: 0, last: now, freeAt: now, pity: 0, pulls: 0, quest: 0, auto: true, spd: 1 });
@@ -279,12 +282,17 @@ const G = (() => {
       reward: { food: Math.round(T.twF * w), book: Math.round(T.twF * .6 * w), soul: T.twS + Math.floor(n / 10), token: n % 5 ? 0 : 2 } };
   }
   const fits = (rule, id) => (!rule.c || HEROES[id].c === rule.c) && (!rule.r || rule.r.includes(HEROES[id].r));
-  const okTeam = (S, rule, t) => t.length > 0 && t.length <= (rule.max || 5) && t.every(id => S.h[id] && fits(rule, id)) && (!rule.one || new Set(t.map(id => HEROES[id].c)).size === t.length);
+  const okTeam = (S, rule, T) => { const t = T.filter(Boolean); return t.length > 0 && t.length <= (rule.max || 5) && t.every(id => S.h[id] && fits(rule, id)) && (!rule.one || new Set(t.map(id => HEROES[id].c)).size === t.length); };
   function towerTeam(S, fl) {                                         // 조건에 맞는 영웅을 전투력 순으로 채운다. 상성은 플레이어가 고민할 몫이라 반영하지 않는다
     const val = id => power(S, id), t = []; for (const id of Object.keys(S.h).filter(id => fits(fl.rule, id)).sort((a, b) => val(b) - val(a))) if (okTeam(S, fl.rule, [...t, id])) t.push(id);
-    return t;
+    return arrange(S, t);
   }
-  const lineup = (S, t) => [...t].sort((a, b) => stat(S, b).hp - stat(S, a).hp);
+  // 알아서 세우기: 앞 두 자리는 보병, 기병, 궁병 순서로 채우고 회복 영웅은 아무리 키웠어도 맨 뒤로 보낸다. 언제나 다섯 칸짜리 배열을 돌려준다
+  const FRONT = { inf: 3, cav: 2, arc: 1 };
+  function arrange(S, t) { const v = id => (HEROES[id].u.k === 'heal' ? 0 : FRONT[HEROES[id].c]) * 1e12 + stat(S, id).hp, l = t.filter(id => id && S.h[id]).sort((a, b) => v(b) - v(a)); return [0, 1, 2, 3, 4].map(i => l[i] || null); }
+  const lineup = (S, t) => t.length === 5 ? t : arrange(S, t);          // 다섯 칸이면 플레이어가 정한 자리 그대로
+  const strong5 = S => Object.keys(S.h).sort((a, b) => power(S, b) - power(S, a)).slice(0, 5);
+  const slots5 = (S, t) => { const ok = t.map(id => id && S.h[id] ? id : null); return !ok.some(Boolean) ? arrange(S, strong5(S)) : ok.length === 5 ? ok : arrange(S, ok); };
   const units = (S, t) => { const f = formOf(t); return t.map(id => { if (!id) return id; const s = stat(S, id), x = gx(S, id); return { ...HEROES[id], id, k: KIT[id].k, pv: pval(id, prank(S, id)), gx: x, iv: HEROES[id].iv / (1 + (x.spd || 0)), tier: tier(S.h[id]), hp: s.hp * (1 + f.hp), atk: s.atk * (1 + f.atk) }; }); };
   const odds = (us, foes, n = 30) => { let w = 0; for (let i = 0; i < n; i++) w += battle(us, foes, i * 7919 + 13).run().win; return w / n; };
   const won = (S, t) => { const n = formOf(t).n; if (n) S.n.form[n] = (S.n.form[n] || 0) + 1; };
@@ -298,7 +306,7 @@ const G = (() => {
     const n = h.n ? Math.max(h.n, S.stage - 6) : Math.max(HUNT_AT, S.stage), bi = h.w % 8, c = ['inf', 'cav', 'arc'][h.w % 3], b = BOSSES[bi], f = FOES[c], base = curve(n) * 1.15, unit = f.hp * base * 2.3 * T.huntHp;
     return { hunt: true, n, bi, c, unit, left: TRY - h.t, best: h.best, end: weekEnd(now), foes: [{ ...f, n: b.n, boss: true, bi, d: b.king ? '모두를 공격합니다.' : b.d, tip: b.tip, king: 0, look: bi, hp: unit * 1e4, atk: f.atk * base * 1.35 * T.huntAtk, u: b.u }] };
   }
-  function huntTeam(S) { const t = S.hunt.team.filter(i => S.h[i]); if (!t.length) for (const id of Object.keys(S.h).sort((a, b) => power(S, b) - power(S, a)).slice(0, 5)) t.push(id); return S.hunt.team = t; }
+  const huntTeam = S => S.hunt.team = slots5(S, S.hunt.team);
   function huntGo(S, now) { const H = hunt(S, now); if (S.stage < HUNT_AT || H.left < 1) return null; S.hunt.n = H.n; S.hunt.t++; S.n.hunt++; return H; }
   const huntBars = b => { const u = b.us.find(x => x.side); return (u.max - u.hp) / u.max * 1e4; };
   function huntEnd(S, bars, rnd) {                                     // 이번에 처음 넘은 칸의 보상과, 도전할 때마다 주는 장비 하나
@@ -309,8 +317,8 @@ const G = (() => {
   function autoTeam(S, st) {                                         // 다음 적과의 상성까지 고려한 추천 편성
     const foes = st ? st.foes.map(f => f.c) : [];
     const val = id => power(S, id) * (1 + foes.reduce((a, c) => a + (BEATS[HEROES[id].c] === c ? .05 : BEATS[c] === HEROES[id].c ? -.05 : 0), 0));
-    const best = Object.keys(S.h).sort((a, b) => val(b) - val(a)).slice(0, 5).sort((a, b) => stat(S, b).hp - stat(S, a).hp);
-    S.team = [0, 1, 2, 3, 4].map(i => best[i] || null);
+    const best = Object.keys(S.h).sort((a, b) => val(b) - val(a)).slice(0, 5);
+    S.team = arrange(S, best);
   }
 
   function pull(S, rnd, now = Date.now()) {
@@ -529,9 +537,9 @@ const G = (() => {
   };
   const RUN_AT = 10, RUN_N = 10, RQ = { R: 1.08, SR: 1, SSR: .93 }, RUNF = [.42, .58, .64, .69, .78, .85, .98, 1.14, 1.33, 1.75], RREW = { 1: { food: 1 }, 2: { token: 1 }, 3: { book: 1 }, 4: { soul: 2 }, 5: { g: 2 }, 6: { wood: 1 }, 7: { token: 1 }, 8: { soul: 3 }, 9: { iron: 1 }, 10: { token: 2, g: 3 } };
   const runMul = d => T.runF * 1.1 ** (d - 1);
-  function runTeam(S) { const t = S.rg.team.filter(i => S.h[i]); if (!t.length) for (const id of Object.keys(S.h).sort((a, b) => power(S, b) - power(S, a)).slice(0, 5)) t.push(id); return S.rg.team = t; }
+  const runTeam = S => S.rg.team = slots5(S, S.rg.team);
   function runDay(S, now) { const k = dayKey(now); if (k > S.rg.day) { S.rg.day = k; S.rg.got = 0; } return S.rg; }
-  function runStart(S, d, now, seed) { runDay(S, now); if (S.stage < RUN_AT || d < 1 || d > S.rg.top) return null; const team = [...runTeam(S)].sort((a, b) => HEROES[b].hp - HEROES[a].hp); return S.run = { d, n: 1, seed: seed | 0, team, hp: team.map(() => 1), cards: {}, pick: null, re: 1 }; }
+  function runStart(S, d, now, seed) { runDay(S, now); if (S.stage < RUN_AT || d < 1 || d > S.rg.top) return null; const team = [...runTeam(S)]; return S.run = { d, n: 1, seed: seed | 0, team, hp: team.map(() => 1), cards: {}, pick: null, re: 1 }; }
   function runFoes(run) {                                              // 씨앗이 같으면 같은 적이 나온다
     const n = run.n, R = rng(run.seed * 31 + n * 977), one = l => l[Math.floor(R() * l.length)], boss = n % 5 === 0, dom = one(['inf', 'cav', 'arc']), alt = BEATS[BEATS[dom]], look = Math.floor(R() * 8), tr = n > 2 && !boss ? one(['', 'raid', 'fury', 'sha', 'wall', 'thorn']) : '';
     const base = runMul(run.d) * RUNF[n - 1], list = boss ? [dom, dom, alt] : n < 2 ? [dom, dom, alt] : n < 4 ? [dom, dom, dom, alt] : [dom, dom, dom, alt, alt], mk = f => ({ ...f, look, hp: f.hp * base, atk: f.atk * base });
@@ -541,12 +549,12 @@ const G = (() => {
   }
   function runUnits(S, run) {
     const f0 = formOf(run.team), f = { atk: Math.min(.13, f0.atk), hp: Math.min(.13, f0.hp) }, M = run.cards, c = k => M[k] || 0;
-    return run.team.map((id, i) => { const h = HEROES[id], q = RQ[h.r], hp = h.hp * q * (1 + f.hp) * (1 + .22 * c('coat') + .15 * c('peach')) * (1 + (h.c === 'inf' ? .35 : .15) * c(h.c)), atk = h.atk * q * (1 + f.atk) * (1 + .18 * c('blade')) * (1 + (h.c === 'inf' ? .25 : .35) * c(h.c));
+    return run.team.map((id, i) => { if (!id) return null; const h = HEROES[id], q = RQ[h.r], hp = h.hp * q * (1 + f.hp) * (1 + .22 * c('coat') + .15 * c('peach')) * (1 + (h.c === 'inf' ? .35 : .15) * c(h.c)), atk = h.atk * q * (1 + f.atk) * (1 + .18 * c('blade')) * (1 + (h.c === 'inf' ? .25 : .35) * c(h.c));
       return { ...h, id, k: KIT[id].k, pv: pval(id, 2), run: 1, tier: S.h[id] ? tier(S.h[id]) : 0, iv: h.iv / (1 + .15 * c('wind')), hp, atk, hp0: hp * run.hp[i] }; });
   }
   const runBattle = (S, run, auto = true, seed = run.seed * 7 + run.n) => battle(runUnits(S, run), runFoes(run).foes, seed, auto, false, run.cards);
   function runDeal(run, extra = 0) {                                   // 가진 카드와 같은 묶음은 조금 더 잘 나온다. 대장을 이기면 한 장은 귀한 것 이상
-    const R = rng(run.seed * 13 + run.n * 401 + extra * 7919), cls = new Set(run.team.map(i => HEROES[i].c)), tags = {}; for (const k in run.cards) tags[CARDS[k].tag] = (tags[CARDS[k].tag] || 0) + run.cards[k];
+    const R = rng(run.seed * 13 + run.n * 401 + extra * 7919), cls = new Set(run.team.filter(Boolean).map(i => HEROES[i].c)), tags = {}; for (const k in run.cards) tags[CARDS[k].tag] = (tags[CARDS[k].tag] || 0) + run.cards[k];
     let l = Object.keys(CARDS).filter(k => { const c = CARDS[k]; return (run.cards[k] || 0) < c.max && (!c.c || cls.has(c.c)) && (!c.need || run.cards[c.need]) && !(k === 'herb' && run.hp.every(h => h > .85)); }); const out = [];
     for (let i = 0; i < 3 && l.length; i++) { const p = i || (run.n - 1) % 5 || run.n < 2 ? l : l.filter(k => CARDS[k].g > 1), w = p.map(k => [0, 10, 6, 2][CARDS[k].g] * (1 + Math.min(3, tags[CARDS[k].tag] || 0) * .3) * (CARDS[k].need ? 1.8 : 1)); let x = R() * w.reduce((a, b) => a + b, 0), j = 0; while (j < p.length - 1 && (x -= w[j]) > 0) j++; out.push(p[j]); l = l.filter(k => k !== p[j]); }
     return out;
@@ -557,7 +565,7 @@ const G = (() => {
   function runEnd(S, b, now, rnd) {
     const r = S.run, g = runDay(S, now), w = {}, items = [], us = b.us.filter(u => !u.side), out = { won: b.win, n: r.n, d: r.d, w, items, cards: r.cards, team: r.team, over: !b.win, clear: false };
     if (!b.win) { g.best[r.d] = Math.max(g.best[r.d] || 0, r.n - 1); S.run = null; return out; }
-    r.hp = us.map(u => Math.min(1, u.hp > 0 ? u.hp / u.max + .15 : .3)); g.best[r.d] = Math.max(g.best[r.d] || 0, r.n);
+    r.hp = r.team.map((_, i) => { const u = us.find(u => u.slot === i); return !u ? 1 : Math.min(1, u.hp > 0 ? u.hp / u.max + .15 : .3); }); g.best[r.d] = Math.max(g.best[r.d] || 0, r.n);
     if (r.n > g.got) { g.got = r.n; const q = RREW[r.n]; for (const k in q) if (k === 'g') items.push(drop(S, q[k], rnd)); else w[k] = k in RES ? Math.round(rate(S, k) * 20) : q[k]; }
     if (r.n >= RUN_N) { out.over = out.clear = true; if (r.d === g.top) { g.top++; out.up = g.top; w.token = (w.token || 0) + 5; w.soul = (w.soul || 0) + 10; } g.clear++; S.run = null; }
     else { r.n++; r.pick = runDeal(r); }
@@ -628,6 +636,6 @@ const G = (() => {
   const gift = (S, now) => GIFTS.find(g => now >= g.from && now < g.to && !S.gift?.[g.id]);
   function takeGift(S, now) { const g = gift(S, now); if (g) { (S.gift ??= {})[g.id] = 1; S.token += g.token; } return g; }
 
-  return { MAKE, made, madeFull, take, awCap, awFull, awOver, awRefund, awBack, LOOK, lookOf, looksUp, looksTake, KIT, PSTEP, prank, pText, ROLES, CARDS, RUN_AT, RUN_N, RREW, runTeam, runDay, runStart, runFoes, runUnits, runBattle, runDeal, runPick, runRoll, runEnd, GR, GMAX, PAIR, MAIN, GEAR, BAG, gText, gName, eq, drop, merge, mergeAll, equip, unequip, autoEquip, gearUp, HUNT_AT, TRY, HREW, hunt, huntTeam, huntGo, huntBars, huntEnd, weekOf, BOSSES, released, pickup, upcoming, UP_MS, achs, claimAch, goals, claimGoals, lvOf, syncLv, ahead, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
+  return { MAKE, made, madeFull, take, awCap, awFull, awOver, awRefund, awBack, LOOK, lookOf, looksUp, looksTake, KIT, PSTEP, prank, pText, ROLES, CARDS, RUN_AT, RUN_N, RREW, runTeam, runDay, runStart, runFoes, runUnits, runBattle, runDeal, runPick, runRoll, runEnd, GR, GMAX, PAIR, MAIN, GEAR, BAG, gText, gName, eq, drop, merge, mergeAll, equip, unequip, autoEquip, gearUp, HUNT_AT, TRY, HREW, hunt, huntTeam, huntGo, huntBars, huntEnd, weekOf, BOSSES, released, pickup, upcoming, UP_MS, achs, claimAch, goals, claimGoals, lvOf, syncLv, ahead, DIFF, TRAITS, FORMS, formOf, migrate, PLACES, HOURS, EXP_AT, away, expOpen, expReward, send, collect, DAILY, today, count, dailyReward, claimDaily, dailyReady, RULES, TOWER_AT, floor, fits, okTeam, towerTeam, arrange, lineup, units, odds, winTower, SOUL, SOUL_BUY, meltAll, buyDup, awCost, tier, awaken, gift, takeGift, CLS, BEATS, HEROES, RATE, PITY, STAR_COST, FOES, BLD, RES, T, newState, rate, settle, slots, cost, time, can, block, build, cap, lvCost, levelUp, starUp, stat, power, teamPower, autoTeam, pull, stage, win, battle, army, quest, claim, rng };
 })();
 if (typeof module !== 'undefined') module.exports = G;
