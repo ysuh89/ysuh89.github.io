@@ -446,11 +446,11 @@ const leave = () => { B = null; $('#war').hidden = true; $('#war').innerHTML = '
 const go = t => { tab = t; held = null; ord = null; render('top'); };
 
 const grew = (n = 1) => G.count(S, Date.now(), 'grow', n), got = w => `보상: ${Object.entries(w).filter(([, v]) => v).map(([k, v]) => `${RES[k] || (k === 'soul' ? '혼' : '영입패')} ${fmt(v)}`).join(', ')}`;
-let hrs = 4;
+const hours = () => G.HOURS[S.hrs] ? S.hrs : Object.values(S.exp)[0]?.h || 4;   // 파견 시간은 마지막에 고른 것을 기억한다
 function placeDlg(p) {                                               // 누구를 몇 시간 보낼지 고른다. 영웅을 누르면 바로 떠난다
   const P = G.PLACES[p], l = idle().sort((a, b) => (H[b].c === P.c) - (H[a].c === P.c));
-  dlg(`<h2>${P.n}</h2><div class="seg" style="margin:12px 0">${Object.keys(G.HOURS).map(h => `<button data-a="hrs" data-n="${h}" data-id="${p}" aria-pressed="${+h === hrs}">${h}시간</button>`).join('')}</div>
-  ${l.length ? `<p class="note">보낼 영웅을 고르세요.</p><div class="sendl">${l.map(id => `<button data-a="send" data-id="${id}" data-i="${p}"><span class="av ${rar(id)}${acls(id)}">${pic(id, 1)}</span><b>${H[id].n}<small>${mark(H[id].c)} ${CLS[H[id].c]}${H[id].c === P.c ? ', 30% 더 얻음' : ''}</small></b><span class="gets">${list(G.expReward(S, p, id, hrs))}</span></button>`).join('')}</div>` : '<p style="margin:10px 0">모든 영웅이 이미 파견 중입니다.</p>'}<button class="btn alt" style="width:100%;margin-top:12px" data-a="close">닫기</button>`);
+  dlg(`<h2>${P.n}</h2><div class="seg" style="margin:12px 0">${Object.keys(G.HOURS).map(h => `<button data-a="hrs" data-n="${h}" data-id="${p}" aria-pressed="${+h === hours()}">${h}시간</button>`).join('')}</div>
+  ${l.length ? `<p class="note">보낼 영웅을 고르세요.</p><div class="sendl">${l.map(id => `<button data-a="send" data-id="${id}" data-i="${p}"><span class="av ${rar(id)}${acls(id)}">${pic(id, 1)}</span><b>${H[id].n}<small>${mark(H[id].c)} ${CLS[H[id].c]}${H[id].c === P.c ? ', 30% 더 얻음' : ''}</small></b><span class="gets">${list(G.expReward(S, p, id, hours()))}</span></button>`).join('')}</div>` : '<p style="margin:10px 0">모든 영웅이 이미 파견 중입니다.</p>'}<button class="btn alt" style="width:100%;margin-top:12px" data-a="close">닫기</button>`);
 }
 // 영입 연출: 성문이 열리고 카드가 깔린다. 눌러서 하나씩 뒤집고, SSR과 새 SR은 크게 등장한다
 let GA = null;
@@ -551,8 +551,8 @@ const act = {
   goto(d) { if (d.id === 'send') mode = 'exp'; else if (d.id === 'war') mode = 'stage'; go(d.id === 'send' ? 'war' : d.id); }, none() {},
   'claim-all'() { const r = claimAll(); if (!r) return; SFX.play(r.w.token > 4 ? 'sr' : 'coin'); dlg(`<h2 class="won">보상을 모두 받았어요</h2><div class="rew" style="font-size:21px">${list(Object.fromEntries(['token', 'soul', ...Object.keys(RES)].filter(k => r.w[k]).map(k => [k, r.w[k]])))}</div><p class="note">${r.from.join(', ')}</p><div class="two"><button class="btn alt" data-a="close">확인</button><button class="btn" data-a="to-pull">영입하러 가기</button></div>`); },
   daily() { const w = G.claimDaily(S, Date.now()); if (w) { SFX.play('coin'); toast(got(w)); } },
-  place(d) { if (!G.expOpen(S)) return toast(`본성 ${G.EXP_AT}레벨부터 보낼 수 있습니다`); placeDlg(d.id); }, hrs(d) { hrs = +d.n; placeDlg(d.id); },
-  send(d) { if (G.send(S, d.i, d.id, hrs, Date.now())) { G.count(S, Date.now(), 'send'); toast(`${H[d.id].n}, ${hrs}시간 파견`); } close(); },
+  place(d) { if (!G.expOpen(S)) return toast(`본성 ${G.EXP_AT}레벨부터 보낼 수 있습니다`); placeDlg(d.id); }, hrs(d) { S.hrs = +d.n; placeDlg(d.id); },
+  send(d) { const h = S.hrs = hours(); if (G.send(S, d.i, d.id, h, Date.now())) { G.count(S, Date.now(), 'send'); toast(`${H[d.id].n}, ${h}시간 파견`); } close(); },
   collect(d) { const w = G.collect(S, d.id, Date.now()); if (w) { SFX.play('coin'); toast(got(w)); } },
   recall(d) { const e = S.exp[d.id]; if (e) dlg(`<h2>${H[e.id].n}${(H[e.id].n.at(-1).charCodeAt() - 44032) % 28 ? '을' : '를'} 불러들일까요?</h2><p style="margin:10px 0">지금 돌아오면 보상이 없습니다.</p><div class="two"><button class="btn alt" data-a="close">계속 보내기</button><button class="btn" data-a="recall2" data-id="${d.id}">불러들이기</button></div>`); },
   recall2(d) { delete S.exp[d.id]; close(); },
