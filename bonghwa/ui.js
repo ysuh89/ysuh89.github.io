@@ -47,7 +47,7 @@ function top() {
 }
 function scene() {
   const team = byPower(crew()).slice(0, 3).map(i => [i, G.tier(S.h[i])]), ph = ART.phase(new Date().getHours()), got = got1(), k = JSON.stringify([S.b, team, ph, got]), el = $('#scene');
-  if (k !== drawn) { const x = el.scrollLeft; el.innerHTML = ART.land(S.b, { team, phase: ph, got }); drawn = k; fit(x); } else if (el.clientWidth !== fitW) fit();
+  if (k !== drawn) { const x = el.scrollLeft; el.innerHTML = ART.land(S.b, { team, phase: ph, got }); drawn = k; fit(x); ART.landLive(el); } else if (el.clientWidth !== fitW) fit();
   document.querySelectorAll('#scene [data-b]').forEach(g => { g.classList.toggle('on', g.dataset.b === sel); g.classList.toggle('up', S.q.some(j => j.id === g.dataset.b)); });
 }
 // 영지는 화면보다 넓다. 본성을 가운데 두고 시작해서 옆으로 밀어 본다
@@ -55,8 +55,8 @@ let fitW = 0;
 const got1 = () => Object.fromEntries(Object.keys(G.MAKE).map(i => [i, G.made(S, i, Date.now())]));
 function fit(x) {
   const el = $('#scene'), v = el.firstElementChild, w = el.clientWidth, h = el.clientHeight; if (!v || !w) return;
-  const z = Math.min(w / 470, h / 328); v.style.width = Math.max(w, 660 * z) + 'px';
-  el.scrollLeft = x != null && fitW === w ? x : (el.scrollWidth - w) / 2; fitW = w;
+  const z = Math.min(w / 470, h / 344); v.style.width = Math.max(w, 660 * z) + 'px';
+  el.scrollLeft = x != null && fitW === w ? x : (el.scrollWidth - w) / 2; fitW = w; ART.landFit(el);
 }
 function look1(id) { const el = $('#scene'), t = el.querySelector(`.tag[data-b="${id}"]`); if (!t || !el.clientWidth) return; const a = t.getBoundingClientRect(), b = el.getBoundingClientRect(); el.scrollBy({ left: a.x + a.width / 2 - b.x - b.width / 2, behavior: calm ? 'auto' : 'smooth' }); }
 // 공사가 끝난 건물이 통 하고 튀며 먼지가 인다
@@ -360,7 +360,7 @@ function fight(tw) {
   if (!us.some(Boolean)) return toast('편성된 영웅이 없습니다');
   if (hu && !G.huntGo(S, now)) return toast('오늘 도전을 모두 썼습니다');
   const b = ru ? G.runBattle(S, S.run, S.auto) : G.battle(us, st.foes, now | 0, S.auto, hu), bg = ru ? st.look : hu ? st.bi : tw ? 5 : Math.floor((st.n - 1) / 10), boss = st.foes.find(f => f.boss); G.count(S, Date.now(), 'fight'); save();
-  $('#war').innerHTML = `<header><h2>${hu ? '<span class="num" id="hc">0.0겹</span>' : ru ? `${st.n}번째 싸움` : tw ? `탑 ${st.n}층` : `${st.n}단계`}</h2><button class="btn alt" data-a="b-auto"></button><button class="btn alt" data-a="b-spd"></button><button class="btn alt" data-a="b-skip">건너뛰기</button></header><div id="fld" class="b${bg % 8}">${CINE.field(bg)}<div class="air">${calm ? '' : AIR}</div><div class="dim"></div><div class="lane l"></div><div class="lane r"></div>${boss && !calm ? `<button class="bi" data-a="b-go"><span class="bs">${foe3(boss)}</span><span class="bn"><small>${ru ? `백귀야행 ${st.n}번째` : hu ? '주간 토벌' : st.tower ? `탑 ${st.n}층` : `${st.ch} ${st.n}단계`}</small>${boss.n}${boss.d ? `<em>${boss.d}</em>` : ''}<em>큰 기술을 모을 때 공격 필살기를 직접 누르면 끊을 수 있습니다.</em></span></button>` : ''}</div><div id="ports"></div>`;
+  $('#war').innerHTML = `<header><h2>${hu ? '<span class="num" id="hc">0.0겹</span>' : ru ? `${st.n}번째 싸움` : tw ? `탑 ${st.n}층` : `${st.n}단계`}</h2><button class="btn alt" data-a="b-auto"></button><button class="btn alt" data-a="b-spd"></button><button class="btn alt" data-a="b-skip">건너뛰기</button></header><div id="fld" class="b${bg % 8}">${CINE.field(bg)}<div class="air">${calm ? '' : AIR}</div><div class="dim"></div><div class="lane l"></div><div class="lane r"></div>${boss && !calm ? `<button class="bi" data-a="b-go"><span class="bs">${foe3(boss)}</span><span class="bn"><small>${ru ? `백귀야행 ${st.n}번째` : hu ? '주간 토벌' : st.tower ? `탑 ${st.n}층` : `${st.ch} ${st.n}단계`}</small>${boss.n}${boss.d ? `<em>${boss.d}</em>` : ''}<em>큰 기술을 모을 때 공격 필살기를 직접 누르면 끊을 수 있습니다.</em></span></button>` : ''}</div><div id="ports"></div>`; CINE.live($('#fld'), bg);
   b.us.forEach(u => { const e = document.createElement('div'), [x, y] = POS[u.slot]; e.className = 'u' + (u.side ? ' e' : '') + (u.d.boss ? ' boss' : ''); e.style.cssText = `left:${u.side ? 100 - x : x}%;top:${y}%;z-index:${u.slot === 2 ? 1 : u.slot === 0 ? 2 : 3};--z:${(.80 + (y - 50) / 47 * .26).toFixed(2)}`;
     e.innerHTML = `<div class="hp"><i></i></div>${mark(u.c)}<div class="s">${u.side ? foe3(u.d) : CINE.hero(u.d.id, u.d.tier)}</div>`; if (u.d.tier) e.classList.add('a' + u.d.tier); $('#fld').append(e); u.el = e; u.x = u.side ? 100 - x : x; u.y = y; });
   $('#ports').innerHTML = b.us.filter(u => !u.side).map(u => `<button class="${u.d.r}${acls(u.d.id)}" data-a="cast" data-i="${u.i}" aria-label="${u.d.n} ${u.d.u.n}">${ART.hero(u.d.id, 1, u.d.tier)}<div class="bar"><i></i></div></button>`).join('');

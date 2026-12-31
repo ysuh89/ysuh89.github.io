@@ -167,5 +167,5 @@
   }
   // 건물 하나만 작은 그림으로
   const memo = {}, look = (id, l) => memo[id + l] ??= `<svg class="lk1" viewBox="${BOX[id]}" aria-hidden="true">${D[id](l).s}</svg>`;
-  Object.assign(ART, { land, look, LOOK_LV: LV, LOOK_NAME: NAME, lookOf: tr, phase });
+  Object.assign(ART, { land, look, works, LOOK_LV: LV, LOOK_NAME: NAME, lookOf: tr, phase });
 })();
