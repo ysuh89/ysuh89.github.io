@@ -8,10 +8,10 @@ const WALL = X => {
   const EX = {                                                         // 도깨비 위에 얹는 소품
     keg: '<g transform="translate(26 62)"><path d="M0 4q22-8 44 0 6 20 0 42-22 8-44 0-6-22 0-42z" fill="#8a4a24"/><path d="M-2 14q24 7 48 0M-2 36q24 7 48 0" stroke="#d9a441" stroke-width="5" fill="none"/><path d="M22-2q2-12 12-12" stroke="#4a2c1c" stroke-width="4" fill="none"/><circle class="spk" cx="36" cy="-14" r="6" fill="#ffd34a"/></g>',
     pot: '<path d="M12 34q0-32 36-32t36 32z" fill="#3b3f46"/><path d="M48 2q36 0 36 32H60q4-22-12-32z" fill="#24272c"/><path d="M6 32h84v9H6z" fill="#565c66"/><path d="M42-4h12v8H42z" fill="#565c66"/>',
-    big: '<path d="M26 20q22-10 44 0" stroke="#c2321f" stroke-width="7" fill="none"/>',
-    king: '<path d="M22 20l-3-22 14 10 15-17 15 17 14-10-3 22z" fill="#f2b632"/><circle cx="48" cy="8" r="5" fill="#e2452b"/>',
+    big: '<path transform="translate(0 11)" d="M26 20q22-10 44 0" stroke="#c2321f" stroke-width="7" fill="none"/>',
+    king: '<path transform="translate(0 9)" d="M22 20l-3-22 14 10 15-17 15 17 14-10-3 22z" fill="#f2b632"/><circle cx="48" cy="17" r="5" fill="#e2452b"/>',
   };
-  const foe = k => { const K = SG.KIND[k], look = k === 'big' ? 2 : k === 'king' ? 4 : 0; return ART.foe(K.c, k === 'pot' ? 0 : look).replace('</svg>', (EX[k] || '') + '</svg>'); };
+  const foe = k => { const K = SG.KIND[k], look = k === 'big' ? 2 : k === 'king' ? 4 : 0; return ART.foe(K.c, k === 'pot' ? 0 : look).replace(/<\/svg>$/, (EX[k] || '') + '</svg>'); };
   const team = () => { const S = X.S, w = W(), ok = Array.isArray(w.team) && w.team.length === 5 && w.team.every(i => !i || S.h[i]) && new Set(w.team.filter(Boolean)).size === w.team.filter(Boolean).length && w.team.some(Boolean); if (!ok) w.team = auto(); return w.team; };
   const auto = () => { const S = X.S, l = Object.keys(S.h).sort((a, b) => G0.power(S, b) - G0.power(S, a)).slice(0, 5); return SG.place(l.map(id => ({ id, c: H[id].c }))).map(u => u && u.id); };
   const init = () => { const S = X.S; S.wall ??= { st: {} }; S.wall.st ??= {}; };
@@ -19,8 +19,8 @@ const WALL = X => {
   const nowN = () => { const c = Math.min(10, cleared() + 1); return pickN && pickN <= c ? pickN : c; };
   const st3 = n => `<span class="s3" aria-label="별 ${n}개">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}">★</i>`).join('')}</span>`;
   const stone = '<svg class="wl" viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 22h400v68H0z" fill="#8f8a80"/><path d="M0 50h400v40H0z" fill="#6f6a62"/><path d="M0 22h400v6H0z" fill="#b5afa2"/><path d="M0 50h400M0 70h400M40 28v22m80-22v22m80-22v22m80-22v22m80-22v22M20 50v20m70-20v20m90-20v20m70-20v20m80-20v20m50-20v20" stroke="#5a554e" stroke-width="2"/></svg>';
-  const ground = '<svg class="gd" viewBox="0 0 400 600" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0h400v600H0z" fill="#2c5a48"/><path d="M0 0h400v70q-200 46-400 0z" fill="#16302f"/><path d="M140 40q60 120 20 260t30 300h70q-60-160-20-300T260 40z" fill="#5d6a4a" opacity=".75"/><g fill="#1e4438">' + [[30, 160], [360, 210], [50, 330], [345, 400], [24, 480], [310, 120]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="34" ry="15"/>`).join('') + '</g></svg>';
-  const trees = '<svg class="tr" viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0h400v46q-200 22-400 0z" fill="#0c1f20"/><g fill="#0f2826">' + Array.from({ length: 15 }, (_, i) => `<path d="M${i * 29 - 12} ${66 + (i * 5) % 17}l19-62 19 62z"/>`).join('') + '</g><g fill="#163632">' + Array.from({ length: 14 }, (_, i) => `<path d="M${i * 31 - 20} ${50 + (i * 7) % 13}l15-46 15 46z"/>`).join('') + '</g></svg>';
+  const ground = '<svg class="gd" viewBox="0 0 400 600" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0h400v600H0z" fill="#2c5a48"/><path d="M0 0h400v70q-200 46-400 0z" fill="#16302f"/><path d="M140 40q60 120 20 260t30 300h70q-60-160-20-300T260 40z" fill="#5d6a4a" opacity=".75"/><g fill="#1e4438">' + [[30, 160], [360, 210], [50, 330], [345, 400], [24, 480], [310, 120]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="34" ry="15"/>`).join('') + '</g><image href="cg/wf.webp?v=1" width="400" height="600" preserveAspectRatio="xMidYMax slice"/></svg>';
+  const trees = '<svg class="tr" viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wfm" x2="0" y2="1"><stop offset="0" stop-color="#1b2c48"/><stop offset=".45" stop-color="#2b4160" stop-opacity=".85"/><stop offset="1" stop-color="#3a5474" stop-opacity="0"/></linearGradient></defs><path d="M0 0h400v90H0z" fill="url(#wfm)"/></svg>';
 
   function view() {
     init(); const S = X.S, w = W(), n = nowN(), c = cleared(), N = SG.NIGHTS[n - 1], t = team(), kinds = [...new Set(N[1].map(x => x[1]))], has = w.st[n] || 0;

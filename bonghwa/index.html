@@ -252,14 +252,17 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 #scene .tag rect{fill:#0b1a1ccc;stroke:#ffffff30;stroke-width:.8}#scene .tag.on rect{fill:#e2452b}#scene .tag.up rect{fill:#f6cf5b}.scf path{stroke:#8a5f34}
 /* 지역마다 다른 색보정을 인물에도 입힌다 */
 #fld .cx:not(.sh3){filter:var(--gd,none)}.b3>.bgc{filter:none}
-.b0{--gd:sepia(.16) saturate(1.10) contrast(1.05);--lw:255,196,120}.b1{--gd:saturate(.84) brightness(.95) contrast(1.05);--lw:190,226,220}.b2{--gd:sepia(.20) saturate(1.16) contrast(1.05);--lw:255,150,84}.b3{--gd:saturate(.94) contrast(1.04);--lw:190,220,255}.b4{--gd:sepia(.14) saturate(.92) contrast(1.06);--lw:255,190,150}.b5{--gd:brightness(.95) contrast(1.05) hue-rotate(-5deg);--lw:206,150,255}.b6{--gd:saturate(.80) brightness(.90) contrast(1.10);--lw:120,230,205}.b7{--gd:sepia(.10) brightness(1.03) contrast(1.03);--lw:255,232,196}
-#fld::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:4;background:linear-gradient(rgba(var(--lw,255,255,255),.15),rgba(var(--lw,255,255,255),.05) 46%,transparent 72%),radial-gradient(120% 88% at 50% 52%,transparent 58%,#04070b8c)}
+.b0{--gd:sepia(.04) saturate(1.12) brightness(1.04);--lw:255,196,120}.b1{--gd:saturate(1.08) brightness(1.04) hue-rotate(4deg);--lw:170,232,220}.b2{--gd:sepia(.12) saturate(1.12);--lw:255,150,84}.b3{--gd:saturate(1.02) brightness(1.02);--lw:190,220,255}.b4{--gd:sepia(.08) saturate(1.02);--lw:255,180,130}.b5{--gd:brightness(.99) hue-rotate(-6deg) saturate(1.06);--lw:206,150,255}.b6{--gd:saturate(1.08) brightness(1.02) hue-rotate(5deg);--lw:120,230,205}.b7{--gd:sepia(.05) brightness(1.03);--lw:255,232,196}
+#fld::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:4;background:linear-gradient(rgba(var(--lw,255,255,255),.05),transparent 46%),radial-gradient(120% 88% at 50% 52%,transparent 62%,#04070b66)}
 @media(max-width:859px){#scene{height:clamp(220px,40vh,360px)}}
 @media(prefers-reduced-motion:reduce){.flm,.fk,.wk3,.smo circle,.brd3,.puf ellipse{animation:none}.brd3{transform:translate(60px,70px)}}
+/* 카툰 3D 인물 */
+#sg .wl,.wset .wl{filter:brightness(.72) saturate(1.1) hue-rotate(170deg)}#sg .tr{height:17%}
+.hc:not(.soon)>svg,#ports svg{filter:none}.hc>svg,.port>svg,.rp svg,.av svg,#ports svg{overflow:hidden}
 </style>
 <section id="war" hidden></section><section id="gacha" hidden></section><div id="dlg" hidden></div><button id="upd" data-a="reload" hidden>새 버전이 나왔어요. 눌러서 새로고침</button><div id="toast" role="status" hidden></div>
 </div>
-<script src="engine.js?v=27"></script><script src="sfx.js?v=4"></script><script src="art.js?v=13"></script><script src="land.js?v=3"></script><script src="siege.js?v=1"></script><script src="wall.js?v=1"></script><script src="live.js?v=1"></script><script src="cine.js?v=3"></script><script src="land3.js?v=1"></script><script src="ui.js?v=38"></script>
+<script src="engine.js?v=27"></script><script src="sfx.js?v=4"></script><script src="art.js?v=13"></script><script src="land.js?v=3"></script><script src="siege.js?v=1"></script><script src="wall.js?v=2"></script><script src="live.js?v=1"></script><script src="cine.js?v=4"></script><script src="land3.js?v=2"></script><script src="ui.js?v=39"></script>
 <!-- 방문자 통계 (GoatCounter, 쿠키 없음) -->
 <script>/* 방문 기록: 페이지를 열 때 site_visits에 한 줄(게임 이름 + 브라우저마다 무작위 id) */
 (function(){try{if(location.hostname!=='ysuh89.github.io')return;var v=localStorage.getItem('visit_id');if(!v){v=crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,function(c){return(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16)});localStorage.setItem('visit_id',v)}fetch('https://jftjdzrhuxvqbxsnuxky.supabase.co/rest/v1/site_visits',{method:'POST',keepalive:true,headers:{apikey:'sb_publishable_nvYsR8i-ONL2Mhdk9sbF-w_iziMiSvd','Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({game:'bonghwa',vid:v})}).catch(function(){})}catch(e){}})();</script>
