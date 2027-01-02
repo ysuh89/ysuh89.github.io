@@ -73,7 +73,7 @@ function lookNews() {                                                 // 모습�
   dlg(`<h2>영지가 새로워졌어요</h2><p style="margin:6px 0 10px">올린 만큼 건물들의 모습이 바뀌었습니다.</p><div class="lkg">${l.map(x => `<span>${ART.look(x.id, G.LOOK[x.to])}<b>${ART.LOOK_NAME[x.id][x.to]}</b></span>`).join('')}</div><div class="rew">${list({ token: t })}</div><button class="btn" style="width:100%;margin-top:12px" data-a="to-land">영지 보기</button>`);
 }
 
-const BOX = `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 20h36v24H6z" fill="#fbf3df"/><path d="M27 20h15v24H27z" fill="#e3d3ae"/><path d="M3 13h42v9H3z" fill="#fffaf0"/><path d="M20 13h8v31h-8z" fill="#215c9f"/><path d="M24 13Q8 13 11 5q6-5 13 8 7-13 13-8 3 8-13 8" fill="none" stroke="#215c9f" stroke-width="4"/></svg>`;
+const BOX = `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 20h36v24H6z" fill="#fbf3df"/><path d="M27 20h15v24H27z" fill="#e3d3ae"/><path d="M3 13h42v9H3z" fill="#fffaf0"/><path d="M20 13h8v31h-8z" fill="#e2452b"/><path d="M24 13Q8 13 11 5q6-5 13 8 7-13 13-8 3 8-13 8" fill="none" stroke="#e2452b" stroke-width="4"/></svg>`;
 const giftCard = () => { const g = G.gift(S, Date.now()); return g ? `<button class="gift" data-a="gift">${BOX}<b>${g.n}<small>${g.until} 한 번 받을 수 있어요</small></b><span>${ic('token')} ${g.token}장 받기</span></button>` : ''; };
 // 접속할 때(또는 켜 둔 채 기간이 시작되면) 선물 도착 창을 한 번 띄운다. 다른 창이나 전투가 끝날 때까지 기다린다
 let told = '';
