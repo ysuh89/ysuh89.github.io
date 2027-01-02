@@ -73,7 +73,7 @@ function lookNews() {                                                 // 모습�
   dlg(`<h2>영지가 새로워졌어요</h2><p style="margin:6px 0 10px">올린 만큼 건물들의 모습이 바뀌었습니다.</p><div class="lkg">${l.map(x => `<span>${ART.look(x.id, G.LOOK[x.to])}<b>${ART.LOOK_NAME[x.id][x.to]}</b></span>`).join('')}</div><div class="rew">${list({ token: t })}</div><button class="btn" style="width:100%;margin-top:12px" data-a="to-land">영지 보기</button>`);
 }
 
-const BOX = `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 20h36v24H6z" fill="#fbf3df"/><path d="M27 20h15v24H27z" fill="#e3d3ae"/><path d="M3 13h42v9H3z" fill="#fffaf0"/><path d="M20 13h8v31h-8z" fill="#1f7a5c"/><path d="M24 13Q8 13 11 5q6-5 13 8 7-13 13-8 3 8-13 8" fill="none" stroke="#1f7a5c" stroke-width="4"/></svg>`;
+const BOX = `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 20h36v24H6z" fill="#fbf3df"/><path d="M27 20h15v24H27z" fill="#e3d3ae"/><path d="M3 13h42v9H3z" fill="#fffaf0"/><path d="M20 13h8v31h-8z" fill="#215c9f"/><path d="M24 13Q8 13 11 5q6-5 13 8 7-13 13-8 3 8-13 8" fill="none" stroke="#215c9f" stroke-width="4"/></svg>`;
 const giftCard = () => { const g = G.gift(S, Date.now()); return g ? `<button class="gift" data-a="gift">${BOX}<b>${g.n}<small>${g.until} 한 번 받을 수 있어요</small></b><span>${ic('token')} ${g.token}장 받기</span></button>` : ''; };
 // 접속할 때(또는 켜 둔 채 기간이 시작되면) 선물 도착 창을 한 번 띄운다. 다른 창이나 전투가 끝날 때까지 기다린다
 let told = '';
@@ -458,8 +458,8 @@ function placeDlg(p) {                                               // 누구�
 }
 // 영입 연출: 성문이 열리고 카드가 깔린다. 눌러서 하나씩 뒤집고, SSR과 새 SR은 크게 등장한다
 let GA = null;
-const RC = { R: ['#8fd1c2', '#2c6a62', '#0d3431'], SR: ['#8fd4ff', '#2a78c4', '#0e2f59'], SSR: ['#ffe07a', '#e8872a', '#6e2410'] }, wait = ms => new Promise(f => setTimeout(f, calm ? 0 : ms));
-const BACK = '<svg viewBox="0 0 90 120" aria-hidden="true"><rect width="90" height="120" fill="#123f3d"/><path d="M0 0h90v12H0zM0 108h90v12H0z" fill="#b3261c"/><g fill="#f6cf5b"><circle cx="15" cy="6" r="3"/><circle cx="35" cy="6" r="3"/><circle cx="55" cy="6" r="3"/><circle cx="75" cy="6" r="3"/><circle cx="15" cy="114" r="3"/><circle cx="35" cy="114" r="3"/><circle cx="55" cy="114" r="3"/><circle cx="75" cy="114" r="3"/></g><circle cx="45" cy="60" r="30" fill="none" stroke="#2f8a80" stroke-width="5"/><circle cx="45" cy="60" r="23" fill="#0c2f2d"/><path d="M45 38q19 20 9 36H36q-11-15 9-36" fill="#e2452b"/><path d="M45 53q9 10 4 21h-8q-5-10 4-21" fill="#ffd36b"/></svg>';
+const RC = { R: ['#8fd1c2', '#3d75b4', '#143a64'], SR: ['#8fd4ff', '#2a78c4', '#0e2f59'], SSR: ['#ffe07a', '#e8872a', '#6e2410'] }, wait = ms => new Promise(f => setTimeout(f, calm ? 0 : ms));
+const BACK = '<svg viewBox="0 0 90 120" aria-hidden="true"><rect width="90" height="120" fill="#1b4574"/><path d="M0 0h90v12H0zM0 108h90v12H0z" fill="#b3261c"/><g fill="#f6cf5b"><circle cx="15" cy="6" r="3"/><circle cx="35" cy="6" r="3"/><circle cx="55" cy="6" r="3"/><circle cx="75" cy="6" r="3"/><circle cx="15" cy="114" r="3"/><circle cx="35" cy="114" r="3"/><circle cx="55" cy="114" r="3"/><circle cx="75" cy="114" r="3"/></g><circle cx="45" cy="60" r="30" fill="none" stroke="#3270b5" stroke-width="5"/><circle cx="45" cy="60" r="23" fill="#13365d"/><path d="M45 38q19 20 9 36H36q-11-15 9-36" fill="#e2452b"/><path d="M45 53q9 10 4 21h-8q-5-10 4-21" fill="#ffd36b"/></svg>';
 function gacha(g) {
   const best = ['SSR', 'SR', 'R'].find(x => g.some(c => rar(c.id) === x)), me = GA = { g, open: new Set(), run: false, best }; const [a, b, d] = RC[best], el = $('#gacha');
   el.style.cssText = `--b:${a};--a:${b};--d:${d}`; el.className = ''; el.innerHTML = `<div class="gsky"><svg class="rays" viewBox="-100 -100 200 200" aria-hidden="true">${[...Array(12)].map((_, i) => `<path d="M0 0-13-140h26z" transform="rotate(${i * 30})"/>`).join('')}</svg></div>
